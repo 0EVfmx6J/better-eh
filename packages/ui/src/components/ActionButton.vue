@@ -1,8 +1,14 @@
 <script setup lang="ts">
 defineProps<{
-  href?: string
-  variant?: 'primary' | 'secondary' | 'danger' | 'danger-subtle'
-}>()
+  /**
+   * 指向这条记录对应的站内地址。
+   */
+  href?: string;
+  /**
+   * 按钮的视觉用途，影响强调程度和危险操作样式。
+   */
+  variant?: "primary" | "secondary" | "danger" | "danger-subtle";
+}>();
 </script>
 
 <template>

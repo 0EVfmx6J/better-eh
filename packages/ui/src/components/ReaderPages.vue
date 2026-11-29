@@ -1,35 +1,86 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import type { ReaderFrame, Thumbnail } from '@better-eh/core'
-import { useReaderPreviews } from '../composables/useReaderPreviews'
-import { useReaderVirtualizer, type ReaderVirtualizerProps } from '../composables/useReaderVirtualizer'
-import { usePreferencesStore } from '../stores/preferences'
-import LoadingSpinner from './LoadingSpinner.vue'
-import ThumbnailTile from './ThumbnailTile.vue'
+import { computed, useTemplateRef } from "vue";
+import type { ReaderFrame, Thumbnail } from "@better-eh/core";
+import { useReaderPreviews } from "../composables/useReaderPreviews";
+import { useReaderVirtualizer, type ReaderVirtualizerProps } from "../composables/useReaderVirtualizer";
+import { usePreferencesStore } from "../stores/preferences";
+import LoadingSpinner from "./LoadingSpinner.vue";
+import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<
   ReaderVirtualizerProps & {
-    title?: string
-    busy: boolean
-    active: boolean
-    nativeLink?: (href: string) => string
-    loadThumbnails: (chapter: number, index: number, signal: AbortSignal) => Promise<Thumbnail[]>
-    imageRetryErrors: ReadonlyMap<string, string>
-    retryingImages: ReadonlyMap<string, unknown>
+    /**
+     * 界面显示的标题。
+     */
+    title?: string;
+    /**
+     * 相关操作进行中，界面暂时阻止重复触发。
+     */
+    busy: boolean;
+    /**
+     * 组件目前可见，可以加载或响应操作。
+     */
+    active: boolean;
+    /**
+     * 生成切到原站显示时要使用的地址。
+     */
+    nativeLink?: (href: string) => string;
+    /**
+     * 按章节和页码加载图片预览所需的缩略图。
+     */
+    loadThumbnails: (chapter: number, index: number, signal: AbortSignal) => Promise<Thumbnail[]>;
+    /**
+     * 为每张重试失败的图片保留对应提示。
+     */
+    imageRetryErrors: ReadonlyMap<string, string>;
+    /**
+     * 当前正在重试的图片及其请求状态。
+     */
+    retryingImages: ReadonlyMap<string, unknown>;
   }
->()
+>();
 const emit = defineEmits<{
-  retryPrevious: []
-  imageError: [frame: ReaderFrame]
-  imageLoad: [frame: ReaderFrame, size: { width: number; height: number }]
-  retryImage: [frame: ReaderFrame]
-  loadOriginalImage: [frame: ReaderFrame]
-  showPage: [chapter: number, index: number]
-}>()
-const preferences = usePreferencesStore()
-const framesElement = useTemplateRef<HTMLElement>('framesElement')
-const heightProbe = useTemplateRef<HTMLElement>('heightProbe')
-const fitWidth = computed(() => preferences.readerFit === 'width')
+  /**
+   * 用户要求重新加载阅读器前面的内容。
+   */
+  retryPrevious: [];
+  /**
+   * 正文图片未能加载时报告出错的帧。
+   */
+  imageError: [frame: ReaderFrame];
+  /**
+   * 正文图片加载完成时报告对应帧和实际尺寸。
+   */
+  imageLoad: [
+    frame: ReaderFrame,
+    size: {
+      /**
+       * 宽度，单位为像素。
+       */
+      width: number;
+      /**
+       * 高度，单位为像素。
+       */
+      height: number;
+    },
+  ];
+  /**
+   * 用户要求重新加载当前出错的图片。
+   */
+  retryImage: [frame: ReaderFrame];
+  /**
+   * 用户要求读取该帧的原始分辨率版本。
+   */
+  loadOriginalImage: [frame: ReaderFrame];
+  /**
+   * 视口阅读位置改变时，通知上层更新章节和页码。
+   */
+  showPage: [chapter: number, index: number];
+}>();
+const preferences = usePreferencesStore();
+const framesElement = useTemplateRef<HTMLElement>("framesElement");
+const heightProbe = useTemplateRef<HTMLElement>("heightProbe");
+const fitWidth = computed(() => preferences.readerFit === "width");
 const {
   rendered,
   renderedBuffer,
@@ -41,33 +92,44 @@ const {
   captureHistoryAnchor,
   restoreHistoryAnchor,
 } = useReaderVirtualizer(props, framesElement, heightProbe, fitWidth, (chapter, index) =>
-  emit('showPage', chapter, index),
-)
-const previewFrames = computed(() => rendered.value.map(({ frame }) => frame))
-const previewsActive = computed(() => props.active && props.trackPosition && !props.preloadPaused)
+  emit("showPage", chapter, index),
+);
+const previewFrames = computed(() => rendered.value.map(({ frame }) => frame));
+const previewsActive = computed(() => props.active && props.trackPosition && !props.preloadPaused);
 const { isLoaded, previewFor, markLoaded, markFailed } = useReaderPreviews(
   previewFrames,
   previewsActive,
   props.loadThumbnails,
-)
+);
 const renderedPages = computed(() =>
   rendered.value.map((page) => {
-    const { frame } = page
-    const broken = props.brokenImages.has(frame.href)
-    const loading = props.retryingImages.has(frame.href) || (!broken && !isLoaded(frame))
-    return { ...page, broken, loading, preview: previewFor(frame) }
+    const { frame } = page;
+    const broken = props.brokenImages.has(frame.href);
+    const loading = props.retryingImages.has(frame.href) || (!broken && !isLoaded(frame));
+    return { ...page, broken, loading, preview: previewFor(frame) };
   }),
-)
+);
 
-function imageLoaded(frame: ReaderFrame & { chapter: number }, position: number, event: Event): void {
-  const image = event.currentTarget
-  if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) return
-  markLoaded(frame)
-  recordImageSize(position, frame.image, event)
-  emit('imageLoad', frame, { width: image.naturalWidth, height: image.naturalHeight })
+function imageLoaded(
+  frame: ReaderFrame & {
+    /**
+     * 章节在当前阅读队列中的索引，从零开始。
+     */
+    chapter: number;
+  },
+  position: number,
+  event: Event,
+): void {
+  const image = event.currentTarget;
+  if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) {
+    return;
+  }
+  markLoaded(frame);
+  recordImageSize(position, frame.image, event);
+  emit("imageLoad", frame, { width: image.naturalWidth, height: image.naturalHeight });
 }
 
-defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor })
+defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
 </script>
 
 <template>
@@ -137,13 +199,13 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor })
           @load="imageLoaded(frame, position, $event)"
           @error="
             () => {
-              markFailed(frame)
-              emit('imageError', frame)
+              markFailed(frame);
+              emit('imageError', frame);
             }
           "
         />
         <div v-else-if="!loading" class="empty frame-error relative mx-4 mt-4 self-start">
-          <p role="status">{{ imageRetryErrors.get(frame.href) ?? '图片加载失败。' }}</p>
+          <p role="status">{{ imageRetryErrors.get(frame.href) ?? "图片加载失败。" }}</p>
           <div class="flex flex-wrap gap-x-2">
             <button class="pill" type="button" @click="emit('retryImage', frame)">重试图片</button>
             <button v-if="frame.originalHref" class="pill" type="button" @click="emit('loadOriginalImage', frame)">

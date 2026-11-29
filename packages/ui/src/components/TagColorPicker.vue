@@ -1,61 +1,78 @@
 <script setup lang="ts">
-import { Check, ChevronDown, Pipette, X } from '@lucide/vue'
-import { computed, shallowRef, useId, useTemplateRef } from 'vue'
+import { Check, ChevronDown, Pipette, X } from "@lucide/vue";
+import { computed, shallowRef, useId, useTemplateRef } from "vue";
 
 const swatches = [
-  { name: '红色', value: '#cc3d46' },
-  { name: '橙色', value: '#dc6a3a' },
-  { name: '金黄', value: '#d9a023' },
-  { name: '橄榄绿', value: '#79a13b' },
-  { name: '翠绿', value: '#2b9461' },
-  { name: '青绿', value: '#229e99' },
-  { name: '天蓝', value: '#368ebf' },
-  { name: '靛蓝', value: '#4168cb' },
-  { name: '紫色', value: '#7956c5' },
-  { name: '玫瑰粉', value: '#c4558e' },
-  { name: '棕色', value: '#916749' },
-  { name: '蓝灰', value: '#697485' },
-]
+  { name: "红色", value: "#cc3d46" },
+  { name: "橙色", value: "#dc6a3a" },
+  { name: "金黄", value: "#d9a023" },
+  { name: "橄榄绿", value: "#79a13b" },
+  { name: "翠绿", value: "#2b9461" },
+  { name: "青绿", value: "#229e99" },
+  { name: "天蓝", value: "#368ebf" },
+  { name: "靛蓝", value: "#4168cb" },
+  { name: "紫色", value: "#7956c5" },
+  { name: "玫瑰粉", value: "#c4558e" },
+  { name: "棕色", value: "#916749" },
+  { name: "蓝灰", value: "#697485" },
+];
 
-const props = defineProps<{ defaultColor: string }>()
-const color = defineModel<string>({ required: true })
-const dialogId = useId()
-const dialog = useTemplateRef('dialog')
-const trigger = useTemplateRef('trigger')
-const draft = shallowRef('')
+const props = defineProps<{
+  /**
+   * 未单独指定标签颜色时使用的分组颜色。
+   */
+  defaultColor: string;
+}>();
+const color = defineModel<string>({ required: true });
+const dialogId = useId();
+const dialog = useTemplateRef("dialog");
+const trigger = useTemplateRef("trigger");
+const draft = shallowRef("");
 
 function normalize(value: string): string | undefined {
-  const hex = value.trim().toLowerCase().replace(/^#/, '')
-  if (!value.trim()) return ''
-  if (/^[0-9a-f]{6}$/.test(hex)) return '#' + hex
-  if (/^[0-9a-f]{3}$/.test(hex)) return '#' + [...hex].map((digit) => digit.repeat(2)).join('')
+  const hex = value.trim().toLowerCase().replace(/^#/, "");
+  if (!value.trim()) {
+    return "";
+  }
+  if (/^[0-9a-f]{6}$/.test(hex)) {
+    return "#" + hex;
+  }
+  if (/^[0-9a-f]{3}$/.test(hex)) {
+    return "#" + [...hex].map((digit) => digit.repeat(2)).join("");
+  }
 }
 
-const normalized = computed(() => normalize(draft.value))
-const invalid = computed(() => normalized.value === undefined && draft.value !== color.value)
+const normalized = computed(() => normalize(draft.value));
+const invalid = computed(() => normalized.value === undefined && draft.value !== color.value);
 const previewColor = computed(
   () => normalized.value || (invalid.value ? color.value : draft.value) || props.defaultColor,
-)
-const nativeColor = computed(() => normalize(previewColor.value) || '#000000')
+);
+const nativeColor = computed(() => normalize(previewColor.value) || "#000000");
 
 function open(): void {
-  draft.value = color.value
-  dialog.value?.showModal()
+  draft.value = color.value;
+  dialog.value?.showModal();
 }
 
 function close(): void {
-  dialog.value?.close()
-  trigger.value?.focus({ preventScroll: true })
+  dialog.value?.close();
+  trigger.value?.focus({ preventScroll: true });
 }
 
 function confirm(): void {
-  if (invalid.value) return
-  if (draft.value !== color.value && normalized.value !== undefined) color.value = normalized.value
-  close()
+  if (invalid.value) {
+    return;
+  }
+  if (draft.value !== color.value && normalized.value !== undefined) {
+    color.value = normalized.value;
+  }
+  close();
 }
 
 function pickNative(event: Event): void {
-  if (event.target instanceof HTMLInputElement) draft.value = event.target.value
+  if (event.target instanceof HTMLInputElement) {
+    draft.value = event.target.value;
+  }
 }
 </script>
 
@@ -72,7 +89,7 @@ function pickNative(event: Event): void {
       @click="open"
     >
       <span class="tag-color" :style="{ backgroundColor: color || defaultColor }" aria-hidden="true" />
-      <span>{{ color || '默认颜色' }}</span>
+      <span>{{ color || "默认颜色" }}</span>
       <ChevronDown :size="15" aria-hidden="true" />
     </button>
   </div>

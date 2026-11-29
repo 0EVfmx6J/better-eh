@@ -1,75 +1,84 @@
-import tailwindcss from '@tailwindcss/vite'
-import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
-import monkey from 'vite-plugin-monkey'
-import { ehMatchPatterns } from '@better-eh/site-eh/metadata'
-import { nhMatchPatterns } from '@better-eh/site-nh/metadata'
-import manifest from './package.json' with { type: 'json' }
+import tailwindcss from "@tailwindcss/vite";
+import vue from "@vitejs/plugin-vue";
+import { defineConfig } from "vite";
+import monkey from "vite-plugin-monkey";
+import { ehMatchPatterns } from "@better-eh/site-eh/metadata";
+import { nhMatchPatterns } from "@better-eh/site-nh/metadata";
+import manifest from "./package.json" with { type: "json" };
 
+/**
+ * 配置用户脚本的构建方式和发布产物。
+ */
 export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
     monkey({
-      entry: './src/userscript.ts',
+      entry: "./src/userscript.ts",
       userscript: {
         name: {
-          '': 'Better EH',
-          'zh-CN': 'Better EH 画廊浏览器',
+          "": "Better EH",
+          "zh-CN": "Better EH 画廊浏览器",
         },
-        namespace: 'better-eh',
+        namespace: "better-eh",
         version: manifest.version,
         description: {
-          '': 'A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS',
-          'zh-CN': '适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。',
+          "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",
+          "zh-CN": "适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。",
         },
         match: [...ehMatchPatterns, ...nhMatchPatterns],
-        'run-at': 'document-end',
+        "run-at": "document-end",
         noframes: true,
-        grant: 'none',
+        grant: "none",
       },
       build: {
-        fileName: 'better-eh.user.js',
-        metaFileName: 'better-eh.meta.js',
+        fileName: "better-eh.user.js",
+        metaFileName: "better-eh.meta.js",
       },
       styleImport: false,
     }),
     {
-      name: 'better-eh-source-attribution',
-      apply: 'build',
-      enforce: 'post',
+      name: "better-eh-source-attribution",
+      apply: "build",
+      enforce: "post",
       generateBundle(_options, bundle) {
-        const script = bundle['better-eh.user.js']
+        const script = bundle["better-eh.user.js"];
         const attribution = `/*
- * Better EH bundles these libraries for a single-file userscript build.
+ * Better EH 将以下依赖和授权说明一起放进单文件用户脚本。
  * Vue 3.5.45 — https://github.com/vuejs/core
  * Pinia 4.1.0 — https://github.com/vuejs/pinia
  * @vueuse/core 15.0.0 — https://github.com/vueuse/vueuse
  * @vueuse/motion 3.0.3 — https://github.com/vueuse/motion
  * @lucide/vue 1.75.0 — https://github.com/lucide-icons/lucide
  * es-toolkit 1.53.2 — https://github.com/toss/es-toolkit
- * Tag translations: EhTagTranslation Database contributors, v7.30120.1
+ * EH 标签翻译来自 EhTagTranslation Database 贡献者，版本为 v7.30120.1。
  * https://github.com/EhTagTranslation/Database — CC BY-NC-SA 3.0 CN
  * https://creativecommons.org/licenses/by-nc-sa/3.0/cn/
- * nHentai translations: lgou2w / L2 Studio, @l2studio/nhentai-tags 0.3.5
- * https://github.com/l2studio/nhentai-tags — package Apache-2.0, translation data CC BY-SA 3.0
- * https://creativecommons.org/licenses/by-sa/3.0/ — Chinese labels loaded on demand
- */`
-        if (!script) return
+ * nHentai 标签翻译来自 lgou2w / L2 Studio，使用 @l2studio/nhentai-tags 0.3.5。
+ * https://github.com/l2studio/nhentai-tags — 软件包采用 Apache-2.0，翻译数据采用 CC BY-SA 3.0。
+ * https://creativecommons.org/licenses/by-sa/3.0/ — 中文标签按需加载。
+ */`;
+        if (!script) {
+          return;
+        }
         const inject = (code: string): string =>
-          code.replace(/(\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n)/, `$1\n${attribution}\n`)
-        if (script.type === 'asset' && typeof script.source === 'string') script.source = inject(script.source)
-        if (script.type === 'chunk') script.code = inject(script.code)
+          code.replace(/(\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n)/, `$1\n${attribution}\n`);
+        if (script.type === "asset" && typeof script.source === "string") {
+          script.source = inject(script.source);
+        }
+        if (script.type === "chunk") {
+          script.code = inject(script.code);
+        }
       },
     },
   ],
   define: {
-    'process.env.NODE_ENV': JSON.stringify('production'),
+    "process.env.NODE_ENV": JSON.stringify("production"),
   },
   build: {
-    target: ['safari16', 'chrome105', 'firefox102'],
+    target: ["safari16", "chrome105", "firefox102"],
     minify: false,
     cssMinify: false,
     sourcemap: false,
   },
-})
+});

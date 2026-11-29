@@ -55,7 +55,7 @@ svg {
   -webkit-overflow-scrolling: touch;
 }
 .infinite-scroll.is-zoomed {
-  /* Let the visual viewport pan when the scroller reaches an edge. */
+  /* 滚动到容器边缘后，缩放过的视口仍可继续平移。 */
   @apply overscroll-y-auto;
 }
 .eh-app {
@@ -63,7 +63,7 @@ svg {
   height: 100dvh;
   @apply bg-paper text-ink;
   font:
-    400 14px/1.5 'Inter',
+    400 14px/1.5 "Inter",
     system-ui,
     sans-serif;
   @apply text-left;

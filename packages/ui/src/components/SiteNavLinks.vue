@@ -12,18 +12,27 @@ import {
   Settings,
   Tags,
   Upload,
-} from '@lucide/vue'
-import type { Component } from 'vue'
-import type { SiteNavigationItem } from '@better-eh/core'
+} from "@lucide/vue";
+import type { Component } from "vue";
+import type { SiteNavigationItem } from "@better-eh/core";
 
 defineProps<{
-  items: SiteNavigationItem[]
-  currentUrl: URL
-}>()
+  /**
+   * 当前响应中已经解析出的条目。
+   */
+  items: SiteNavigationItem[];
+  /**
+   * 当前浏览中的页面地址，用来同步导航高亮。
+   */
+  currentUrl: URL;
+}>();
 
 const emit = defineEmits<{
-  select: [event: MouseEvent, item: SiteNavigationItem]
-}>()
+  /**
+   * 用户选中一个入口时将它交给上层处理。
+   */
+  select: [event: MouseEvent, item: SiteNavigationItem];
+}>();
 
 const icons: Record<string, Component> = {
   home: House,
@@ -36,18 +45,18 @@ const icons: Record<string, Component> = {
   tags: Tags,
   history: History,
   later: Bookmark,
-}
+};
 
 function isCurrent(href: string, currentUrl: URL): boolean {
-  const target = new URL(href)
+  const target = new URL(href);
   return (
     target.origin === currentUrl.origin &&
-    target.pathname.replace(/\/$/, '') === currentUrl.pathname.replace(/\/$/, '') &&
-    Array.from(target.searchParams).every(([key, value]) => (currentUrl.searchParams.get(key) ?? '') === value) &&
-    (target.hash.startsWith('#better-eh-') || currentUrl.hash.startsWith('#better-eh-')
+    target.pathname.replace(/\/$/, "") === currentUrl.pathname.replace(/\/$/, "") &&
+    Array.from(target.searchParams).every(([key, value]) => (currentUrl.searchParams.get(key) ?? "") === value) &&
+    (target.hash.startsWith("#better-eh-") || currentUrl.hash.startsWith("#better-eh-")
       ? target.hash === currentUrl.hash
       : true)
-  )
+  );
 }
 </script>
 

@@ -67,10 +67,10 @@
   @apply wrap-anywhere;
 }
 .reader-chapter-list button:hover:not(:disabled),
-.reader-chapter-list [aria-current='true'] {
+.reader-chapter-list [aria-current="true"] {
   @apply bg-panel;
 }
-.reader-chapter-list [aria-current='true'] {
+.reader-chapter-list [aria-current="true"] {
   @apply font-[650];
 }
 .reader-chapter-number {
@@ -142,9 +142,9 @@
 .detail-actions svg {
   @apply flex-none;
 }
-.reading-actions [aria-pressed='true'] {
+.reading-actions [aria-pressed="true"] {
   @apply bg-panel;
 }
-.reading-actions [aria-pressed='true'] svg {
+.reading-actions [aria-pressed="true"] svg {
   fill: currentColor;
 }

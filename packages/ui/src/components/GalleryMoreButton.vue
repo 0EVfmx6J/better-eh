@@ -1,7 +1,20 @@
 <script setup lang="ts">
-import { Ellipsis } from '@lucide/vue'
+import { Ellipsis } from "@lucide/vue";
 
-defineProps<{ title: string; expanded: boolean; busy: boolean }>()
+defineProps<{
+  /**
+   * 界面显示的标题。
+   */
+  title: string;
+  /**
+   * 弹出式操作面板当前是否展开。
+   */
+  expanded: boolean;
+  /**
+   * 相关操作进行中，界面暂时阻止重复触发。
+   */
+  busy: boolean;
+}>();
 </script>
 
 <template>

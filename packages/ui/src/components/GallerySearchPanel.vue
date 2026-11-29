@@ -1,61 +1,91 @@
 <script setup lang="ts">
-import { ArrowLeft, X } from '@lucide/vue'
-import { useEventListener } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
-import { searchTokens, type CompleteTags } from '@better-eh/core'
-import ActionButton from './ActionButton.vue'
-import ConfirmationDialog from './ConfirmationDialog.vue'
-import TagSearchBox from './TagSearchBox.vue'
+import { ArrowLeft, X } from "@lucide/vue";
+import { useEventListener } from "@vueuse/core";
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from "vue";
+import { searchTokens, type CompleteTags } from "@better-eh/core";
+import ActionButton from "./ActionButton.vue";
+import ConfirmationDialog from "./ConfirmationDialog.vue";
+import TagSearchBox from "./TagSearchBox.vue";
 
-const props = defineProps<{ query: string; desktop: boolean; completeTags?: CompleteTags }>()
-const emit = defineEmits<{ close: []; loadTags: []; search: [query: string] }>()
-const panel = useTemplateRef<HTMLDialogElement>('panel')
-const searchBox = useTemplateRef('searchBox')
-const draft = shallowRef('')
-const conditions = shallowRef(searchTokens(props.query).map(({ text }) => text))
-const canSearch = computed(() => Boolean(conditions.value.length || draft.value.trim() || props.query))
-const confirmClear = shallowRef(false)
-const viewport = window.visualViewport
-useEventListener(viewport, ['resize', 'scroll'], fitViewport)
+const props = defineProps<{
+  /**
+   * 当前搜索条件的原始文本。
+   */
+  query: string;
+  /**
+   * 当前窗口是否采用桌面布局。
+   */
+  desktop: boolean;
+  /**
+   * 异步补全标签，信号取消后可停止查询。
+   */
+  completeTags?: CompleteTags;
+}>();
+const emit = defineEmits<{
+  /**
+   * 关闭对话框或操作部件时通知上层。
+   */
+  close: [];
+  /**
+   * 请求加载供当前搜索使用的标签词库。
+   */
+  loadTags: [];
+  /**
+   * 根据输入生成站点的搜索结果地址。
+   */
+  search: [query: string];
+}>();
+const panel = useTemplateRef<HTMLDialogElement>("panel");
+const searchBox = useTemplateRef("searchBox");
+const draft = shallowRef("");
+const conditions = shallowRef(searchTokens(props.query).map(({ text }) => text));
+const canSearch = computed(() => Boolean(conditions.value.length || draft.value.trim() || props.query));
+const confirmClear = shallowRef(false);
+const viewport = window.visualViewport;
+useEventListener(viewport, ["resize", "scroll"], fitViewport);
 onMounted(() => {
-  fitViewport()
-  panel.value?.showModal()
-})
-onBeforeUnmount(() => panel.value?.close())
+  fitViewport();
+  panel.value?.showModal();
+});
+onBeforeUnmount(() => panel.value?.close());
 
 function fitViewport(): void {
-  const element = panel.value
-  if (props.desktop || !element || !viewport) return
-  const scale = viewport.scale
-  element.style.setProperty('--search-height', `${viewport.height * scale}px`)
-  element.style.setProperty('--search-top', scale <= 1.01 ? `${viewport.offsetTop}px` : '0px')
+  const element = panel.value;
+  if (props.desktop || !element || !viewport) {
+    return;
+  }
+  const scale = viewport.scale;
+  element.style.setProperty("--search-height", `${viewport.height * scale}px`);
+  element.style.setProperty("--search-top", scale <= 1.01 ? `${viewport.offsetTop}px` : "0px");
 }
 
 function addConditions(query: string): void {
-  const added = searchTokens(query).map(({ text }) => text)
-  conditions.value = [...conditions.value, ...added]
-  draft.value = ''
+  const added = searchTokens(query).map(({ text }) => text);
+  conditions.value = [...conditions.value, ...added];
+  draft.value = "";
 }
 
 function restoreHistory(query: string): void {
-  conditions.value = searchTokens(query).map(({ text }) => text)
-  draft.value = ''
+  conditions.value = searchTokens(query).map(({ text }) => text);
+  draft.value = "";
 }
 
 function removeCondition(index: number): void {
-  conditions.value = conditions.value.filter((_, position) => position !== index)
+  conditions.value = conditions.value.filter((_, position) => position !== index);
 }
 
 async function clearConditions(): Promise<void> {
-  confirmClear.value = false
-  conditions.value = []
-  await nextTick()
-  searchBox.value?.focus()
+  confirmClear.value = false;
+  conditions.value = [];
+  await nextTick();
+  searchBox.value?.focus();
 }
 
 function search(): void {
-  if (!canSearch.value) return
-  emit('search', [...conditions.value, draft.value.trim()].filter(Boolean).join(' '))
+  if (!canSearch.value) {
+    return;
+  }
+  emit("search", [...conditions.value, draft.value.trim()].filter(Boolean).join(" "));
 }
 </script>
 

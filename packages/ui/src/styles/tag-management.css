@@ -41,7 +41,7 @@
   border: 1px solid var(--line);
   @apply rounded-lg bg-paper text-[16px] text-ink;
 }
-.tags-field input[type='number'] {
+.tags-field input[type="number"] {
   @apply w-[86px];
 }
 .tags-check {
@@ -80,7 +80,7 @@
 .tags-row-header > .pill {
   grid-column: 3;
 }
-.tags-row-header > .pill[aria-expanded='true'] {
+.tags-row-header > .pill[aria-expanded="true"] {
   @apply bg-panel;
 }
 .tags-row-editor {

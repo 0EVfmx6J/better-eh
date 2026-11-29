@@ -1,34 +1,59 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, useTemplateRef } from 'vue'
-import type { ManagedTag, TagChange, TagPreferences } from '@better-eh/core'
-import TagColorPicker from './TagColorPicker.vue'
+import { onMounted, reactive, ref, useTemplateRef } from "vue";
+import type { ManagedTag, TagChange, TagPreferences } from "@better-eh/core";
+import TagColorPicker from "./TagColorPicker.vue";
 
 const props = defineProps<{
-  tag?: ManagedTag
-  defaultColor: string
-  saving: boolean
-  error?: string
-}>()
-const emit = defineEmits<{ save: [change: TagChange]; cancel: [] }>()
-const form = useTemplateRef('form')
-const name = ref('')
+  /**
+   * 当前选中或正在编辑的站点标签。
+   */
+  tag?: ManagedTag;
+  /**
+   * 未单独指定标签颜色时使用的分组颜色。
+   */
+  defaultColor: string;
+  /**
+   * 是否正在等待保存请求完成。
+   */
+  saving: boolean;
+  /**
+   * 最近失败的原因，用来给用户显示重试提示。
+   */
+  error?: string;
+}>();
+const emit = defineEmits<{
+  /**
+   * 用户确认保存时向上层提交变更。
+   */
+  save: [change: TagChange];
+  /**
+   * 用户放弃这次操作时通知上层。
+   */
+  cancel: [];
+}>();
+const form = useTemplateRef("form");
+const name = ref("");
 const preferences = reactive<TagPreferences>({
-  color: props.tag?.color ?? '',
+  color: props.tag?.color ?? "",
   weight: props.tag?.weight ?? 10,
   watched: props.tag?.watched ?? false,
   hidden: props.tag?.hidden ?? false,
-})
+});
 
 onMounted(() => {
-  if (!props.tag) form.value?.focus()
-})
+  if (!props.tag) {
+    form.value?.focus();
+  }
+});
 
 function submit(): void {
-  if (props.saving || typeof preferences.weight !== 'number' || !Number.isInteger(preferences.weight)) return
+  if (props.saving || typeof preferences.weight !== "number" || !Number.isInteger(preferences.weight)) {
+    return;
+  }
   if (props.tag) {
-    emit('save', { kind: 'edit', id: props.tag.id, ...preferences })
+    emit("save", { kind: "edit", id: props.tag.id, ...preferences });
   } else if (name.value.trim()) {
-    emit('save', { kind: 'add', name: name.value.trim(), ...preferences })
+    emit("save", { kind: "add", name: name.value.trim(), ...preferences });
   }
 }
 </script>
@@ -57,7 +82,7 @@ function submit(): void {
     </fieldset>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
-      <button class="pill tags-primary" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存' }}</button>
+      <button class="pill tags-primary" type="submit" :disabled="saving">{{ saving ? "保存中…" : "保存" }}</button>
       <button class="pill" type="button" :disabled="saving" @click="emit('cancel')">取消</button>
     </div>
   </form>

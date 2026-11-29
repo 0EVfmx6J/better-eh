@@ -1,51 +1,135 @@
 <script setup lang="ts">
-import { ArrowLeft, ExternalLink, LibraryBig, Menu, Moon, RefreshCw, Search, Sun } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
-import { useTemplateRef } from 'vue'
-import { usePreferencesStore } from '../stores/preferences'
-import BookmarkButton from './BookmarkButton.vue'
-import LoadingSpinner from './LoadingSpinner.vue'
+import { ArrowLeft, ExternalLink, LibraryBig, Menu, Moon, RefreshCw, Search, Sun } from "@lucide/vue";
+import { storeToRefs } from "pinia";
+import { useTemplateRef } from "vue";
+import { usePreferencesStore } from "../stores/preferences";
+import BookmarkButton from "./BookmarkButton.vue";
+import LoadingSpinner from "./LoadingSpinner.vue";
 
 defineProps<{
-  home: string
-  back?: { href: string; label: string }
-  hasNavigation: boolean
-  menuOpen: boolean
-  compactSearch: boolean
-  searchOpen: boolean
-  search: string
-  wideReader: boolean
-  smallReaderHeader: boolean
-  isReader: boolean
-  readerTitle?: string
-  busy: boolean
-  refreshBlocked: boolean
-  refreshingContent: boolean
-  nativeHref?: string
-  openingNative?: boolean
-  canBookmark: boolean
-  savedForLater: boolean
-  bookmarksBusy: boolean
-}>()
+  /**
+   * 解析该域名下的首页地址。
+   */
+  home: string;
+  /**
+   * 返回入口的目标地址和注释文字。
+   */
+  back?: {
+    /**
+     * 指向这条记录对应的站内地址。
+     */
+    href: string;
+    /**
+     * 显示给用户的文字。
+     */
+    label: string;
+  };
+  /**
+   * 是否存在可显示的站点导航入口。
+   */
+  hasNavigation: boolean;
+  /**
+   * 站点导航菜单当前是否展开。
+   */
+  menuOpen: boolean;
+  /**
+   * 窗口较窄时是否将搜索入口压缩为图标。
+   */
+  compactSearch: boolean;
+  /**
+   * 画廊搜索面板当前是否打开。
+   */
+  searchOpen: boolean;
+  /**
+   * 根据输入生成站点的搜索结果地址。
+   */
+  search: string;
+  /**
+   * 阅读器是否采用宽屏导航布局。
+   */
+  wideReader: boolean;
+  /**
+   * 阅读器是否需要把一部分工具移到紧凑的工具栏。
+   */
+  smallReaderHeader: boolean;
+  /**
+   * 当前显示的是阅读页面。
+   */
+  isReader: boolean;
+  /**
+   * 阅读页顶部展示的画廊标题。
+   */
+  readerTitle?: string;
+  /**
+   * 相关操作进行中，界面暂时阻止重复触发。
+   */
+  busy: boolean;
+  /**
+   * 当前状态是否禁止触发刷新。
+   */
+  refreshBlocked: boolean;
+  /**
+   * 当前页面是否有刷新正在进行。
+   */
+  refreshingContent: boolean;
+  /**
+   * 用于在原站查看当前内容的地址。
+   */
+  nativeHref?: string;
+  /**
+   * 是否正在等待原站页面载入。
+   */
+  openingNative?: boolean;
+  /**
+   * 当前画廊是否可加入本地稍后阅读。
+   */
+  canBookmark: boolean;
+  /**
+   * 当前画廊是否已经在本地稍后阅读列表中。
+   */
+  savedForLater: boolean;
+  /**
+   * 本地书签正在写入，阻止重复提交。
+   */
+  bookmarksBusy: boolean;
+}>();
 const emit = defineEmits<{
-  navigate: [event: MouseEvent, href: string]
-  goBack: [event: MouseEvent]
-  openSiteMenu: []
-  openSearch: []
-  refresh: []
-  toggleBookmark: [event: MouseEvent]
-}>()
-const preferences = usePreferencesStore()
-const { theme, readerFit } = storeToRefs(preferences)
-const searchToggle = useTemplateRef('searchToggle')
-const brand = useTemplateRef('brand')
-const readerActionsTarget = useTemplateRef('readerActionsTarget')
-const readerToolsTarget = useTemplateRef('readerToolsTarget')
+  /**
+   * 把用户点到的地址及原始事件交给站内导航。
+   */
+  navigate: [event: MouseEvent, href: string];
+  /**
+   * 通知上层执行返回到上一界面的动作。
+   */
+  goBack: [event: MouseEvent];
+  /**
+   * 请求显示站点菜单。
+   */
+  openSiteMenu: [];
+  /**
+   * 请求显示画廊搜索面板。
+   */
+  openSearch: [];
+  /**
+   * 请求刷新当前可见的内容。
+   */
+  refresh: [];
+  /**
+   * 请求切换当前画廊的稍后阅读状态。
+   */
+  toggleBookmark: [event: MouseEvent];
+}>();
+const preferences = usePreferencesStore();
+const { theme, readerFit } = storeToRefs(preferences);
+const searchToggle = useTemplateRef("searchToggle");
+const brand = useTemplateRef("brand");
+const readerActionsTarget = useTemplateRef("readerActionsTarget");
+const readerToolsTarget = useTemplateRef("readerToolsTarget");
 defineExpose({
-  searchIcon: () => searchToggle.value?.querySelector('svg') ?? undefined,
+  searchIcon: () => searchToggle.value?.querySelector("svg") ?? undefined,
   focusSearchToggle: () => searchToggle.value?.focus({ preventScroll: true }),
   focusNavigation: () => (searchToggle.value ?? brand.value)?.focus({ preventScroll: true }),
-})
+});
 </script>
 
 <template>
@@ -115,7 +199,7 @@ defineExpose({
         @click="emit('openSearch')"
       >
         <Search :size="18" class="shrink-0 text-muted" aria-hidden="true" />
-        <span class="truncate" :class="{ 'text-muted': !search }">{{ search || '搜索画廊或标签' }}</span>
+        <span class="truncate" :class="{ 'text-muted': !search }">{{ search || "搜索画廊或标签" }}</span>
       </button>
       <div class="header-actions flex items-center gap-2">
         <div v-if="isReader" v-show="wideReader" ref="readerActionsTarget" class="reader-header-actions"></div>
@@ -169,7 +253,7 @@ defineExpose({
             @toggle="emit('toggleBookmark', $event)"
           />
           <button class="pill library-action" type="button" @click="preferences.toggleReaderFit">
-            {{ readerFit === 'screen' ? '适应宽度' : '适应屏幕' }}
+            {{ readerFit === "screen" ? "适应宽度" : "适应屏幕" }}
           </button>
         </div>
       </Teleport>

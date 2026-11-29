@@ -1,7 +1,7 @@
 .reader-frames,
 .reader-buffer,
 .reader-frame {
-  /* Virtual positions must change together with the scroll offset. */
+  /* 虚拟列表位置需要与滚动偏移同步更新。 */
   @apply transition-none;
 }
 .reader-frame,
@@ -13,7 +13,7 @@
 }
 .reader-surface {
   --reader-image-max-height: max(360px, 69vh);
-  /* Keep image sizing stable when mobile browser bars expand or collapse. */
+  /* 手机浏览器的工具栏展开或收起时，维持图片尺寸稳定。 */
   --reader-image-max-height: max(360px, 69svh);
 }
 .reader-height-probe {
@@ -29,7 +29,7 @@
   @apply h-auto w-auto object-contain select-none;
 }
 .reader-page-image[width][height] {
-  /* Reserve the page's rendered height before prepended images load. */
+  /* 前置图片加载完成之前，预留对应页面的渲染高度。 */
   width: min(100%, var(--reader-image-width), calc(var(--reader-image-max-height) * var(--reader-image-ratio)));
   aspect-ratio: auto var(--reader-image-ratio);
 }

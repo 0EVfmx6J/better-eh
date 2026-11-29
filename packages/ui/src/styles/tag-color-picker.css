@@ -98,7 +98,7 @@
   border: 1px solid var(--line);
   @apply rounded-lg bg-paper text-[16px] text-ink tabular-nums;
 }
-.tag-color-hex input[aria-invalid='true'] {
+.tag-color-hex input[aria-invalid="true"] {
   border-color: #cc0000;
 }
 .tag-color-native {

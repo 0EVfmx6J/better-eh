@@ -1,8 +1,7 @@
-import { useEventListener } from '@vueuse/core'
-import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, useTemplateRef, watch, type Ref } from 'vue'
-import { createPageLoader, nativePageFlag } from '@better-eh/core'
+import { useEventListener } from "@vueuse/core";
+import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
+import { createPageLoader, nativePageFlag } from "@better-eh/core";
 import type {
-  CatalogPage,
   GalleryFavorite,
   GalleryPage,
   ReaderFrame,
@@ -11,35 +10,26 @@ import type {
   SiteAdapter,
   SitePage,
   TagChange,
-} from '@better-eh/core'
-import type ReaderPages from '../components/ReaderPages.vue'
-import { usePageCacheStore } from '../stores/page-cache'
-import { appendUnique } from '../utils/append-unique'
-import type { GalleryScrollAnchor } from '../utils/gallery-scroll'
-import {
-  firstReaderIndex,
-  queuedReaderPage,
-  readerFrame,
-  readerHasNext,
-  readerPageFrames,
-  type ReaderSection,
-} from '../utils/reader-frames'
-import { createReaderPageResolver } from '../utils/reader-pages'
-import { libraryPage, type LibraryPage } from '../utils/reading-library-route'
-import { navigationState, useNavigationHistory, type QueuePosition } from './useNavigationHistory'
+} from "@better-eh/core";
+import { usePageCacheStore } from "../stores/page-cache";
+import type { ReaderSnapshot } from "../stores/paged-history";
+import { queuedReaderPage, readerFrame } from "../utils/reader-frames";
+import { createReaderPageResolver } from "../utils/reader-pages";
+import { createNavigationPager } from "./navigation-paging";
+import { createNavigationState, createPaginationState, type NavigationMode, type Page } from "./navigation-state";
+import { navigationState, useNavigationHistory, type QueuePosition } from "./useNavigationHistory";
 
-type NavigationMode =
-  | 'push'
-  | 'pop'
-  | 'replace'
-  | 'refresh'
-  | 'reader-start'
-  | 'gallery-start'
-  | 'reader-seek'
-  | 'queue-start'
-  | 'queue-chapter'
-type Page = SitePage | LibraryPage
-
+/**
+ * 负责站内换页，并在浏览器前进或后退时恢复阅读器和画廊的位置。
+ *
+ * @param adapter 当前站点使用的适配器。
+ * @param initialPage 挂载时已解析好的首屏数据。
+ * @param initialUrl 首屏数据对应的地址。
+ * @param viewport 当前滚动容器或用于换算触点的可视视口。
+ * @param pageContent 当前路由内容的根元素，用于播放换页过渡。
+ * @param viewActive 可选的增强界面活动状态，离开界面时可暂停工作。
+ * @return 当前路由、加载状态和浏览阅读所需的操作。
+ */
 export function useNavigation(
   adapter: SiteAdapter,
   initialPage: SitePage,
@@ -48,550 +38,490 @@ export function useNavigation(
   pageContent: Readonly<Ref<HTMLElement | null>>,
   viewActive?: Readonly<Ref<boolean>>,
 ) {
-  const currentUrl = ref(initialUrl)
-  function localPage(url: string): LibraryPage | undefined {
-    return libraryPage(url, adapter.home(new URL(url)))
-  }
-
-  const initialQueue = initialPage.kind === 'reader' ? navigationState()?.readingQueue : undefined
-  const initialChapter = initialQueue?.chapters[initialQueue.chapter]
-  const page = shallowRef<Page>(
-    localPage(initialUrl) ??
-      (initialPage.kind === 'reader' ? queuedReaderPage(initialPage, initialChapter) : initialPage),
-  )
-  const pending = ref<string>()
-  const failure = shallowRef<{
-    url: string
-    message: string
-    mode: NavigationMode
-    index?: number
-    queue?: QueuePosition
-  }>()
-  const refreshing = ref(false)
-  const returningToStart = ref(false)
-  const seekingReader = ref(false)
-  const restoringReader = ref(false)
-  const readerIndex = ref(initialPage.kind === 'reader' ? initialPage.index : 0)
-  const savingTags = ref(false)
-  const loadingMore = ref(false)
-  const loadMoreFailure = shallowRef<string>()
-  const loadingPrevious = ref(false)
-  const loadPreviousFailure = shallowRef<string>()
-  const readerRevision = ref(0)
-  const readerPages = useTemplateRef<InstanceType<typeof ReaderPages>>('readerPages')
-  const readingQueue = shallowRef(initialQueue?.chapters)
-  const readerChapter = ref(initialQueue?.chapter ?? 0)
-  const tailChapter = ref(readerChapter.value)
-  const tailUrl = ref(initialUrl)
-  const earlierSections = shallowRef<readonly ReaderSection[]>([])
-  const readerSections = computed<ReaderSection[]>(() =>
-    page.value.kind === 'reader'
-      ? [...earlierSections.value, { chapter: tailChapter.value, url: tailUrl.value, page: page.value }]
-      : [],
-  )
-  const activeReader = computed(
-    () => readerSections.value.find((section) => section.chapter === readerChapter.value)?.page,
-  )
-  const firstSection = computed(() => readerSections.value[0])
-  const previousChapter = computed(() => {
-    const first = firstSection.value
-    return first && firstReaderIndex(first.page) === 1 ? readingQueue.value?.[first.chapter - 1] : undefined
-  })
-  const nextChapter = computed(() => readingQueue.value?.[tailChapter.value + 1])
-  const pageCache = usePageCacheStore()
+  const state = createNavigationState(adapter, initialPage, initialUrl);
+  const { route, reader, localPage } = state;
+  const pagination = createPaginationState(state, viewActive);
+  const pageCache = usePageCacheStore();
   const loader = createPageLoader(
     adapter,
-    page.value.kind === 'library' ? adapter.home(new URL(initialUrl)) : initialUrl,
+    route.page.value.kind === "library" ? adapter.home(new URL(initialUrl)) : initialUrl,
     initialPage,
     pageCache,
-  )
-  const { firstReaderPage, readerTargetUrl, lastReaderPage, galleryThumbnails } = createReaderPageResolver(
-    adapter,
-    loader,
-    readerGalleryUrl,
-  )
-  const galleryRestoration = shallowRef<GalleryScrollAnchor>()
-  const pageHistory = useNavigationHistory()
-  let active: AbortController | undefined
-  let appendController: AbortController | undefined
-  let pageEntrance: Animation | undefined
-  const hasMore = computed(() => {
-    const current = page.value
-    if (current.kind === 'reader') return readerHasNext(current) || Boolean(nextChapter.value)
-    return 'next' in current && Boolean(current.next)
-  })
-  const reachedEnd = computed(() => {
-    if (viewActive?.value === false || hasMore.value || pending.value || failure.value || loadMoreFailure.value)
-      return false
-    if (loadingMore.value || loadingPrevious.value) return false
-    const current = page.value
-    if (current.kind === 'catalog') return Boolean(current.items.length || current.featured?.items.length)
-    if (current.kind === 'gallery') return current.thumbnails.length > 0
-    return (
-      current.kind === 'reader' && (!current.total || (current.frames?.at(-1)?.index ?? current.index) >= current.total)
-    )
-  })
-  const canLoadNextPage = computed(() => {
-    const current = page.value
-    return current.kind === 'reader' ? readerHasNext(current) : hasMore.value
-  })
-  const canLoadNextChapter = computed(
-    () => Boolean(nextChapter.value) && !canLoadNextPage.value && readerChapter.value === tailChapter.value,
-  )
-  const hasPrevious = computed(() => {
-    const first = firstSection.value
-    if (!first) return false
-    return Boolean(
-      previousChapter.value ||
-      (firstReaderIndex(first.page) > 1 && (first.page.previous || (readingQueue.value && first.page.gallery))),
-    )
-  })
+  );
+  const resolver = createReaderPageResolver(adapter, loader, readerGalleryUrl);
+  const { firstReaderPage, readerTargetUrl, galleryThumbnails } = resolver;
+  const pager = createNavigationPager(state, pagination, loader, resolver, viewActive);
+  const pageHistory = useNavigationHistory();
+  let active: AbortController | undefined;
+  let pageEntrance: Animation | undefined;
 
   function showReaderFrame(chapter: number, index: number): void {
-    if (viewActive?.value === false || !pageHistory.isCurrentEntry()) return
-    const chapters = readingQueue.value
-    if (chapter !== readerChapter.value && chapters) {
-      const section = readerSections.value.find((item) => item.chapter === chapter)
-      if (!section) return
-      const url = section.page.frames?.find((frame) => frame.index === index)?.href ?? section.url
-      history.replaceState({ ...navigationState(), readingQueue: { chapters, chapter } }, '', url)
-      currentUrl.value = url
-      readerChapter.value = chapter
-      document.title = section.page.title + ' · Better EH'
+    if (viewActive?.value === false || !pageHistory.isCurrentEntry()) {
+      return;
     }
-    readerIndex.value = index
+    const chapters = reader.readingQueue.value;
+    if (chapter !== reader.readerChapter.value && chapters) {
+      const section = reader.readerSections.value.find((item) => item.chapter === chapter);
+      if (!section) {
+        return;
+      }
+      const url = section.page.frames?.find((frame) => frame.index === index)?.href ?? section.url;
+      history.replaceState({ ...navigationState(), readingQueue: { chapters, chapter } }, "", url);
+      route.currentUrl.value = url;
+      reader.readerChapter.value = chapter;
+      document.title = section.page.title + " · Better EH";
+    }
+    reader.readerIndex.value = index;
   }
 
   function readerGalleryUrl(current: ReaderPage): string | undefined {
-    const state = navigationState()
-    return current.gallery ?? (state?.previousKind === 'gallery' ? state.previousUrl : undefined)
+    const state = navigationState();
+    return current.gallery ?? (state?.previousKind === "gallery" ? state.previousUrl : undefined);
   }
 
   function showPageEntrance(): void {
-    pageEntrance?.cancel()
-    if (viewActive?.value === false || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    pageEntrance?.cancel();
+    if (viewActive?.value === false || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     pageEntrance = pageContent.value?.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 230,
-      easing: 'ease-in-out',
-    })
+      easing: "ease-in-out",
+    });
   }
 
   async function scrollToReaderFrame(chapter: number, index: number, signal: AbortSignal): Promise<boolean> {
-    if (!(await readerPages.value?.scrollToPage(chapter, index, signal))) return false
-    if (!signal.aborted) {
-      restoringReader.value = false
-      showReaderFrame(chapter, index)
-      showPageEntrance()
+    if (!(await reader.readerPages.value?.scrollToPage(chapter, index, signal))) {
+      return false;
     }
-    return true
+    if (!signal.aborted) {
+      route.restoringReader.value = false;
+      showReaderFrame(chapter, index);
+      showPageEntrance();
+    }
+    return true;
   }
 
   function cancelReaderSeek(): void {
-    if (!seekingReader.value) return
-    active?.abort()
-    active = undefined
-    seekingReader.value = false
-    pending.value = undefined
+    if (!route.seekingReader.value) {
+      return;
+    }
+    active?.abort();
+    active = undefined;
+    route.seekingReader.value = false;
+    route.pending.value = undefined;
   }
 
-  function cancelLoadMore(): void {
-    appendController?.abort()
+  function describeNavigation(mode: NavigationMode, queue: QueuePosition | undefined) {
+    const reload = mode === "refresh";
+    const readerStart = mode === "reader-start";
+    const galleryStart = mode === "gallery-start";
+    const readerSeek = mode === "reader-seek";
+    const queueChapter = mode === "queue-chapter";
+    const queueStart = mode === "queue-start";
+    const fromStart = readerStart || galleryStart || queueStart || queueChapter;
+    const push = mode === "push" || galleryStart || queueStart;
+    const current = reader.activeReader.value;
+    const chapters = reader.readingQueue.value;
+    const preserveQueue = (readerSeek || reload || readerStart) && chapters;
+    const nextQueue =
+      queue ??
+      (mode === "pop"
+        ? navigationState()?.readingQueue
+        : preserveQueue
+          ? { chapters, chapter: reader.readerChapter.value }
+          : undefined);
+    return { reload, readerStart, readerSeek, queueChapter, fromStart, push, current, nextQueue };
+  }
+
+  function beginNavigation(
+    url: string,
+    mode: NavigationMode,
+    plan: ReturnType<typeof describeNavigation>,
+    index?: number,
+  ) {
+    const { reload, readerStart, readerSeek, fromStart, current } = plan;
+    if (readerSeek && (!current || !index || !Number.isSafeInteger(index) || index < 1)) {
+      return;
+    }
+    if ((reload || readerStart) && (route.pending.value || route.savingTags.value)) {
+      return;
+    }
+    // 用户开始新的导航后，旧页面的导航和连续加载结果都不能再写回当前界面。
+    active?.abort();
+    pager.cancelLoadMore();
+    pagination.loadMoreFailure.value = undefined;
+    pagination.loadPreviousFailure.value = undefined;
+    route.refreshing.value = reload;
+    route.returningToStart.value = readerStart;
+    route.seekingReader.value = readerSeek;
+    // 相同 URL 也可能对应不同的历史条目，阅读位置只有在条目也相同时才可复用。
+    const keepReader = mode === "pop" && route.page.value.kind === "reader" && pageHistory.isCurrentEntry();
+    if (
+      url === route.currentUrl.value &&
+      !reload &&
+      !fromStart &&
+      !readerSeek &&
+      (mode !== "pop" || keepReader) &&
+      !route.restoringReader.value
+    ) {
+      active = undefined;
+      route.pending.value = undefined;
+      route.failure.value = undefined;
+      return;
+    }
+    const request = new AbortController();
+    active = request;
+    route.pending.value = url;
+    route.failure.value = undefined;
+    return request;
+  }
+
+  async function resolveTarget(
+    url: string,
+    plan: ReturnType<typeof describeNavigation>,
+    signal: AbortSignal,
+    index?: number,
+    queue?: QueuePosition,
+  ) {
+    // 已经加载到虚拟列表里的页直接滚过去，只有找不到时才需要请求原站。
+    if (plan.queueChapter && queue && (await scrollToReaderFrame(queue.chapter, 1, signal))) {
+      return;
+    }
+    if (!plan.readerSeek || !plan.current || !index) {
+      return url;
+    }
+    if (await scrollToReaderFrame(reader.readerChapter.value, index, signal)) {
+      return;
+    }
+    return readerTargetUrl(plan.current, index, signal);
+  }
+
+  async function loadEntry(
+    target: string,
+    mode: NavigationMode,
+    plan: ReturnType<typeof describeNavigation>,
+    signal: AbortSignal,
+    index?: number,
+  ) {
+    const { reload, readerSeek, fromStart, push } = plan;
+    const local = localPage(target);
+    // 前进或后退时优先使用条目自己的快照，保留之前连续加载的列表和阅读内容。
+    const historyId = mode === "pop" ? navigationState()?.entryId : undefined;
+    const restored = pageHistory.restorePage(historyId, target);
+    const readerSnapshot = pageHistory.restoreReader(historyId, target);
+    const savedTail = readerSnapshot?.tail;
+    let entry: {
+      /**
+       * 用于读取或恢复该记录的页面地址。
+       */
+      url: string;
+      /**
+       * 解析后的页面数据。
+       */
+      page: Page;
+    } = local
+      ? { url: target, page: local }
+      : (restored ?? (savedTail ? { url: target, page: savedTail.page } : await loader.load(target, signal, reload)));
+    if (signal.aborted) {
+      return;
+    }
+    if (readerSeek && (entry.page.kind !== "reader" || entry.page.index !== index)) {
+      throw new Error(`找不到第 ${index} 页。`);
+    }
+    if (fromStart) {
+      entry = await firstReaderPage(entry, signal);
+    }
+    if (signal.aborted) {
+      return;
+    }
+    if (push && entry.url === route.currentUrl.value) {
+      return;
+    }
+
+    return { entry, restored, readerSnapshot, savedTail };
+  }
+
+  async function restoreReaderPosition(snapshot: ReaderSnapshot, title: string, signal: AbortSignal) {
+    const positioned = await reader.readerPages.value?.restoreHistoryAnchor(snapshot.anchor, signal);
+    if (signal.aborted) {
+      return;
+    }
+    if (!positioned) {
+      throw new Error("无法恢复阅读位置。");
+    }
+    document.title = (reader.activeReader.value?.title ?? title) + " · Better EH";
+    route.restoringReader.value = false;
+  }
+
+  // 切换地址前保存旧位置，等新页面挂载后再恢复滚动位置。
+  async function commitEntry(
+    loaded: NonNullable<Awaited<ReturnType<typeof loadEntry>>>,
+    mode: NavigationMode,
+    plan: ReturnType<typeof describeNavigation>,
+    signal: AbortSignal,
+    source?: EventTarget | null,
+  ) {
+    const { entry, restored, readerSnapshot, savedTail } = loaded;
+    const { nextQueue, reload, push } = plan;
+    const readerQueue = entry.page.kind === "reader" ? nextQueue : undefined;
+    if (!reload && !route.restoringReader.value) {
+      rememberPage(source);
+    }
+    pageHistory.commit(entry.url, route.currentUrl.value, route.page.value.kind, readerQueue, push);
+    route.restoringReader.value = Boolean(readerSnapshot);
+    route.galleryRestoration.value = undefined;
+    route.currentUrl.value = entry.url;
+    reader.readerRevision.value += 1;
+    reader.readingQueue.value = readerQueue?.chapters;
+    // 用户看到的章节可以在列表中间，而后续预加载始终从末尾的章节接上。
+    reader.readerChapter.value = readerSnapshot?.anchor.chapter ?? readerQueue?.chapter ?? 0;
+    reader.tailChapter.value = savedTail?.chapter ?? reader.readerChapter.value;
+    reader.tailUrl.value = savedTail?.url ?? entry.url;
+    reader.earlierSections.value = readerSnapshot?.earlier ?? [];
+    reader.readerIndex.value = readerSnapshot?.anchor.index ?? (entry.page.kind === "reader" ? entry.page.index : 0);
+    route.page.value =
+      entry.page.kind === "reader" && readerQueue && !readerSnapshot
+        ? queuedReaderPage(entry.page, readerQueue.chapters[readerQueue.chapter])
+        : entry.page;
+    document.title = entry.page.title + " · Better EH";
+    await nextTick();
+    if (signal.aborted) {
+      return;
+    }
+    if (readerSnapshot) {
+      await restoreReaderPosition(readerSnapshot, entry.page.title, signal);
+      if (signal.aborted) {
+        return;
+      }
+    } else {
+      const position = restored ?? (mode === "pop" ? pageHistory.restoreScrollPosition(entry.url) : undefined);
+      viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: "instant" });
+      route.galleryRestoration.value = position?.anchor;
+    }
+    if (!reload) {
+      showPageEntrance();
+    }
   }
 
   async function navigate(
     url: string | undefined,
-    mode: NavigationMode = 'push',
+    mode: NavigationMode = "push",
     index?: number,
     queue?: QueuePosition,
     source?: EventTarget | null,
-  ) {
-    if (!url) return
-    const reload = mode === 'refresh'
-    const readerStart = mode === 'reader-start'
-    const galleryStart = mode === 'gallery-start'
-    const readerSeek = mode === 'reader-seek'
-    const queueChapter = mode === 'queue-chapter'
-    const queueStart = mode === 'queue-start'
-    const fromStart = readerStart || galleryStart || queueStart || queueChapter
-    const push = mode === 'push' || galleryStart || queueStart
-    const current = activeReader.value
-    const chapters = readingQueue.value
-    const preserveQueue = (readerSeek || reload || readerStart) && chapters
-    const nextQueue =
-      queue ??
-      (mode === 'pop'
-        ? navigationState()?.readingQueue
-        : preserveQueue
-          ? { chapters, chapter: readerChapter.value }
-          : undefined)
-    if (readerSeek && (!current || !index || !Number.isSafeInteger(index) || index < 1)) return
-    if ((reload || readerStart) && (pending.value || savingTags.value)) return
-    active?.abort()
-    appendController?.abort()
-    loadMoreFailure.value = undefined
-    loadPreviousFailure.value = undefined
-    refreshing.value = reload
-    returningToStart.value = readerStart
-    seekingReader.value = readerSeek
-    const keepReader = mode === 'pop' && page.value.kind === 'reader' && pageHistory.isCurrentEntry()
-    if (
-      url === currentUrl.value &&
-      !reload &&
-      !fromStart &&
-      !readerSeek &&
-      (mode !== 'pop' || keepReader) &&
-      !restoringReader.value
-    ) {
-      active = undefined
-      pending.value = undefined
-      failure.value = undefined
-      return
+  ): Promise<void> {
+    if (!url) {
+      return;
     }
-    const request = new AbortController()
-    active = request
-    pending.value = url
-    failure.value = undefined
-
+    const plan = describeNavigation(mode, queue);
+    const request = beginNavigation(url, mode, plan, index);
+    if (!request) {
+      return;
+    }
     try {
-      let target = url
-      if (queueChapter && queue && (await scrollToReaderFrame(queue.chapter, 1, request.signal))) return
-      if (readerSeek && current && index) {
-        if (await scrollToReaderFrame(readerChapter.value, index, request.signal)) return
-        target = await readerTargetUrl(current, index, request.signal)
+      const target = await resolveTarget(url, plan, request.signal, index, queue);
+      if (!target) {
+        return;
       }
-      const local = localPage(target)
-      const historyId = mode === 'pop' ? navigationState()?.entryId : undefined
-      const restored = pageHistory.restorePage(historyId, target)
-      const readerSnapshot = pageHistory.restoreReader(historyId, target)
-      const savedTail = readerSnapshot?.tail
-      let entry: { url: string; page: Page } = local
-        ? { url: target, page: local }
-        : (restored ??
-          (savedTail ? { url: target, page: savedTail.page } : await loader.load(target, request.signal, reload)))
-      if (request.signal.aborted) return
-      if (readerSeek && (entry.page.kind !== 'reader' || entry.page.index !== index)) {
-        throw new Error(`找不到第 ${index} 页。`)
+      const loaded = await loadEntry(target, mode, plan, request.signal, index);
+      if (!loaded || request.signal.aborted) {
+        return;
       }
-      if (fromStart) entry = await firstReaderPage(entry, request.signal)
-      if (request.signal.aborted) return
-      if (push && entry.url === currentUrl.value) return
-
-      const readerQueue = entry.page.kind === 'reader' ? nextQueue : undefined
-      if (!reload && !restoringReader.value) rememberPage(source)
-      pageHistory.commit(entry.url, currentUrl.value, page.value.kind, readerQueue, push)
-      restoringReader.value = Boolean(readerSnapshot)
-      galleryRestoration.value = undefined
-      currentUrl.value = entry.url
-      readerRevision.value += 1
-      readingQueue.value = readerQueue?.chapters
-      readerChapter.value = readerSnapshot?.anchor.chapter ?? readerQueue?.chapter ?? 0
-      tailChapter.value = savedTail?.chapter ?? readerChapter.value
-      tailUrl.value = savedTail?.url ?? entry.url
-      earlierSections.value = readerSnapshot?.earlier ?? []
-      readerIndex.value = readerSnapshot?.anchor.index ?? (entry.page.kind === 'reader' ? entry.page.index : 0)
-      page.value =
-        entry.page.kind === 'reader' && readerQueue && !readerSnapshot
-          ? queuedReaderPage(entry.page, readerQueue.chapters[readerQueue.chapter])
-          : entry.page
-      document.title = entry.page.title + ' · Better EH'
-      await nextTick()
-      if (request.signal.aborted) return
-      if (readerSnapshot) {
-        const positioned = await readerPages.value?.restoreHistoryAnchor(readerSnapshot.anchor, request.signal)
-        if (request.signal.aborted) return
-        if (!positioned) throw new Error('无法恢复阅读位置。')
-        document.title = (activeReader.value?.title ?? entry.page.title) + ' · Better EH'
-        restoringReader.value = false
-      } else {
-        const position = restored ?? (mode === 'pop' ? pageHistory.restoreScrollPosition(entry.url) : undefined)
-        viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: 'instant' })
-        galleryRestoration.value = position?.anchor
-      }
-      if (!reload) showPageEntrance()
+      await commitEntry(loaded, mode, plan, request.signal, source);
     } catch (error) {
       if (!request.signal.aborted) {
-        failure.value = { url, mode, index, queue, message: error instanceof Error ? error.message : '页面加载失败。' }
+        route.failure.value = {
+          url,
+          mode,
+          index,
+          queue,
+          message: error instanceof Error ? error.message : "页面加载失败。",
+        };
       }
     } finally {
+      // 旧请求完成时可能已有新请求接管，只有当前请求可以清掉加载状态。
       if (active === request) {
-        active = undefined
-        pending.value = undefined
-        refreshing.value = false
-        returningToStart.value = false
-        seekingReader.value = false
+        active = undefined;
+        route.pending.value = undefined;
+        route.refreshing.value = false;
+        route.returningToStart.value = false;
+        route.seekingReader.value = false;
       }
     }
   }
 
   function rememberPage(source?: EventTarget | null): void {
-    const tail = readerSections.value.at(-1)
-    const anchor = tail && readerPages.value?.captureHistoryAnchor(readerChapter.value, readerIndex.value)
-    const reader = tail && anchor ? { anchor, tail, earlier: earlierSections.value } : undefined
-    pageHistory.remember(currentUrl.value, page.value, viewport.value, source, reader)
+    const tail = reader.readerSections.value.at(-1);
+    const anchor =
+      tail && reader.readerPages.value?.captureHistoryAnchor(reader.readerChapter.value, reader.readerIndex.value);
+    const snapshot = tail && anchor ? { anchor, tail, earlier: reader.earlierSections.value } : undefined;
+    pageHistory.remember(route.currentUrl.value, route.page.value, viewport.value, source, snapshot);
   }
 
-  function returnToReaderStart(chapter = readerChapter.value, index = readerIndex.value): Promise<void> {
-    const current = activeReader.value
-    if (!current) return Promise.resolve()
-    if (readingQueue.value) {
-      if (index === 1) return openReaderChapter(chapter - 1)
-      if (chapter !== readerChapter.value) return openReaderChapter(chapter)
-      return navigate(currentUrl.value, 'reader-seek', 1)
+  function returnToReaderStart(chapter = reader.readerChapter.value, index = reader.readerIndex.value): Promise<void> {
+    const current = reader.activeReader.value;
+    if (!current) {
+      return Promise.resolve();
     }
-    const first = current.first ?? (current.index === 2 ? current.previous : undefined)
-    return navigate(first ?? readerGalleryUrl(current) ?? currentUrl.value, 'reader-start')
+    if (reader.readingQueue.value) {
+      if (index === 1) {
+        return openReaderChapter(chapter - 1);
+      }
+      if (chapter !== reader.readerChapter.value) {
+        return openReaderChapter(chapter);
+      }
+      return navigate(route.currentUrl.value, "reader-seek", 1);
+    }
+    const first = current.first ?? (current.index === 2 ? current.previous : undefined);
+    return navigate(first ?? readerGalleryUrl(current) ?? route.currentUrl.value, "reader-start");
   }
 
   function startReadingQueue(chapters: readonly ReadingGallery[]): Promise<void> {
-    return navigate(chapters[0]?.href, 'queue-start', undefined, { chapters, chapter: 0 })
+    return navigate(chapters[0]?.href, "queue-start", undefined, { chapters, chapter: 0 });
   }
 
   function openReaderChapter(chapter: number): Promise<void> {
-    const chapters = readingQueue.value
-    const gallery = chapters?.[chapter]
-    if (!chapters || !gallery) return Promise.resolve()
-    return navigate(gallery.href, 'queue-chapter', undefined, { chapters, chapter })
+    const chapters = reader.readingQueue.value;
+    const gallery = chapters?.[chapter];
+    if (!chapters || !gallery) {
+      return Promise.resolve();
+    }
+    return navigate(gallery.href, "queue-chapter", undefined, { chapters, chapter });
   }
 
   function retryNavigation(): void {
-    const request = failure.value
-    if (request) void navigate(request.url, request.mode, request.index, request.queue)
-  }
-
-  async function loadMore(direction: 'next' | 'previous' = 'next'): Promise<void> {
-    if (viewActive?.value === false || pending.value || appendController || !currentUrl.value) return
-    const prepend = direction === 'previous'
-    const routePage = page.value
-    const leading = prepend ? firstSection.value : undefined
-    const current = leading?.page ?? routePage
-    if (current.kind === 'tags' || current.kind === 'library' || (prepend && current.kind !== 'reader')) return
-    const chapter = prepend
-      ? previousChapter.value
-      : current.kind === 'reader' && !readerHasNext(current)
-        ? nextChapter.value
-        : undefined
-    if (
-      current.kind === 'reader' &&
-      (prepend ? !hasPrevious.value : !canLoadNextPage.value && !canLoadNextChapter.value)
-    )
-      return
-    const routeUrl = leading?.url ?? tailUrl.value
-    const loading = prepend ? loadingPrevious : loadingMore
-    const errorMessage = prepend ? loadPreviousFailure : loadMoreFailure
-
-    const request = new AbortController()
-    appendController = request
-    loading.value = true
-
-    try {
-      const targetUrl =
-        chapter?.href ??
-        current[direction] ??
-        (prepend && current.kind === 'reader'
-          ? await readerTargetUrl(current, firstReaderIndex(current) - 1, request.signal)
-          : undefined)
-      if (!targetUrl) return
-      const entry =
-        prepend && chapter
-          ? await lastReaderPage(chapter, request.signal)
-          : await loader.load(targetUrl, request.signal)
-      if (request.signal.aborted || page.value !== routePage) return
-      if (leading && entry.page.kind !== 'reader') throw new Error('无法加载上一页。')
-
-      if (chapter) {
-        if (leading && entry.page.kind === 'reader') {
-          earlierSections.value = [
-            { chapter: leading.chapter - 1, url: entry.url, page: queuedReaderPage(entry.page, chapter) },
-            ...earlierSections.value,
-          ]
-        } else {
-          const next = await firstReaderPage(entry, request.signal)
-          if (request.signal.aborted || page.value !== routePage) return
-          earlierSections.value = readerSections.value
-          tailChapter.value += 1
-          tailUrl.value = next.url
-          page.value = queuedReaderPage(next.page, chapter)
-        }
-      } else if (current.kind === 'catalog' && entry.page.kind === 'catalog') {
-        const nextPage: CatalogPage = {
-          ...current,
-          items: appendUnique(current.items, entry.page.items, (item) => item.href),
-          next: entry.page.next === targetUrl ? undefined : entry.page.next,
-        }
-        page.value = nextPage
-      } else if (current.kind === 'gallery' && entry.page.kind === 'gallery') {
-        const nextPage: GalleryPage = {
-          ...current,
-          thumbnails: appendUnique(current.thumbnails, entry.page.thumbnails, (item) => item.href),
-          next: entry.page.next === targetUrl ? undefined : entry.page.next,
-        }
-        page.value = nextPage
-      } else if (current.kind === 'reader' && entry.page.kind === 'reader') {
-        const oldFrames = readerPageFrames(current, routeUrl)
-        const incoming = readerPageFrames(entry.page, entry.url)
-        const firstIndex = firstReaderIndex(current)
-        const lastIndex = oldFrames.at(-1)?.index ?? current.index
-        const adjacentFrames = incoming.filter((frame) =>
-          prepend ? frame.index < firstIndex : frame.index > lastIndex,
-        )
-        if (prepend && readingQueue.value && !adjacentFrames.some((frame) => frame.index === firstIndex - 1)) {
-          throw new Error(`找不到第 ${firstIndex - 1} 页。`)
-        }
-        const frames = prepend
-          ? appendUnique(adjacentFrames, oldFrames, (item) => item.href)
-          : appendUnique(oldFrames, adjacentFrames, (item) => item.href)
-        const nextLink = entry.page[direction]
-        const boundary = nextLink === targetUrl || frames.length === oldFrames.length ? undefined : nextLink
-        const nextPage: ReaderPage = {
-          ...current,
-          [direction]: boundary,
-          frames,
-        }
-        if (leading && earlierSections.value.length) {
-          earlierSections.value = [{ ...leading, page: nextPage }, ...earlierSections.value.slice(1)]
-        } else {
-          page.value = nextPage
-        }
-      }
-      errorMessage.value = undefined
-    } catch (error) {
-      if (!request.signal.aborted) {
-        errorMessage.value = error instanceof Error ? error.message : '加载更多失败。'
-      }
-    } finally {
-      if (appendController === request) {
-        appendController = undefined
-        loading.value = false
-      }
+    const request = route.failure.value;
+    if (request) {
+      void navigate(request.url, request.mode, request.index, request.queue);
     }
-  }
-
-  async function retryLoadMore(direction: 'next' | 'previous' = 'next'): Promise<void> {
-    if (pending.value || appendController) return
-    if (direction === 'next') loadMoreFailure.value = undefined
-    await loadMore(direction)
   }
 
   async function loadReaderImage(frame: ReaderFrame, signal: AbortSignal): Promise<ReaderFrame> {
-    const entry = await loader.load(frame.reloadHref ?? frame.href, signal, true)
+    const entry = await loader.load(frame.reloadHref ?? frame.href, signal, true);
     if (
-      entry.page.kind !== 'reader' ||
+      entry.page.kind !== "reader" ||
       entry.page.index !== frame.index ||
       adapter.pageCacheGroup(new URL(entry.url)).key !== adapter.pageCacheGroup(new URL(frame.href)).key
     ) {
-      throw new Error('原站没有返回这一页的图片。')
+      throw new Error("原站没有返回这一页的图片。");
     }
-    return entry.page.frames?.find((item) => item.index === frame.index) ?? readerFrame(entry.page, entry.url)
+    return entry.page.frames?.find((item) => item.index === frame.index) ?? readerFrame(entry.page, entry.url);
   }
 
   async function loadReaderThumbnails(chapter: number, index: number, signal: AbortSignal) {
-    const section = readerSections.value.find((section) => section.chapter === chapter)
-    const href = section && readerGalleryUrl(section.page)
-    return href ? galleryThumbnails(new URL(href), index, signal) : []
+    const section = reader.readerSections.value.find((section) => section.chapter === chapter);
+    const href = section && readerGalleryUrl(section.page);
+    return href ? galleryThumbnails(new URL(href), index, signal) : [];
   }
 
   async function updateGalleryFavorite(gallery: GalleryPage): Promise<GalleryFavorite> {
-    const favorite = await loader.updateGalleryFavorite(gallery)
-    const url = new URL(gallery.href)
-    const group = adapter.pageCacheGroup(url).key
-    const matchesGallery = (href: string) => adapter.pageCacheGroup(new URL(href)).key === group
-    pageCache.update('gallery', (entry) =>
-      entry.page.kind === 'gallery' && matchesGallery(entry.url)
+    const favorite = await loader.updateGalleryFavorite(gallery);
+    const url = new URL(gallery.href);
+    const group = adapter.pageCacheGroup(url).key;
+    const matchesGallery = (href: string) => adapter.pageCacheGroup(new URL(href)).key === group;
+    // 同一个画廊的缩略图分页和历史快照都应显示最新收藏状态。
+    pageCache.update("gallery", (entry) =>
+      entry.page.kind === "gallery" && matchesGallery(entry.url)
         ? { ...entry, page: { ...entry.page, favorite } }
         : entry,
-    )
-    pageHistory.updateGalleryFavorite(matchesGallery, favorite)
-    if (page.value.kind === 'gallery' && matchesGallery(page.value.href)) page.value = { ...page.value, favorite }
+    );
+    pageHistory.updateGalleryFavorite(matchesGallery, favorite);
+    if (route.page.value.kind === "gallery" && matchesGallery(route.page.value.href)) {
+      route.page.value = { ...route.page.value, favorite };
+    }
 
-    const href = adapter.navigation?.(url).find((item) => item.id === 'favorites')?.href
+    const href = adapter.navigation?.(url).find((item) => item.id === "favorites")?.href;
     if (href) {
-      const favorites = new URL(href)
+      const favorites = new URL(href);
       const matchesFavorites = (href: string) => {
-        const candidate = new URL(href)
+        const candidate = new URL(href);
         return (
           candidate.origin === favorites.origin &&
-          candidate.pathname.replace(/\/$/, '') === favorites.pathname.replace(/\/$/, '')
-        )
-      }
-      pageCache.update('catalog', (entry) => (matchesFavorites(entry.url) ? undefined : entry))
-      pageHistory.clearCatalogs(matchesFavorites)
+          candidate.pathname.replace(/\/$/, "") === favorites.pathname.replace(/\/$/, "")
+        );
+      };
+      pageCache.update("catalog", (entry) => (matchesFavorites(entry.url) ? undefined : entry));
+      pageHistory.clearCatalogs(matchesFavorites);
     }
-    return favorite
+    return favorite;
   }
 
   async function commitTagChange(change: TagChange): Promise<void> {
-    const current = page.value
-    if (current.kind !== 'tags') return
-    if (refreshing.value || savingTags.value) throw new Error('请等当前操作完成后再试。')
-    savingTags.value = true
+    const current = route.page.value;
+    if (current.kind !== "tags") {
+      return;
+    }
+    if (route.refreshing.value || route.savingTags.value) {
+      throw new Error("请等当前操作完成后再试。");
+    }
+    route.savingTags.value = true;
     try {
-      const updated = await loader.submitTagChange(currentUrl.value, current, change)
-      pageHistory.clearCatalogs()
-      if (page.value.kind === 'tags' && page.value.activeGroup === updated.activeGroup) page.value = updated
+      const updated = await loader.submitTagChange(route.currentUrl.value, current, change);
+      pageHistory.clearCatalogs();
+      if (route.page.value.kind === "tags" && route.page.value.activeGroup === updated.activeGroup) {
+        route.page.value = updated;
+      }
     } finally {
-      savingTags.value = false
+      route.savingTags.value = false;
     }
   }
 
-  const stopNavigation = () => {
-    active?.abort()
-    appendController?.abort()
-    pageEntrance?.cancel()
+  function connectLifecycle() {
+    const stopNavigation = () => {
+      active?.abort();
+      pager.cancelLoadMore();
+      pageEntrance?.cancel();
+    };
+    onMounted(showPageEntrance);
+    onScopeDispose(stopNavigation);
+    if (viewActive) {
+      watch(viewActive, (visible) => {
+        if (!visible) {
+          stopNavigation();
+        }
+      });
+    }
+    history.scrollRestoration = "manual";
+    useEventListener(window, "popstate", () => {
+      if (history.state?.[nativePageFlag] !== true) {
+        void navigate(location.href, "pop");
+      }
+    });
   }
-  onMounted(showPageEntrance)
-  onScopeDispose(stopNavigation)
-  if (viewActive)
-    watch(viewActive, (visible) => {
-      if (!visible) stopNavigation()
-    })
-  history.scrollRestoration = 'manual'
-  useEventListener(window, 'popstate', () => {
-    if (history.state?.[nativePageFlag] !== true) void navigate(location.href, 'pop')
-  })
+
+  function readerControls() {
+    return {
+      readerIndex: reader.readerIndex,
+      readerChapter: reader.readerChapter,
+      readerSections: reader.readerSections,
+      activeReader: reader.activeReader,
+      readingQueue: reader.readingQueue,
+      readerRevision: reader.readerRevision,
+      startReadingQueue,
+      openReaderChapter,
+      showReaderFrame,
+      cancelReaderSeek,
+      returnToReaderStart,
+      loadReaderImage,
+      loadReaderThumbnails,
+      readerGalleryUrl,
+    };
+  }
+
+  connectLifecycle();
   return {
-    currentUrl,
-    galleryRestoration,
-    page,
-    pending,
-    failure,
-    refreshing,
-    returningToStart,
-    seekingReader,
-    restoringReader,
-    readerIndex,
-    readerChapter,
-    readerSections,
-    activeReader,
-    readingQueue,
-    savingTags,
-    loadingMore,
-    loadMoreFailure,
-    loadingPrevious,
-    loadPreviousFailure,
-    readerRevision,
-    hasMore,
-    reachedEnd,
-    canLoadNextPage,
-    canLoadNextChapter,
-    hasPrevious,
+    ...route,
+    ...pagination,
+    ...pager,
+    ...readerControls(),
     navigationState,
     navigate,
     retryNavigation,
-    startReadingQueue,
-    openReaderChapter,
-    showReaderFrame,
-    cancelReaderSeek,
-    cancelLoadMore,
-    returnToReaderStart,
-    loadMore,
-    loadReaderImage,
-    loadReaderThumbnails,
-    readerGalleryUrl,
     updateGalleryFavorite,
     loadGalleryComments: loader.loadComments,
     refreshGalleryComments: loader.refreshGalleryComments,
     loadGalleryCommentTotal: adapter.galleryCommentsUrl ? loader.loadGalleryCommentTotal : undefined,
-    retryLoadMore,
     commitTagChange,
-  }
+  };
 }

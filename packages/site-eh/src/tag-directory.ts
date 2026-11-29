@@ -6,82 +6,102 @@ import {
   type SearchCompletionRange,
   type TagCompletionContext,
   type TagDirectory,
-} from '@better-eh/core'
+} from "@better-eh/core";
 
-// EhTagTranslation Database v7.30120.1 (CC BY-NC-SA 3.0 CN).
-const dictionaryPath = 'EhTagTranslation/Database'
-const dictionaryRevision = '932608f817bcbe709a56248d2b7fd954b898b009'
+// EH 中文标签译名来自 EhTagTranslation Database v7.30120.1，协议为 CC BY-NC-SA 3.0 CN。
+const dictionaryPath = "EhTagTranslation/Database";
+const dictionaryRevision = "932608f817bcbe709a56248d2b7fd954b898b009";
 const dictionarySources = [
-  'https://raw.githubusercontent.com/' + dictionaryPath + '/' + dictionaryRevision + '/db.text.json',
-  'https://cdn.jsdelivr.net/gh/' + dictionaryPath + '@' + dictionaryRevision + '/db.text.json',
-]
+  "https://raw.githubusercontent.com/" + dictionaryPath + "/" + dictionaryRevision + "/db.text.json",
+  "https://cdn.jsdelivr.net/gh/" + dictionaryPath + "@" + dictionaryRevision + "/db.text.json",
+];
 const namespaceAliases = new Map([
-  ['a', 'artist'],
-  ['c', 'character'],
-  ['cos', 'cosplayer'],
-  ['f', 'female'],
-  ['g', 'group'],
-  ['l', 'language'],
-  ['loc', 'location'],
-  ['m', 'male'],
-  ['o', 'other'],
-  ['p', 'parody'],
-  ['r', 'reclass'],
-  ['x', 'mixed'],
-])
+  ["a", "artist"],
+  ["c", "character"],
+  ["cos", "cosplayer"],
+  ["f", "female"],
+  ["g", "group"],
+  ["l", "language"],
+  ["loc", "location"],
+  ["m", "male"],
+  ["o", "other"],
+  ["p", "parody"],
+  ["r", "reclass"],
+  ["x", "mixed"],
+]);
 
-const namespaces = new Set(namespaceAliases.values())
+const namespaces = new Set(namespaceAliases.values());
 
 function normalize(text: string): string {
-  return text.normalize('NFKC').trim().toLowerCase()
+  return text.normalize("NFKC").trim().toLowerCase();
 }
 
+/**
+ * 将 EH 标签转成不会匹配到其他标签的精确搜索条件。
+ *
+ * @param key 用于识别标签的规范键或提取条目去重键的函数。
+ * @return 可放进 EH 搜索框的精确标签条件。
+ */
 export function exactTagTerm(key: string): string {
-  const colon = key.indexOf(':')
-  const prefix = colon < 0 ? '' : key.slice(0, colon + 1)
-  const tag = key.slice(colon + 1)
-  return prefix + '"' + tag + '$"'
+  const colon = key.indexOf(":");
+  const prefix = colon < 0 ? "" : key.slice(0, colon + 1);
+  const tag = key.slice(colon + 1);
+  return `${prefix}"${tag}$"`;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function makeDirectory(raw: unknown): TagDirectory {
-  if (!record(raw) || !Array.isArray(raw.data)) throw new Error('标签词库格式有误。')
+  if (!record(raw) || !Array.isArray(raw.data)) {
+    throw new Error("标签词库格式有误。");
+  }
 
-  const entries: ReturnType<typeof tagSearchEntry>[] = []
-  const translations = new Map<string, string>()
+  const entries: ReturnType<typeof tagSearchEntry>[] = [];
+  const translations = new Map<string, string>();
   for (const group of raw.data as unknown[]) {
-    if (!record(group) || typeof group.namespace !== 'string' || !record(group.data)) continue
-    const namespace = group.namespace
-    if (!namespaces.has(namespace)) continue
+    if (!record(group) || typeof group.namespace !== "string" || !record(group.data)) {
+      continue;
+    }
+    const namespace = group.namespace;
+    if (!namespaces.has(namespace)) {
+      continue;
+    }
     for (const [term, item] of Object.entries(group.data)) {
-      if (!record(item) || typeof item.name !== 'string' || /["$\\\r\n]/.test(term)) continue
-      const key = namespace + ':' + term
-      const label = item.name.trim()
-      if (!label) continue
-      entries.push(tagSearchEntry(namespace, key, term, label))
-      translations.set(normalize(key), label)
+      if (!record(item) || typeof item.name !== "string" || /["$\\\r\n]/.test(term)) {
+        continue;
+      }
+      const key = namespace + ":" + term;
+      const label = item.name.trim();
+      if (!label) {
+        continue;
+      }
+      entries.push(tagSearchEntry(namespace, key, term, label));
+      translations.set(normalize(key), label);
     }
   }
-  if (!entries.length) throw new Error('标签词库为空。')
+  if (!entries.length) {
+    throw new Error("标签词库为空。");
+  }
 
   return {
     translate(key) {
-      const value = normalize(key)
-      const colon = value.indexOf(':')
-      if (colon < 0) return undefined
-      const namespace = value.slice(0, colon).trim()
-      return translations.get((namespaceAliases.get(namespace) ?? namespace) + ':' + value.slice(colon + 1).trim())
+      const value = normalize(key);
+      const colon = value.indexOf(":");
+      if (colon < 0) {
+        return undefined;
+      }
+      const namespace = value.slice(0, colon).trim();
+      return translations.get((namespaceAliases.get(namespace) ?? namespace) + ":" + value.slice(colon + 1).trim());
     },
     complete(query, caret) {
       const contexts = searchCompletionRanges(query, caret).flatMap(
         (range) => completionContext(query, caret, range) ?? [],
-      )
-      return completeTagEntries(entries, contexts)
+      );
+      return completeTagEntries(entries, contexts);
     },
-  }
+  };
 }
 
 function completionContext(
@@ -89,35 +109,47 @@ function completionContext(
   caret: number,
   { start, end, existing, phrase }: SearchCompletionRange,
 ): TagCompletionContext | undefined {
-  let input = normalize(query.slice(start, caret))
-  const modifier = input.match(/^[-~]/)?.[0] ?? ''
-  input = input.slice(modifier.length)
-  const qualifier = input.startsWith('weak:') ? 'weak:' : ''
-  input = input.slice(qualifier.length)
+  let input = normalize(query.slice(start, caret));
+  const modifier = input.match(/^[-~]/)?.[0] ?? "";
+  input = input.slice(modifier.length);
+  const qualifier = input.startsWith("weak:") ? "weak:" : "";
+  input = input.slice(qualifier.length);
 
-  const colon = input.indexOf(':')
-  const prefix = colon < 0 ? '' : input.slice(0, colon)
-  const namespace = namespaceAliases.get(prefix) ?? prefix
-  if (namespace && namespace !== 'tag' && !namespaces.has(namespace)) return undefined
+  const colon = input.indexOf(":");
+  const prefix = colon < 0 ? "" : input.slice(0, colon);
+  const namespace = namespaceAliases.get(prefix) ?? prefix;
+  if (namespace && namespace !== "tag" && !namespaces.has(namespace)) {
+    return undefined;
+  }
   const needle = input
     .slice(colon + 1)
-    .replace(/^"|"$/g, '')
-    .trim()
-  if (!needle || /["$]/.test(needle)) return undefined
+    .replace(/^"|"$/g, "")
+    .trim();
+  if (!needle || /["$]/.test(needle)) {
+    return undefined;
+  }
 
-  const suffix = query.slice(end) || ' '
+  const suffix = query.slice(end) || " ";
   return {
-    namespace: namespace && namespace !== 'tag' ? namespace : undefined,
+    namespace: namespace && namespace !== "tag" ? namespace : undefined,
     needle,
     phrase,
     replace(key, label) {
-      const value = modifier + qualifier + exactTagTerm(key)
-      if (existing.has(value.toLowerCase())) return undefined
-      return { key, label, query: query.slice(0, start) + value + suffix, caret: start + value.length + 1 }
+      const value = modifier + qualifier + exactTagTerm(key);
+      if (existing.has(value.toLowerCase())) {
+        return undefined;
+      }
+      return { key, label, query: query.slice(0, start) + value + suffix, caret: start + value.length + 1 };
     },
-  }
+  };
 }
 
+/**
+ * 按需加载站点的标签翻译词库。
+ *
+ * @return 加载完成后的标签翻译与补全词库。
+ * @throws 所有词库来源都无法加载或解析时抛出。
+ */
 export const loadTagDirectory = createTagDirectoryLoader(dictionarySources, async (response) =>
   makeDirectory(await response.json()),
-)
+);

@@ -1,114 +1,187 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp } from '@lucide/vue'
-import { useEventListener, useTimeoutFn } from '@vueuse/core'
-import { computed, nextTick, onScopeDispose, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue'
-import type { ReadingGallery, Thumbnail } from '@better-eh/core'
-import LoadingSpinner from './LoadingSpinner.vue'
-import ThumbnailTile from './ThumbnailTile.vue'
+import { ChevronDown, ChevronUp } from "@lucide/vue";
+import { useEventListener, useTimeoutFn } from "@vueuse/core";
+import { computed, nextTick, onScopeDispose, shallowReactive, shallowRef, useTemplateRef, watch } from "vue";
+import type { ReadingGallery, Thumbnail } from "@better-eh/core";
+import LoadingSpinner from "./LoadingSpinner.vue";
+import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<{
-  chapters?: readonly ReadingGallery[]
-  activeChapter: number
-  currentPage: number
-  totalPages: number
-  visible: boolean
-  galleryHref: string
-  pending: boolean
-  seekingReader: boolean
-  error?: string
-  openChapter: (chapter: number) => Promise<boolean>
-  loadThumbnails: (chapter: number, index: number, signal: AbortSignal) => Promise<Thumbnail[]>
-}>()
-const emit = defineEmits<{ retry: []; preview: [event: Event]; cancelPreview: [] }>()
-const chaptersOpen = defineModel<boolean>('chaptersOpen', { required: true })
-const dragging = defineModel<boolean>('dragging', { required: true })
-const chapterToggle = useTemplateRef('chapterToggle')
-const chapterList = useTemplateRef('chapterList')
-const pointer = shallowRef<number>()
-const disabled = computed(() => props.totalPages < 2 || (props.pending && !props.seekingReader))
+  /**
+   * 阅读队列中的画廊，顺序就是章节播放顺序。
+   */
+  chapters?: readonly ReadingGallery[];
+  /**
+   * 进度条当前显示的章节索引。
+   */
+  activeChapter: number;
+  /**
+   * 进度条当前显示的页码，也可能是尚未提交的预览。
+   */
+  currentPage: number;
+  /**
+   * 用于进度条上限的总页数。
+   */
+  totalPages: number;
+  /**
+   * 当前控件是否显示。
+   */
+  visible: boolean;
+  /**
+   * 对应画廊的详情页地址。
+   */
+  galleryHref: string;
+  /**
+   * 页面切换或操作还在等待请求结果。
+   */
+  pending: boolean;
+  /**
+   * 阅读器正在定位到新的页码。
+   */
+  seekingReader: boolean;
+  /**
+   * 最近失败的原因，用来给用户显示重试提示。
+   */
+  error?: string;
+  /**
+   * 切换到指定章节，并返回是否成功。
+   */
+  openChapter: (chapter: number) => Promise<boolean>;
+  /**
+   * 按章节和页码加载图片预览所需的缩略图。
+   */
+  loadThumbnails: (chapter: number, index: number, signal: AbortSignal) => Promise<Thumbnail[]>;
+}>();
+const emit = defineEmits<{
+  /**
+   * 用户请求再次执行最近失败的操作。
+   */
+  retry: [];
+  /**
+   * 用户移动进度条时递交的预览事件。
+   */
+  preview: [event: Event];
+  /**
+   * 结束进度预览并恢复当前阅读位置。
+   */
+  cancelPreview: [];
+}>();
+const chaptersOpen = defineModel<boolean>("chaptersOpen", { required: true });
+const dragging = defineModel<boolean>("dragging", { required: true });
+const chapterToggle = useTemplateRef("chapterToggle");
+const chapterList = useTemplateRef("chapterList");
+const pointer = shallowRef<number>();
+const disabled = computed(() => props.totalPages < 2 || (props.pending && !props.seekingReader));
 const previewPage = computed(() =>
   props.visible && !disabled.value && pointer.value !== undefined ? props.currentPage : undefined,
-)
-const progress = computed(() => (props.totalPages > 1 ? (props.currentPage - 1) / (props.totalPages - 1) : 0))
-const thumbnails = shallowReactive(new Map<number, Thumbnail | undefined>())
-const thumbnail = computed(() => (previewPage.value === undefined ? undefined : thumbnails.get(previewPage.value)))
-const failedPage = shallowRef<number>()
-const { start: scheduleThumbnail, stop: stopThumbnail } = useTimeoutFn(loadThumbnail, 100, { immediate: false })
-let request: AbortController | undefined
+);
+const progress = computed(() => (props.totalPages > 1 ? (props.currentPage - 1) / (props.totalPages - 1) : 0));
+const thumbnails = shallowReactive(new Map<number, Thumbnail | undefined>());
+const thumbnail = computed(() => (previewPage.value === undefined ? undefined : thumbnails.get(previewPage.value)));
+const failedPage = shallowRef<number>();
+const { start: scheduleThumbnail, stop: stopThumbnail } = useTimeoutFn(loadThumbnail, 100, { immediate: false });
+let request: AbortController | undefined;
 
 async function loadThumbnail(): Promise<void> {
-  const index = previewPage.value
-  if (index === undefined || thumbnails.has(index) || failedPage.value === index || request) return
-  const controller = new AbortController()
-  request = controller
+  const index = previewPage.value;
+  if (index === undefined || thumbnails.has(index) || failedPage.value === index || request) {
+    return;
+  }
+  const controller = new AbortController();
+  request = controller;
   try {
-    const items = await props.loadThumbnails(props.activeChapter, index, controller.signal)
-    if (controller.signal.aborted) return
-    for (const item of items) if (item.image) thumbnails.set(item.index, item)
-    if (!thumbnails.has(index)) thumbnails.set(index, undefined)
+    const items = await props.loadThumbnails(props.activeChapter, index, controller.signal);
+    if (controller.signal.aborted) {
+      return;
+    }
+    for (const item of items) {
+      if (item.image) {
+        thumbnails.set(item.index, item);
+      }
+    }
+    if (!thumbnails.has(index)) {
+      thumbnails.set(index, undefined);
+    }
   } catch {
-    if (!controller.signal.aborted) failedPage.value = index
+    if (!controller.signal.aborted) {
+      failedPage.value = index;
+    }
   } finally {
     if (request === controller) {
-      request = undefined
-      if (previewPage.value !== undefined && previewPage.value !== index) scheduleThumbnail()
+      request = undefined;
+      if (previewPage.value !== undefined && previewPage.value !== index) {
+        scheduleThumbnail();
+      }
     }
   }
 }
 
 function startDrag(event: PointerEvent): void {
-  if (disabled.value || !event.isPrimary || event.button !== 0) return
-  chaptersOpen.value = false
-  failedPage.value = undefined
-  pointer.value = event.pointerId
-  dragging.value = true
+  if (disabled.value || !event.isPrimary || event.button !== 0) {
+    return;
+  }
+  chaptersOpen.value = false;
+  failedPage.value = undefined;
+  pointer.value = event.pointerId;
+  dragging.value = true;
 }
 
 function stopDrag(): void {
-  pointer.value = undefined
-  dragging.value = false
-  stopThumbnail()
+  pointer.value = undefined;
+  dragging.value = false;
+  stopThumbnail();
 }
 
-useEventListener(window, ['pointerup', 'pointercancel'], (event: PointerEvent) => {
-  if (event.pointerId === pointer.value) stopDrag()
-})
-useEventListener(window, 'blur', stopDrag)
+useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => {
+  if (event.pointerId === pointer.value) {
+    stopDrag();
+  }
+});
+useEventListener(window, "blur", stopDrag);
 watch(previewPage, (index) => {
-  if (index !== undefined) scheduleThumbnail()
-  else stopThumbnail()
-})
+  if (index !== undefined) {
+    scheduleThumbnail();
+  } else {
+    stopThumbnail();
+  }
+});
 watch([() => props.visible, disabled], ([visible, blocked]) => {
-  if (!visible || blocked) stopDrag()
-})
+  if (!visible || blocked) {
+    stopDrag();
+  }
+});
 watch(
   () => props.galleryHref,
   () => {
-    stopDrag()
-    request?.abort()
-    request = undefined
-    thumbnails.clear()
+    stopDrag();
+    request?.abort();
+    request = undefined;
+    thumbnails.clear();
   },
-)
+);
 onScopeDispose(() => {
-  stopDrag()
-  request?.abort()
-})
+  stopDrag();
+  request?.abort();
+});
 
 async function toggleChapterList(): Promise<void> {
-  chaptersOpen.value = !chaptersOpen.value
-  await nextTick()
+  chaptersOpen.value = !chaptersOpen.value;
+  await nextTick();
   if (chaptersOpen.value) {
-    const list = chapterList.value
-    const active = list?.querySelector<HTMLElement>('[aria-current="true"]')
-    if (active) list?.scrollTo({ top: active.offsetTop, behavior: 'instant' })
+    const list = chapterList.value;
+    const active = list?.querySelector<HTMLElement>("[aria-current='true']");
+    if (active) {
+      list?.scrollTo({ top: active.offsetTop, behavior: "instant" });
+    }
   } else {
-    chapterToggle.value?.focus({ preventScroll: true })
+    chapterToggle.value?.focus({ preventScroll: true });
   }
 }
 
 async function selectReaderChapter(chapter: number): Promise<void> {
-  if ((await props.openChapter(chapter)) && chaptersOpen.value) await toggleChapterList()
+  if ((await props.openChapter(chapter)) && chaptersOpen.value) {
+    await toggleChapterList();
+  }
 }
 </script>
 
@@ -184,7 +257,7 @@ async function selectReaderChapter(chapter: number): Promise<void> {
         />
       </div>
       <output class="reader-count min-w-[58px] text-center font-[650] whitespace-nowrap tabular-nums"
-        >{{ currentPage }} / {{ totalPages || '—' }} 页</output
+        >{{ currentPage }} / {{ totalPages || "—" }} 页</output
       >
       <button
         v-if="chapters"

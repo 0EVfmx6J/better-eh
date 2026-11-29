@@ -1,8 +1,22 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight } from '@lucide/vue'
+import { ArrowLeft, ArrowRight } from "@lucide/vue";
 
-defineProps<{ previous?: string; next?: string }>()
-const emit = defineEmits<{ navigate: [event: MouseEvent, href: string] }>()
+defineProps<{
+  /**
+   * 加载前一页使用的地址。
+   */
+  previous?: string;
+  /**
+   * 加载后一页使用的地址。
+   */
+  next?: string;
+}>();
+const emit = defineEmits<{
+  /**
+   * 把用户点到的地址及原始事件交给站内导航。
+   */
+  navigate: [event: MouseEvent, href: string];
+}>();
 </script>
 
 <template>

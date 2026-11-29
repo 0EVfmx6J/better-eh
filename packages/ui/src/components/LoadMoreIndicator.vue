@@ -1,8 +1,30 @@
 <script setup lang="ts">
-import LoadingSpinner from './LoadingSpinner.vue'
+import LoadingSpinner from "./LoadingSpinner.vue";
 
-defineProps<{ loading: boolean; error?: string; showHint: boolean }>()
-const emit = defineEmits<{ load: []; retry: [] }>()
+defineProps<{
+  /**
+   * 正在等待加载请求返回。
+   */
+  loading: boolean;
+  /**
+   * 最近失败的原因，用来给用户显示重试提示。
+   */
+  error?: string;
+  /**
+   * 是否在控件上显示可执行操作的提示。
+   */
+  showHint: boolean;
+}>();
+const emit = defineEmits<{
+  /**
+   * 请求加载当前尚未取得的数据。
+   */
+  load: [];
+  /**
+   * 用户请求再次执行最近失败的操作。
+   */
+  retry: [];
+}>();
 </script>
 
 <template>

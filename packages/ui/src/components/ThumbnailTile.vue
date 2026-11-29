@@ -1,25 +1,36 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, useTemplateRef } from 'vue'
-import type { Thumbnail } from '@better-eh/core'
+import { useElementSize } from "@vueuse/core";
+import { computed, useTemplateRef } from "vue";
+import type { Thumbnail } from "@better-eh/core";
 
-const props = defineProps<{ thumb: Thumbnail; fill?: boolean }>()
-const tile = useTemplateRef('tile')
-const { width, height } = useElementSize(tile)
+const props = defineProps<{
+  /**
+   * 要渲染的阅读页缩略图数据。
+   */
+  thumb: Thumbnail;
+  /**
+   * 缩略图是否铺满可用的容器。
+   */
+  fill?: boolean;
+}>();
+const tile = useTemplateRef("tile");
+const { width, height } = useElementSize(tile);
 const crop = computed(() => {
-  const sprite = props.thumb.sprite
-  if (!sprite) return undefined
-  const scale = Math.min(width.value / sprite.width, height.value / sprite.height)
-  return {
-    width: sprite.width + 'px',
-    height: sprite.height + 'px',
-    left: (width.value - sprite.width * scale) / 2 + 'px',
-    top: (height.value - sprite.height * scale) / 2 + 'px',
-    transform: 'scale(' + scale + ')',
-    backgroundImage: 'url("' + props.thumb.image + '")',
-    backgroundPosition: sprite.x + 'px ' + sprite.y + 'px',
+  const sprite = props.thumb.sprite;
+  if (!sprite) {
+    return undefined;
   }
-})
+  const scale = Math.min(width.value / sprite.width, height.value / sprite.height);
+  return {
+    width: sprite.width + "px",
+    height: sprite.height + "px",
+    left: (width.value - sprite.width * scale) / 2 + "px",
+    top: (height.value - sprite.height * scale) / 2 + "px",
+    transform: "scale(" + scale + ")",
+    backgroundImage: `url("${props.thumb.image}")`,
+    backgroundPosition: sprite.x + "px " + sprite.y + "px",
+  };
+});
 </script>
 
 <template>

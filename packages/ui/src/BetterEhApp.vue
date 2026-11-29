@@ -1,51 +1,72 @@
 <script setup lang="ts">
-import { Bookmark, Check, Menu, Tag, X } from '@lucide/vue'
-import { useMediaQuery, usePreferredReducedMotion } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from 'vue'
-import type { ReadingLibraryRepository, SiteAdapter, SiteNavigationItem, SitePage } from '@better-eh/core'
-import AppHeader from './components/AppHeader.vue'
-import BackToTopButton from './components/BackToTopButton.vue'
-import CatalogPage from './components/CatalogPage.vue'
-import ConfirmationDialog from './components/ConfirmationDialog.vue'
-import GalleryActionSheet from './components/GalleryActionSheet.vue'
-import GalleryDetail from './components/GalleryDetail.vue'
-import GallerySearchPanel from './components/GallerySearchPanel.vue'
-import InfiniteScroll from './components/InfiniteScroll.vue'
-import LoadingSpinner from './components/LoadingSpinner.vue'
-import PageLinks from './components/PageLinks.vue'
-import ReaderPages from './components/ReaderPages.vue'
-import ReaderProgress from './components/ReaderProgress.vue'
-import ReadingLibraryPage from './components/ReadingLibraryPage.vue'
-import SiteMenu from './components/SiteMenu.vue'
-import SiteNavLinks from './components/SiteNavLinks.vue'
-import TagSearchPopover from './components/TagSearchPopover.vue'
-import TagsPanel from './components/TagsPanel.vue'
-import { useGalleryLibrary } from './composables/useGalleryLibrary'
-import { useGallerySearch } from './composables/useGallerySearch'
-import { useNavigation } from './composables/useNavigation'
-import { useReader } from './composables/useReader'
-import { usePreferencesStore } from './stores/preferences'
-import { useReadingLibraryStore } from './stores/reading-library'
-import { useTagDirectoryStore } from './stores/tag-directory'
-import { galleryViewportKey } from './utils/gallery-scroll'
-import { isPrimaryClick } from './utils/is-primary-click'
-import { librarySections, libraryUrl } from './utils/reading-library-route'
+import { Bookmark, Check, Menu, Tag, X } from "@lucide/vue";
+import { useMediaQuery, usePreferredReducedMotion } from "@vueuse/core";
+import { storeToRefs } from "pinia";
+import { computed, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from "vue";
+import type { ReadingLibraryRepository, SiteAdapter, SitePage } from "@better-eh/core";
+import AppHeader from "./components/AppHeader.vue";
+import BackToTopButton from "./components/BackToTopButton.vue";
+import CatalogPage from "./components/CatalogPage.vue";
+import ConfirmationDialog from "./components/ConfirmationDialog.vue";
+import GalleryActionSheet from "./components/GalleryActionSheet.vue";
+import GalleryDetail from "./components/GalleryDetail.vue";
+import GallerySearchPanel from "./components/GallerySearchPanel.vue";
+import InfiniteScroll from "./components/InfiniteScroll.vue";
+import LoadingSpinner from "./components/LoadingSpinner.vue";
+import PageLinks from "./components/PageLinks.vue";
+import ReaderPages from "./components/ReaderPages.vue";
+import ReaderProgress from "./components/ReaderProgress.vue";
+import ReadingLibraryPage from "./components/ReadingLibraryPage.vue";
+import SiteMenu from "./components/SiteMenu.vue";
+import SiteNavLinks from "./components/SiteNavLinks.vue";
+import TagSearchPopover from "./components/TagSearchPopover.vue";
+import TagsPanel from "./components/TagsPanel.vue";
+import { useAppRouting } from "./composables/useAppRouting";
+import { useAppScroll } from "./composables/useAppScroll";
+import { useGalleryLibrary } from "./composables/useGalleryLibrary";
+import { useGallerySearch } from "./composables/useGallerySearch";
+import { useNavigation } from "./composables/useNavigation";
+import { useReader } from "./composables/useReader";
+import { usePreferencesStore } from "./stores/preferences";
+import { useReadingLibraryStore } from "./stores/reading-library";
+import { useTagDirectoryStore } from "./stores/tag-directory";
+import { galleryViewportKey } from "./utils/gallery-scroll";
+import { isPrimaryClick } from "./utils/is-primary-click";
+import { libraryUrl } from "./utils/reading-library-route";
 
 const props = defineProps<{
-  adapter: SiteAdapter
-  initialPage: SitePage
-  initialUrl: string
-  nativeLink?: (href: string) => string
-  viewActive?: ShallowRef<boolean>
-  openingNative?: ShallowRef<boolean>
-  readingLibraryRepository: ReadingLibraryRepository
-}>()
-const scroll = useTemplateRef('scroll')
-const app = computed(() => scroll.value?.viewport ?? null)
-const header = useTemplateRef('header')
-const siteMenu = useTemplateRef('siteMenu')
-const menuOpen = shallowRef(false)
+  /**
+   * 适配当前站点链接、页面和接口的对象。
+   */
+  adapter: SiteAdapter;
+  /**
+   * 挂载时由站点适配器解析出的首屏模型。
+   */
+  initialPage: SitePage;
+  /**
+   * 挂载时与首屏模型对应的站点地址。
+   */
+  initialUrl: string;
+  /**
+   * 生成切到原站显示时要使用的地址。
+   */
+  nativeLink?: (href: string) => string;
+  /**
+   * 用户脚本的增强界面当前是否在前台。
+   */
+  viewActive?: ShallowRef<boolean>;
+  /**
+   * 是否正在等待原站页面载入。
+   */
+  openingNative?: ShallowRef<boolean>;
+  /**
+   * 负责保存和读取本地阅读记录的实现。
+   */
+  readingLibraryRepository: ReadingLibraryRepository;
+}>();
+const scroll = useTemplateRef("scroll");
+const app = computed(() => scroll.value?.viewport ?? null);
+const header = useTemplateRef("header");
 const navigation = useNavigation(
   props.adapter,
   props.initialPage,
@@ -53,11 +74,10 @@ const navigation = useNavigation(
   app,
   computed(() => scroll.value?.content ?? null),
   props.viewActive,
-)
+);
 const {
   page,
   navigate,
-  navigationState,
   currentUrl,
   pending,
   failure,
@@ -81,23 +101,31 @@ const {
   retryNavigation,
   retryLoadMore,
   commitTagChange,
-} = navigation
-const { theme, desktopNavigation } = storeToRefs(usePreferencesStore())
-const readingLibrary = useReadingLibraryStore()
-readingLibrary.initialize(props.readingLibraryRepository)
-const { libraryError, loadingLibrary, savingLibrary, bookmarksBusy, historyByGalleryHref } = storeToRefs(readingLibrary)
-const { readLibrary } = readingLibrary
-const tags = useTagDirectoryStore()
-const motion = usePreferredReducedMotion()
-const reducedMotion = computed(() => motion.value === 'reduce')
-const compactSearch = computed(() => !desktopNavigation.value)
-const busy = computed(() => Boolean(pending.value || loadingMore.value || loadingPrevious.value))
-const wideReader = computed(() => Boolean(reader.value && desktopNavigation.value))
-const smallReaderHeader = useMediaQuery('(max-width: 480px)')
+} = navigation;
+const { theme, desktopNavigation } = storeToRefs(usePreferencesStore());
+const readingLibrary = useReadingLibraryStore();
+readingLibrary.initialize(props.readingLibraryRepository);
+const { libraryError, loadingLibrary, savingLibrary, bookmarksBusy } = storeToRefs(readingLibrary);
+const { readLibrary } = readingLibrary;
+const tags = useTagDirectoryStore();
+const motion = usePreferredReducedMotion();
+const reducedMotion = computed(() => motion.value === "reduce");
+const compactSearch = computed(() => !desktopNavigation.value);
+const busy = computed(() => Boolean(pending.value || loadingMore.value || loadingPrevious.value));
+const wideReader = computed(() => Boolean(reader.value && desktopNavigation.value));
+const smallReaderHeader = useMediaQuery("(max-width: 480px)");
 
+const galleryLibrary = useGalleryLibrary({
+  adapter: props.adapter,
+  navigation,
+  app,
+  desktop: desktopNavigation,
+  reducedMotion,
+});
 const {
   selectingGalleries,
   readingGallery,
+  readerTotal,
   galleryProgress,
   savedForLater,
   catalogLists,
@@ -119,13 +147,7 @@ const {
   toggleReadLater,
   saveSelectedForLater,
   readAll,
-} = useGalleryLibrary({
-  adapter: props.adapter,
-  navigation,
-  app,
-  desktop: desktopNavigation,
-  reducedMotion,
-})
+} = galleryLibrary;
 const {
   search,
   searchOpen,
@@ -139,7 +161,15 @@ const {
   runTagSearch,
   openSearch,
   closeSearch,
-} = useGallerySearch(props.adapter, navigation, header, compactSearch, reducedMotion, activate)
+} = useGallerySearch(props.adapter, navigation, header, compactSearch, reducedMotion, activate);
+const readerUi = useReader({
+  app,
+  navigation,
+  viewActive: props.viewActive,
+  desktopNavigation,
+  reducedMotion,
+  focusNavigation: () => header.value?.focusNavigation(),
+});
 const {
   readerChrome,
   chromeVisible,
@@ -147,7 +177,6 @@ const {
   readerFrames,
   readerDisplayIndex,
   readerSeekFailure,
-  activeFramePosition,
   readerPagesAhead,
   readerPagesBehind,
   readerBuffer,
@@ -171,171 +200,52 @@ const {
   clearReaderPreview,
   previewReaderPage,
   selectReaderChapter,
-} = useReader({
-  app,
-  navigation,
-  viewActive: props.viewActive,
-  desktopNavigation,
-  reducedMotion,
-  focusNavigation: () => header.value?.focusNavigation(),
-})
+} = readerUi;
 watch([chromeVisible, () => props.viewActive?.value], ([visible, active]) => {
-  if (!visible || active === false) void closeSearch(false)
-})
-provide(galleryViewportKey, { viewport: app, restoration: navigation.galleryRestoration, returningToTop })
-const refreshBlocked = computed(() => Boolean(pending.value || savingTags.value))
-const pullRefreshBlocked = computed(() => refreshBlocked.value || hasPrevious.value || loadingPrevious.value)
-const virtual = computed(() => page.value.kind !== 'tags')
-const scrollItemKeys = computed(() => {
-  const current = page.value
-  if (current.kind === 'catalog') return current.items.map((item) => item.href)
-  if (current.kind === 'gallery') return current.thumbnails.map((item) => item.href)
-  if (current.kind === 'reader') return readerFrames.value.map((frame) => frame.href)
-  return undefined
-})
-const contentAttrs = computed(() => ({
-  class: { 'shell main': true, 'reader-main': Boolean(reader.value) },
-  'aria-busy': busy.value,
-  tabindex: reader.value && !desktopNavigation.value ? 0 : undefined,
-  'aria-label': reader.value && !desktopNavigation.value ? '阅读内容，按回车切换菜单' : undefined,
-  onClick: tapReader,
-  onKeydown: (event: KeyboardEvent) => {
-    if (event.key === 'Enter' && event.target === event.currentTarget && reader.value && !desktopNavigation.value)
-      toggleReaderChrome()
-  },
-}))
-const activeUrl = computed(() => new URL(currentUrl.value))
-const home = computed(() => props.adapter.home(activeUrl.value))
-const nativeHref = computed(() =>
-  page.value.kind === 'library'
-    ? undefined
-    : props.nativeLink?.(readerFrames.value[activeFramePosition.value]?.href ?? currentUrl.value),
-)
-const navigationItems = computed<SiteNavigationItem[]>(() => [
-  ...(props.adapter.navigation?.(activeUrl.value) ?? []).map((item) =>
-    item.native && props.nativeLink && new URL(item.href).origin === activeUrl.value.origin
-      ? { ...item, href: props.nativeLink(item.href) }
-      : item,
-  ),
-  { id: 'history', label: librarySections.history, href: libraryUrl(home.value, 'history') },
-  { id: 'later', label: librarySections.later, href: libraryUrl(home.value, 'later') },
-])
-const galleryReadHref = computed(() => {
-  const current = page.value
-  if (current.kind !== 'gallery') return undefined
-  const thumbnails = current.thumbnails
-  return (
-    props.adapter.readerPageUrl?.(new URL(current.href), 1) ??
-    (galleryProgress.value ? thumbnails.find((thumb) => thumb.index === 1)?.href : thumbnails[0]?.href)
-  )
-})
-const readerTotal = computed(() => {
-  if (!reader.value) return 0
-  const href = readingGallery.value?.href
-  return (
-    reader.value.total ||
-    readingGallery.value?.pages ||
-    (href && historyByGalleryHref.value.get(href)?.gallery.pages) ||
-    0
-  )
-})
-const back = computed(() => {
-  const current = page.value
-  if (current.kind !== 'reader' && current.kind !== 'gallery') return undefined
-
-  const state = navigationState()
-  const previous = state?.previousUrl
-  if (current.kind === 'gallery') {
-    return { href: previous ?? home.value, label: '返回', useHistory: Boolean(state?.betterEh) }
+  if (!visible || active === false) {
+    void closeSearch(false);
   }
-
-  if (readingQueue.value) {
-    return {
-      href: libraryUrl(home.value, 'later'),
-      label: '返回稍后阅读',
-      useHistory: state?.previousKind === 'library',
-    }
-  }
-  const gallery = reader.value?.gallery
-  if (previous && state?.previousKind === 'gallery') {
-    const previousGallery = new URL(previous)
-    const galleryUrl = gallery && new URL(gallery)
-    if (
-      !galleryUrl ||
-      (previousGallery.origin === galleryUrl.origin &&
-        previousGallery.pathname.replace(/\/$/, '') === galleryUrl.pathname.replace(/\/$/, ''))
-    ) {
-      return { href: previous, label: '返回画廊', useHistory: true }
-    }
-  }
-  return { href: gallery ?? home.value, label: gallery ? '返回画廊' : '返回首页', useHistory: false }
-})
-
-watch(
-  () => page.value.kind,
-  (kind) => {
-    if (kind === 'reader') closeSiteMenu()
-  },
-  { immediate: true },
-)
-watch(desktopNavigation, (wide) => {
-  if (wide) closeSiteMenu()
-})
-
-function refreshPage(): Promise<void> {
-  if (page.value.kind === 'library') return readLibrary()
-  return navigate(currentUrl.value, 'refresh')
-}
-
-function refreshFromTop(): Promise<void> {
-  const first = readerFrames.value[0]
-  if (!reader.value || !first) return refreshPage()
-  const chapters = readingQueue.value
-  return navigate(first.href, 'refresh', undefined, chapters && { chapters, chapter: first.chapter })
-}
+});
+provide(galleryViewportKey, { viewport: app, restoration: navigation.galleryRestoration, returningToTop });
+const { refreshBlocked, pullRefreshBlocked, virtual, scrollItemKeys, contentAttrs } = useAppScroll(
+  navigation,
+  readerUi,
+  desktopNavigation,
+  busy,
+);
+const {
+  activeUrl,
+  home,
+  nativeHref,
+  navigationItems,
+  galleryReadHref,
+  back,
+  menuOpen,
+  refreshPage,
+  refreshFromTop,
+  openCommentLink,
+  startGalleryReading,
+  openSiteMenu,
+  closeSiteMenu,
+  selectSection,
+  goBack,
+} = useAppRouting(
+  navigation,
+  readerUi,
+  galleryLibrary,
+  props.adapter,
+  () => props.nativeLink,
+  desktopNavigation,
+  readLibrary,
+  activate,
+);
 
 function activate(event: MouseEvent, url: string | undefined) {
-  if (!url || !isPrimaryClick(event)) return
-  event.preventDefault()
-  void navigate(url, 'push', undefined, undefined, event.currentTarget)
-}
-
-function openCommentLink(event: MouseEvent, href: string): void {
-  const url = new URL(href)
-  const { kind } = props.adapter.pageCacheGroup(url)
-  if (!url.hash && (kind === 'gallery' || kind === 'reader')) activate(event, href)
-}
-
-function startGalleryReading(event: MouseEvent): void {
-  if (galleryReadHref.value) activate(event, galleryReadHref.value)
-  else void navigate(readingGallery.value?.href, 'gallery-start')
-}
-
-function openSiteMenu(): void {
-  const dialog = siteMenu.value?.dialog
-  if (!dialog || dialog.open) return
-  dialog.showModal()
-  menuOpen.value = true
-}
-
-function closeSiteMenu(): void {
-  siteMenu.value?.dialog?.close()
-  menuOpen.value = false
-}
-
-function selectSection(event: MouseEvent, item: SiteNavigationItem): void {
-  if (!isPrimaryClick(event)) return
-  closeSiteMenu()
-  if (!item.native) activate(event, item.href)
-}
-
-function goBack(event: MouseEvent) {
-  const destination = back.value
-  if (!destination || !isPrimaryClick(event)) return
-  event.preventDefault()
-  if (location.href !== currentUrl.value) return
-  if (destination.useHistory) history.back()
-  else void navigate(destination.href, 'replace')
+  if (!url || !isPrimaryClick(event)) {
+    return;
+  }
+  event.preventDefault();
+  void navigate(url, "push", undefined, undefined, event.currentTarget);
 }
 </script>
 
@@ -627,19 +537,19 @@ function goBack(event: MouseEvent) {
         <LoadingSpinner :size="17" aria-hidden="true" />
         {{
           openingNative?.value
-            ? '正在打开原站…'
+            ? "正在打开原站…"
             : seekingReader
-              ? '正在跳页'
+              ? "正在跳页"
               : returningToStart
-                ? '正在返回第 1 页'
+                ? "正在返回第 1 页"
                 : refreshing
-                  ? '正在刷新'
-                  : '正在加载'
+                  ? "正在刷新"
+                  : "正在加载"
         }}
       </div>
     </template>
   </InfiniteScroll>
-  <!-- A tap inside the scroller may only stop momentum on iOS, without sending a click. -->
+  <!-- 在 iOS 上，点按正在惯性滚动的内容可能只会停住滚动，不会触发点击。 -->
   <BackToTopButton
     :visible="showBackToTop"
     :class="{ 'is-reader': reader }"

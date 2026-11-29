@@ -1,13 +1,31 @@
 <script setup lang="ts">
-import { X } from '@lucide/vue'
-import { useTemplateRef } from 'vue'
-import type { SiteNavigationItem } from '@better-eh/core'
-import SiteNavLinks from './SiteNavLinks.vue'
+import { X } from "@lucide/vue";
+import { useTemplateRef } from "vue";
+import type { SiteNavigationItem } from "@better-eh/core";
+import SiteNavLinks from "./SiteNavLinks.vue";
 
-defineProps<{ items: SiteNavigationItem[]; currentUrl: URL }>()
-const emit = defineEmits<{ close: []; select: [event: MouseEvent, item: SiteNavigationItem] }>()
-const dialog = useTemplateRef('dialog')
-defineExpose({ dialog })
+defineProps<{
+  /**
+   * 当前响应中已经解析出的条目。
+   */
+  items: SiteNavigationItem[];
+  /**
+   * 当前浏览中的页面地址，用来同步导航高亮。
+   */
+  currentUrl: URL;
+}>();
+const emit = defineEmits<{
+  /**
+   * 关闭对话框或操作部件时通知上层。
+   */
+  close: [];
+  /**
+   * 用户选中一个入口时将它交给上层处理。
+   */
+  select: [event: MouseEvent, item: SiteNavigationItem];
+}>();
+const dialog = useTemplateRef("dialog");
+defineExpose({ dialog });
 </script>
 
 <template>

@@ -1,91 +1,142 @@
 <script setup lang="ts">
-import { ArrowRight } from '@lucide/vue'
-import { computed, useId } from 'vue'
+import { ArrowRight } from "@lucide/vue";
+import { computed, useId } from "vue";
 import type {
   GalleryComments as Comments,
   GalleryFavorite,
   GalleryPage,
   GalleryTag,
   ReadingProgress,
-} from '@better-eh/core'
-import { provideGalleryResizePosition } from '../composables/provideGalleryResizePosition'
-import { useTagDirectoryStore } from '../stores/tag-directory'
-import ActionButton from './ActionButton.vue'
-import BookmarkButton from './BookmarkButton.vue'
-import GalleryComments from './GalleryComments.vue'
-import GalleryFavoriteButton from './GalleryFavoriteButton.vue'
-import GalleryRows from './GalleryRows.vue'
-import ThumbnailTile from './ThumbnailTile.vue'
+} from "@better-eh/core";
+import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
+import { useTagDirectoryStore } from "../stores/tag-directory";
+import ActionButton from "./ActionButton.vue";
+import BookmarkButton from "./BookmarkButton.vue";
+import GalleryComments from "./GalleryComments.vue";
+import GalleryFavoriteButton from "./GalleryFavoriteButton.vue";
+import GalleryRows from "./GalleryRows.vue";
+import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<{
-  page: GalleryPage
-  galleryProgress?: ReadingProgress
-  galleryReadHref?: string
-  savedForLater: boolean
-  bookmarksBusy: boolean
-  activeTag?: GalleryTag
-  active: boolean
-  updateFavorite: (gallery: GalleryPage) => Promise<GalleryFavorite>
-  loadComments: (href: string, signal: AbortSignal, refresh: boolean) => Promise<Comments>
-  refreshComments: (href: string, signal: AbortSignal) => Promise<Comments>
-  loadCommentTotal?: (href: string, signal: AbortSignal) => Promise<number | undefined>
-}>()
-const tags = useTagDirectoryStore()
-const thumbnailsHeading = useId()
-provideGalleryResizePosition()
+  /**
+   * 解析后的页面数据。
+   */
+  page: GalleryPage;
+  /**
+   * 这本画廊可以续读的位置。
+   */
+  galleryProgress?: ReadingProgress;
+  /**
+   * 从这本画廊开头进入阅读器的地址。
+   */
+  galleryReadHref?: string;
+  /**
+   * 当前画廊是否已经在本地稍后阅读列表中。
+   */
+  savedForLater: boolean;
+  /**
+   * 本地书签正在写入，阻止重复提交。
+   */
+  bookmarksBusy: boolean;
+  /**
+   * 当前用于打开快捷搜索的画廊标签。
+   */
+  activeTag?: GalleryTag;
+  /**
+   * 组件目前可见，可以加载或响应操作。
+   */
+  active: boolean;
+  /**
+   * 交给上层提交收藏，并返回站点确认的最新状态。
+   */
+  updateFavorite: (gallery: GalleryPage) => Promise<GalleryFavorite>;
+  /**
+   * 读取画廊评论，可指定是否绕过缓存。
+   */
+  loadComments: (href: string, signal: AbortSignal, refresh: boolean) => Promise<Comments>;
+  /**
+   * 强制重新读取当前画廊的评论。
+   */
+  refreshComments: (href: string, signal: AbortSignal) => Promise<Comments>;
+  /**
+   * 只查询评论总数，用于更新按钮计数。
+   */
+  loadCommentTotal?: (href: string, signal: AbortSignal) => Promise<number | undefined>;
+}>();
+const tags = useTagDirectoryStore();
+const thumbnailsHeading = useId();
+provideGalleryResizePosition();
 
 function estimateThumbnailRowSize(_items: readonly unknown[], width: number): number {
-  // The 4:5 image is inside a 1px border, with an 18px page number and 8px padding below it.
-  return Math.max(0, width - 2) * 1.25 + 28
+  // 缩略图按 4:5 排版，行高还要计入边框、页码和底部留白。
+  return Math.max(0, width - 2) * 1.25 + 28;
 }
 
 const emit = defineEmits<{
-  navigate: [event: MouseEvent, href: string]
-  openCommentLink: [event: MouseEvent, href: string]
-  startReading: [event: MouseEvent]
-  toggleBookmark: [event: MouseEvent]
-  tag: [event: MouseEvent, tag: GalleryTag]
-}>()
+  /**
+   * 把用户点到的地址及原始事件交给站内导航。
+   */
+  navigate: [event: MouseEvent, href: string];
+  /**
+   * 由上层判断评论里的链接是否支持站内打开。
+   */
+  openCommentLink: [event: MouseEvent, href: string];
+  /**
+   * 用户从画廊详情发起的阅读操作。
+   */
+  startReading: [event: MouseEvent];
+  /**
+   * 请求切换当前画廊的稍后阅读状态。
+   */
+  toggleBookmark: [event: MouseEvent];
+  /**
+   * 当前选中或正在编辑的站点标签。
+   */
+  tag: [event: MouseEvent, tag: GalleryTag];
+}>();
 const metadata = computed(() => {
-  const gallery = props.page
+  const gallery = props.page;
   return [
-    { label: '语言', value: gallery.language },
-    { label: '上传者', value: gallery.uploader },
-    { label: '评分', value: gallery.rating },
-    { label: '发布日期', value: gallery.posted },
-  ].filter((item) => item.value)
-})
+    { label: "语言", value: gallery.language },
+    { label: "上传者", value: gallery.uploader },
+    { label: "评分", value: gallery.rating },
+    { label: "发布日期", value: gallery.posted },
+  ].filter((item) => item.value);
+});
 const tagGroupLabels = new Map([
-  ['language', '语言'],
-  ['parody', '原作'],
-  ['character', '角色'],
-  ['group', '社团'],
-  ['artist', '画师'],
-  ['category', '分类'],
-  ['tag', '标签'],
-  ['cosplayer', '角色扮演者'],
-  ['female', '女性'],
-  ['male', '男性'],
-  ['mixed', '混合'],
-  ['other', '其他'],
-  ['location', '地点'],
-  ['reclass', '重新分类'],
-  ['misc', '杂项'],
-])
+  ["language", "语言"],
+  ["parody", "原作"],
+  ["character", "角色"],
+  ["group", "社团"],
+  ["artist", "画师"],
+  ["category", "分类"],
+  ["tag", "标签"],
+  ["cosplayer", "角色扮演者"],
+  ["female", "女性"],
+  ["male", "男性"],
+  ["mixed", "混合"],
+  ["other", "其他"],
+  ["location", "地点"],
+  ["reclass", "重新分类"],
+  ["misc", "杂项"],
+]);
 const galleryTagGroups = computed(() => {
-  const gallery = props.page
-  const groups = new Map<string | undefined, GalleryTag[]>()
+  const gallery = props.page;
+  const groups = new Map<string | undefined, GalleryTag[]>();
   for (const tag of gallery.tags) {
-    const tags = groups.get(tag.namespace)
-    if (tags) tags.push(tag)
-    else groups.set(tag.namespace, [tag])
+    const tags = groups.get(tag.namespace);
+    if (tags) {
+      tags.push(tag);
+    } else {
+      groups.set(tag.namespace, [tag]);
+    }
   }
   return Array.from(groups, ([namespace, tags]) => ({
     namespace,
-    label: namespace ? (tagGroupLabels.get(namespace) ?? namespace) : '未分类',
+    label: namespace ? (tagGroupLabels.get(namespace) ?? namespace) : "未分类",
     tags,
-  }))
-})
+  }));
+});
 </script>
 
 <template>
@@ -118,7 +169,7 @@ const galleryTagGroups = computed(() => {
           :href="galleryReadHref"
           @click="emit('startReading', $event)"
         >
-          {{ galleryProgress ? '从头开始阅读' : '进入阅读' }} <ArrowRight :size="17" aria-hidden="true" />
+          {{ galleryProgress ? "从头开始阅读" : "进入阅读" }} <ArrowRight :size="17" aria-hidden="true" />
         </ActionButton>
         <BookmarkButton :saved="savedForLater" :busy="bookmarksBusy" @toggle="emit('toggleBookmark', $event)" />
         <GalleryFavoriteButton

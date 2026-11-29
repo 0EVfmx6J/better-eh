@@ -1,15 +1,37 @@
 <script setup lang="ts">
-import { Bookmark, Trash2, X } from '@lucide/vue'
-import { onMounted, useId, useTemplateRef } from 'vue'
-import { librarySections, type LibrarySection } from '../utils/reading-library-route'
+import { Bookmark, Trash2, X } from "@lucide/vue";
+import { onMounted, useId, useTemplateRef } from "vue";
+import { librarySections, type LibrarySection } from "../utils/reading-library-route";
 
-defineProps<{ title: string; busy: boolean; removalSection?: LibrarySection }>()
-const emit = defineEmits<{ close: []; submit: [event: MouseEvent] }>()
-const dialog = useTemplateRef<HTMLDialogElement>('dialog')
-const titleId = useId()
+defineProps<{
+  /**
+   * 界面显示的标题。
+   */
+  title: string;
+  /**
+   * 相关操作进行中，界面暂时阻止重复触发。
+   */
+  busy: boolean;
+  /**
+   * 操作里可移除条目所属的本地阅读分组。
+   */
+  removalSection?: LibrarySection;
+}>();
+const emit = defineEmits<{
+  /**
+   * 关闭对话框或操作部件时通知上层。
+   */
+  close: [];
+  /**
+   * 提交变更，并返回站点确认的结果。
+   */
+  submit: [event: MouseEvent];
+}>();
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const titleId = useId();
 
-onMounted(() => dialog.value?.showModal())
-defineExpose({ closeDialog: () => dialog.value?.close() })
+onMounted(() => dialog.value?.showModal());
+defineExpose({ closeDialog: () => dialog.value?.close() });
 </script>
 
 <template>
@@ -39,7 +61,7 @@ defineExpose({ closeDialog: () => dialog.value?.close() })
       >
         <Trash2 v-if="removalSection" :size="19" aria-hidden="true" />
         <Bookmark v-else :size="19" aria-hidden="true" />
-        {{ removalSection ? `从${librarySections[removalSection]}移除` : '添加到稍后阅读' }}
+        {{ removalSection ? `从${librarySections[removalSection]}移除` : "添加到稍后阅读" }}
       </button>
     </div>
   </dialog>

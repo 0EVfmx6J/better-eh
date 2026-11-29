@@ -1,18 +1,18 @@
-@import 'tailwindcss' source(none);
-@import './styles/theme.css';
-@import './styles/foundation.css';
-@import './styles/header.css';
-@import './styles/tag-color-picker.css';
-@import './styles/tag-management.css';
-@import './styles/layout.css';
-@import './styles/galleries.css';
-@import './styles/gallery-comments.css';
-@import './styles/feedback.css';
-@import './styles/reader.css';
-@import './styles/actions.css';
-@import './styles/reader-pages.css';
+@import "tailwindcss" source(none);
+@import "./styles/theme.css";
+@import "./styles/foundation.css";
+@import "./styles/header.css";
+@import "./styles/tag-color-picker.css";
+@import "./styles/tag-management.css";
+@import "./styles/layout.css";
+@import "./styles/galleries.css";
+@import "./styles/gallery-comments.css";
+@import "./styles/feedback.css";
+@import "./styles/reader.css";
+@import "./styles/actions.css";
+@import "./styles/reader-pages.css";
 
-/* The userscript injects this compiled entry into its Shadow DOM. */
+/* 用户脚本编译后把这份样式注入自己的 Shadow DOM。 */
 @source './components';
 @source './BetterEhApp.vue';
 

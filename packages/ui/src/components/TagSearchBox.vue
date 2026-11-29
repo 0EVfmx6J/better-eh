@@ -1,164 +1,206 @@
 <script setup lang="ts">
-import { History, Plus, X } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
-import type { CompleteTags, TagCompletion } from '@better-eh/core'
-import { useSearchHistoryStore } from '../stores/search-history'
-import { useTagDirectoryStore } from '../stores/tag-directory'
-import ConfirmationDialog from './ConfirmationDialog.vue'
+import { History, Plus, X } from "@lucide/vue";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
+import type { CompleteTags, TagCompletion } from "@better-eh/core";
+import { useSearchHistoryStore } from "../stores/search-history";
+import { useTagDirectoryStore } from "../stores/tag-directory";
+import ConfirmationDialog from "./ConfirmationDialog.vue";
 
-const { directory, loading, failed } = storeToRefs(useTagDirectoryStore())
-const searchHistory = useSearchHistoryStore()
-const { recent } = storeToRefs(searchHistory)
-const props = defineProps<{ completeTags?: CompleteTags; placeholder: string }>()
-const emit = defineEmits<{ add: [query: string]; load: []; search: []; selectHistory: [query: string] }>()
-const query = defineModel<string>({ required: true })
-const control = useTemplateRef('control')
-const list = useTemplateRef('list')
-const listId = useId()
-const focused = shallowRef(false)
-const composing = shallowRef(false)
-const dismissed = shallowRef(false)
-const confirmClearHistory = shallowRef(false)
-const caret = shallowRef(0)
-const activeIndex = shallowRef(-1)
-const remoteOptions = shallowRef<TagCompletion[]>([])
-const remotePending = shallowRef(false)
+const { directory, loading, failed } = storeToRefs(useTagDirectoryStore());
+const searchHistory = useSearchHistoryStore();
+const { recent } = storeToRefs(searchHistory);
+const props = defineProps<{
+  /**
+   * 异步补全标签，信号取消后可停止查询。
+   */
+  completeTags?: CompleteTags;
+  /**
+   * 搜索框在没有输入时显示的提示文字。
+   */
+  placeholder: string;
+}>();
+const emit = defineEmits<{
+  /**
+   * 将选中标签或当前草稿加入搜索条件。
+   */
+  add: [query: string];
+  /**
+   * 请求加载当前尚未取得的数据。
+   */
+  load: [];
+  /**
+   * 根据输入生成站点的搜索结果地址。
+   */
+  search: [];
+  /**
+   * 选中历史记录时恢复记录中的完整查询。
+   */
+  selectHistory: [query: string];
+}>();
+const query = defineModel<string>({ required: true });
+const control = useTemplateRef("control");
+const list = useTemplateRef("list");
+const listId = useId();
+const focused = shallowRef(false);
+const composing = shallowRef(false);
+const dismissed = shallowRef(false);
+const confirmClearHistory = shallowRef(false);
+const caret = shallowRef(0);
+const activeIndex = shallowRef(-1);
+const remoteOptions = shallowRef<TagCompletion[]>([]);
+const remotePending = shallowRef(false);
 defineExpose({
   focus: () => control.value?.focus({ preventScroll: true }),
-})
-const canSuggest = computed(() => focused.value && !composing.value && !dismissed.value)
-const historyOptions = computed(() => (!query.value.trim() && !composing.value ? recent.value : []))
+});
+const canSuggest = computed(() => focused.value && !composing.value && !dismissed.value);
+const historyOptions = computed(() => (!query.value.trim() && !composing.value ? recent.value : []));
 const localOptions = computed(() =>
   canSuggest.value && !historyOptions.value.length ? (directory.value?.complete(query.value, caret.value) ?? []) : [],
-)
+);
 const suggestions = computed(() => {
-  if (!canSuggest.value || historyOptions.value.length) return []
-  if (localOptions.value.length || !props.completeTags) return localOptions.value
+  if (!canSuggest.value || historyOptions.value.length) {
+    return [];
+  }
+  if (localOptions.value.length || !props.completeTags) {
+    return localOptions.value;
+  }
   return remoteOptions.value.map((option) => ({
     ...option,
     label: directory.value?.translate(option.key) ?? option.label,
-  }))
-})
+  }));
+});
 const canRequest = computed(
   () => canSuggest.value && Boolean(directory.value) && !historyOptions.value.length && !localOptions.value.length,
-)
+);
 watch([query, caret, canRequest], ([text, position, enabled], _, onCleanup) => {
-  remoteOptions.value = []
-  const complete = props.completeTags
-  if (!complete || !enabled || !text.trim()) return
+  remoteOptions.value = [];
+  const complete = props.completeTags;
+  if (!complete || !enabled || !text.trim()) {
+    return;
+  }
 
-  const request = new AbortController()
-  let timeout: ReturnType<typeof setTimeout> | undefined
+  const request = new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   const timer = setTimeout(async () => {
-    remotePending.value = true
+    remotePending.value = true;
     timeout = setTimeout(() => {
-      request.abort()
-      remotePending.value = false
-    }, 8000)
+      request.abort();
+      remotePending.value = false;
+    }, 8000);
     try {
-      const options = await complete(text, position, request.signal)
-      if (!request.signal.aborted) remoteOptions.value = options
+      const options = await complete(text, position, request.signal);
+      if (!request.signal.aborted) {
+        remoteOptions.value = options;
+      }
     } catch {
-      // Tag suggestions are optional. The search form stays usable if the API fails.
+      // 标签建议加载失败时，仍然允许用户提交搜索。
     } finally {
-      clearTimeout(timeout)
-      if (!request.signal.aborted) remotePending.value = false
+      clearTimeout(timeout);
+      if (!request.signal.aborted) {
+        remotePending.value = false;
+      }
     }
-  }, 200)
+  }, 200);
   onCleanup(() => {
-    clearTimeout(timer)
-    clearTimeout(timeout)
-    remotePending.value = false
-    request.abort()
-  })
-})
-const optionCount = computed(() => historyOptions.value.length || suggestions.value.length)
+    clearTimeout(timer);
+    clearTimeout(timeout);
+    remotePending.value = false;
+    request.abort();
+  });
+});
+const optionCount = computed(() => historyOptions.value.length || suggestions.value.length);
 const activeId = computed(() =>
-  activeIndex.value >= 0 && activeIndex.value < optionCount.value ? listId + '-' + activeIndex.value : undefined,
-)
+  activeIndex.value >= 0 && activeIndex.value < optionCount.value ? listId + "-" + activeIndex.value : undefined,
+);
 watch([historyOptions, suggestions], () => {
-  activeIndex.value = -1
-})
+  activeIndex.value = -1;
+});
 
 function readCaret(): void {
-  caret.value = control.value?.selectionStart ?? query.value.length
+  caret.value = control.value?.selectionStart ?? query.value.length;
 }
 
 function onFocus(): void {
-  focused.value = true
-  dismissed.value = false
-  readCaret()
-  emit('load')
+  focused.value = true;
+  dismissed.value = false;
+  readCaret();
+  emit("load");
 }
 
 function retryTags(): void {
-  control.value?.focus({ preventScroll: true })
-  emit('load')
+  control.value?.focus({ preventScroll: true });
+  emit("load");
 }
 
 function onBlur(event: FocusEvent): void {
   if (event.currentTarget instanceof Element && event.relatedTarget instanceof Node) {
-    if (event.currentTarget.contains(event.relatedTarget)) return
+    if (event.currentTarget.contains(event.relatedTarget)) {
+      return;
+    }
   }
-  focused.value = false
+  focused.value = false;
 }
 
 function reopenOptions(): void {
-  dismissed.value = false
-  readCaret()
+  dismissed.value = false;
+  readCaret();
 }
 
 function clearSearch(): void {
-  query.value = ''
-  control.value?.focus({ preventScroll: true })
-  reopenOptions()
+  query.value = "";
+  control.value?.focus({ preventScroll: true });
+  reopenOptions();
 }
 
 async function closeClearHistory(): Promise<void> {
-  confirmClearHistory.value = false
-  await nextTick()
-  control.value?.focus({ preventScroll: true })
+  confirmClearHistory.value = false;
+  await nextTick();
+  control.value?.focus({ preventScroll: true });
 }
 
 async function clearHistory(): Promise<void> {
-  searchHistory.clear()
-  await closeClearHistory()
+  searchHistory.clear();
+  await closeClearHistory();
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (composing.value || event.isComposing) return
-  const count = optionCount.value
-  const canDismiss = remotePending.value || suggestions.value.length
-  if (event.key === 'Escape' && canDismiss) {
-    event.preventDefault()
-    dismissed.value = true
-  } else if (count && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-    event.preventDefault()
-    const step = event.key === 'ArrowDown' ? 1 : -1
-    const current = activeIndex.value
-    activeIndex.value = current < 0 && step < 0 ? count - 1 : (current + step + count) % count
-    list.value?.children[activeIndex.value]?.scrollIntoView({ block: 'nearest' })
-  } else if (event.key === 'Enter') {
-    const term = historyOptions.value[activeIndex.value]
+  if (composing.value || event.isComposing) {
+    return;
+  }
+  const count = optionCount.value;
+  const canDismiss = remotePending.value || suggestions.value.length;
+  if (event.key === "Escape" && canDismiss) {
+    event.preventDefault();
+    dismissed.value = true;
+  } else if (count && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const current = activeIndex.value;
+    activeIndex.value = current < 0 && step < 0 ? count - 1 : (current + step + count) % count;
+    list.value?.children[activeIndex.value]?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter") {
+    const term = historyOptions.value[activeIndex.value];
     if (term) {
-      event.preventDefault()
-      emit('selectHistory', term)
-      return
+      event.preventDefault();
+      emit("selectHistory", term);
+      return;
     }
-    const option = suggestions.value[activeIndex.value]
+    const option = suggestions.value[activeIndex.value];
     if (option) {
-      event.preventDefault()
-      emit('add', option.query)
+      event.preventDefault();
+      emit("add", option.query);
     } else if (!query.value.trim()) {
-      event.preventDefault()
-      emit('search')
+      event.preventDefault();
+      emit("search");
     }
   }
 }
 
 function submit(): void {
-  if (!composing.value && query.value.trim()) emit('add', query.value)
+  if (!composing.value && query.value.trim()) {
+    emit("add", query.value);
+  }
 }
 </script>
 
@@ -265,7 +307,7 @@ function submit(): void {
       </li>
     </ul>
     <div v-else-if="canSuggest && query.trim() && (loading || failed)" class="tag-suggestions tag-suggestion-status">
-      <p role="status">{{ loading ? '正在加载标签词库…' : '标签词库加载失败' }}</p>
+      <p role="status">{{ loading ? "正在加载标签词库…" : "标签词库加载失败" }}</p>
       <button v-if="failed && !loading" class="pill" type="button" @mousedown.prevent @click="retryTags">重试</button>
     </div>
     <p v-else-if="!query.trim() && !recent.length" class="px-2.5 pt-5 text-muted">还没有搜索记录</p>

@@ -16,7 +16,7 @@
   color-scheme: light;
 }
 
-[data-theme='dark'] {
+[data-theme="dark"] {
   --paper: #101010;
   --surface: #171717;
   --panel: #212121;

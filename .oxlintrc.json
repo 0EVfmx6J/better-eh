@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["oxc", "typescript", "unicorn", "vue"],
-  "jsPlugins": ["oxlint-tailwindcss"],
+  "jsPlugins": ["oxlint-tailwindcss", "./scripts/oxlint-project.mjs"],
   "ignorePatterns": ["**/dist/**", ".playwright-cli/**"],
   "settings": {
     "tailwindcss": {
@@ -9,6 +9,15 @@
     }
   },
   "rules": {
+    "curly": ["error", "all"],
+    "no-else-return": "error",
+    "project/control-block-lines": "error",
+    "project/function-lines": "error",
+    "project/export-comments": "error",
+    "project/function-doc": "error",
+    "project/multiline-jsdoc": "error",
+    "project/string-quotes": "error",
+    "project/file-lines": "error",
     "typescript/no-explicit-any": "error",
     "tailwindcss/no-unknown-classes": "error",
     "tailwindcss/no-conflicting-classes": "error",

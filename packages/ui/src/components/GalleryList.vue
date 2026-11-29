@@ -5,91 +5,100 @@
     Item extends ReadingGallery & { category?: string; posted?: string; recordedAt?: number; progressIndex?: number }
   "
 >
-import { Grid2X2, Image, List } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
-import type { ReadingGallery } from '@better-eh/core'
-import { provideGalleryResizePosition } from '../composables/provideGalleryResizePosition'
-import { usePreferencesStore } from '../stores/preferences'
-import ActionButton from './ActionButton.vue'
-import GalleryRows from './GalleryRows.vue'
+import { Grid2X2, Image, List } from "@lucide/vue";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
+import type { ReadingGallery } from "@better-eh/core";
+import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
+import { usePreferencesStore } from "../stores/preferences";
+import ActionButton from "./ActionButton.vue";
+import GalleryRows from "./GalleryRows.vue";
 
 const props = defineProps<{
-  title: string
-  query?: string
-  items: readonly Item[]
-  itemsTitle?: string
-  featured?: { title: string; items: readonly Item[] }
-  listKey: string
-  bulkAction: 'save' | 'delete'
-  selectionBusy: boolean
-}>()
-const { layout } = storeToRefs(usePreferencesStore())
-const selecting = defineModel<boolean>('selecting', { required: true })
+  title: string;
+  query?: string;
+  items: readonly Item[];
+  itemsTitle?: string;
+  featured?: { title: string; items: readonly Item[] };
+  listKey: string;
+  bulkAction: "save" | "delete";
+  selectionBusy: boolean;
+}>();
+const { layout } = storeToRefs(usePreferencesStore());
+const selecting = defineModel<boolean>("selecting", { required: true });
 const emit = defineEmits<{
-  navigate: [event: MouseEvent, href: string]
-  applySelection: [items: Item[], event: MouseEvent]
-}>()
+  navigate: [event: MouseEvent, href: string];
+  applySelection: [items: Item[], event: MouseEvent];
+}>();
 defineSlots<{
-  controls?: () => unknown
-  'view-options'?: () => unknown
-  filters?: () => unknown
-  notice?: () => unknown
-  empty: () => unknown
-  quickAction?: (props: { item: Item }) => unknown
-}>()
-const headingId = useId()
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-const selectionStart = useTemplateRef<HTMLButtonElement>('selectionStart')
-const selectionExit = useTemplateRef<HTMLButtonElement>('selectionExit')
-const selectedHrefs = shallowRef(new Set<string>())
-provideGalleryResizePosition()
+  controls?: () => unknown;
+  "view-options"?: () => unknown;
+  filters?: () => unknown;
+  notice?: () => unknown;
+  empty: () => unknown;
+  quickAction?: (props: { item: Item }) => unknown;
+}>();
+const headingId = useId();
+const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+const selectionStart = useTemplateRef<HTMLButtonElement>("selectionStart");
+const selectionExit = useTemplateRef<HTMLButtonElement>("selectionExit");
+const selectedHrefs = shallowRef(new Set<string>());
+provideGalleryResizePosition();
 const estimateRowSize = computed(() => {
-  const listView = layout.value === 'list'
+  const listView = layout.value === "list";
   return (items: readonly Item[], cardWidth: number) => {
-    // The poster has a 4:5 aspect ratio. Estimate the metadata from the lines each card displays.
-    let metaHeight = 68.4
+    // 封面宽高比为 4:5，卡片信息高度按实际显示的行数估算。
+    let metaHeight = 68.4;
     for (const item of items) {
-      const lines = Number(Boolean(item.category)) + Number(item.recordedAt !== undefined || Boolean(item.posted))
-      metaHeight = Math.max(metaHeight, 68.4 + 16.5 * lines)
+      const lines = Number(Boolean(item.category)) + Number(item.recordedAt !== undefined || Boolean(item.posted));
+      metaHeight = Math.max(metaHeight, 68.4 + 16.5 * lines);
     }
-    return 2 + (listView ? Math.max(102.5, metaHeight) : Math.max(0, cardWidth - 2) * 1.25 + metaHeight)
-  }
-})
+    return 2 + (listView ? Math.max(102.5, metaHeight) : Math.max(0, cardWidth - 2) * 1.25 + metaHeight);
+  };
+});
 const groups = computed(() => {
-  const main = { id: 'main', title: props.itemsTitle, items: props.items }
-  return props.featured ? [{ id: 'featured', ...props.featured }, main] : [main]
-})
+  const main = { id: "main", title: props.itemsTitle, items: props.items };
+  return props.featured ? [{ id: "featured", ...props.featured }, main] : [main];
+});
 const allItems = computed(() => {
-  if (!props.featured) return props.items
-  const unique = new Map(props.featured.items.map((item) => [item.href, item]))
-  for (const item of props.items) unique.set(item.href, item)
-  return [...unique.values()]
-})
-const selectedItems = computed(() => allItems.value.filter((item) => selectedHrefs.value.has(item.href)))
-const allSelected = computed(() => allItems.value.length > 0 && selectedItems.value.length === allItems.value.length)
+  if (!props.featured) {
+    return props.items;
+  }
+  const unique = new Map(props.featured.items.map((item) => [item.href, item]));
+  for (const item of props.items) unique.set(item.href, item);
+  return [...unique.values()];
+});
+const selectedItems = computed(() => allItems.value.filter((item) => selectedHrefs.value.has(item.href)));
+const allSelected = computed(() => allItems.value.length > 0 && selectedItems.value.length === allItems.value.length);
 
 watch(selecting, (active) => {
-  if (!active) selectedHrefs.value = new Set()
-})
+  if (!active) {
+    selectedHrefs.value = new Set();
+  }
+});
 
 async function toggleSelection(): Promise<void> {
-  selecting.value = !selecting.value
-  await nextTick()
-  const target = selecting.value ? selectionExit.value : selectionStart.value
-  target?.focus()
+  selecting.value = !selecting.value;
+  await nextTick();
+  const target = selecting.value ? selectionExit.value : selectionStart.value;
+  target?.focus();
 }
 
 function changeSelection(href: string, event: Event): void {
-  if (!(event.target instanceof HTMLInputElement)) return
-  const next = new Set(selectedHrefs.value)
-  if (event.target.checked) next.add(href)
-  else next.delete(href)
-  selectedHrefs.value = next
+  if (!(event.target instanceof HTMLInputElement)) {
+    return;
+  }
+  const next = new Set(selectedHrefs.value);
+  if (event.target.checked) {
+    next.add(href);
+  } else {
+    next.delete(href);
+  }
+  selectedHrefs.value = next;
 }
 
 function toggleAll(): void {
-  selectedHrefs.value = new Set(allSelected.value ? [] : allItems.value.map((item) => item.href))
+  selectedHrefs.value = new Set(allSelected.value ? [] : allItems.value.map((item) => item.href));
 }
 </script>
 
@@ -151,7 +160,7 @@ function toggleAll(): void {
         退出多选
       </button>
       <ActionButton :disabled="selectionBusy || !allItems.length" @click="toggleAll">
-        {{ allSelected ? '取消全选' : '全选' }}
+        {{ allSelected ? "取消全选" : "全选" }}
       </ActionButton>
       <span class="count grow" role="status">已选 {{ selectedItems.length }} 项</span>
       <ActionButton
@@ -160,7 +169,7 @@ function toggleAll(): void {
         :aria-haspopup="bulkAction === 'delete' ? 'dialog' : undefined"
         @click="emit('applySelection', selectedItems, $event)"
       >
-        {{ bulkAction === 'save' ? '批量加入稍后阅读' : '批量删除' }}
+        {{ bulkAction === "save" ? "批量加入稍后阅读" : "批量删除" }}
       </ActionButton>
     </div>
 

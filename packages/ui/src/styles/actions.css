@@ -36,7 +36,7 @@
 .eh-app
   :is(button, a):is(.action-button-danger, .action-button-danger-subtle):is(:hover, :active):not(
     :disabled,
-    [aria-disabled='true']
+    [aria-disabled="true"]
   ) {
   border-color: var(--delete-hover);
   background: var(--delete-hover);

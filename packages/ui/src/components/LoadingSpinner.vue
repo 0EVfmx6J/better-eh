@@ -1,5 +1,10 @@
 <script setup lang="ts">
-defineProps<{ size: number }>()
+defineProps<{
+  /**
+   * 图标的显示尺寸，单位为像素。
+   */
+  size: number;
+}>();
 </script>
 
 <template>

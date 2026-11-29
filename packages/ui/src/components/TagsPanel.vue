@@ -1,97 +1,144 @@
 <script setup lang="ts">
-import { Plus, Search } from '@lucide/vue'
-import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
-import type { TagChange, TagsPage } from '@better-eh/core'
-import { useTagDirectoryStore } from '../stores/tag-directory'
-import TagEditor from './TagEditor.vue'
+import { Plus, Search } from "@lucide/vue";
+import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
+import type { TagChange, TagsPage } from "@better-eh/core";
+import { useTagDirectoryStore } from "../stores/tag-directory";
+import TagEditor from "./TagEditor.vue";
 
-type Feedback = { type: 'status' | 'error'; text: string; tagId?: string }
+type Feedback = {
+  /**
+   * 区分具体的阅读库变更操作。
+   */
+  type: "status" | "error";
+  /**
+   * 这段内容应显示的文字。
+   */
+  text: string;
+  /**
+   * 这次编辑或确认操作对应的站点标签编号。
+   */
+  tagId?: string;
+};
 
 const props = defineProps<{
-  page: TagsPage
-  commit: (change: TagChange) => Promise<void>
-}>()
-const emit = defineEmits<{ navigate: [event: MouseEvent, url: string] }>()
-const tags = useTagDirectoryStore()
-const filter = ref('')
-const editor = shallowRef<{ trigger: HTMLButtonElement; tagId?: string }>()
-const editorId = useId()
-const selected = ref<string[]>([])
-const target = ref('')
-const confirmRemove = ref(false)
-const saving = ref(false)
-const feedback = shallowRef<Feedback>()
-const groups = computed(() => props.page.groups.filter((group) => group.id !== props.page.activeGroup))
+  /**
+   * 解析后的页面数据。
+   */
+  page: TagsPage;
+  /**
+   * 提交变更并等待原站或上层确认。
+   */
+  commit: (change: TagChange) => Promise<void>;
+}>();
+const emit = defineEmits<{
+  /**
+   * 把用户点到的地址及原始事件交给站内导航。
+   */
+  navigate: [event: MouseEvent, url: string];
+}>();
+const tags = useTagDirectoryStore();
+const filter = ref("");
+const editor = shallowRef<{
+  /**
+   * 触发当前操作的元素，关闭后可归还焦点。
+   */
+  trigger: HTMLButtonElement;
+  /**
+   * 这次编辑或确认操作对应的站点标签编号。
+   */
+  tagId?: string;
+}>();
+const editorId = useId();
+const selected = ref<string[]>([]);
+const target = ref("");
+const confirmRemove = ref(false);
+const saving = ref(false);
+const feedback = shallowRef<Feedback>();
+const groups = computed(() => props.page.groups.filter((group) => group.id !== props.page.activeGroup));
 const rows = computed(() => {
-  const query = filter.value.trim().toLowerCase()
+  const query = filter.value.trim().toLowerCase();
   const visible = props.page.tags.filter(
     (tag) => tag.name.toLowerCase().includes(query) || tags.translate?.(tag.name)?.toLowerCase().includes(query),
-  )
-  const editedId = editor.value?.tagId
-  const edited = editedId === undefined ? undefined : props.page.tags.find((tag) => tag.id === editedId)
-  // Keep the draft mounted when the search temporarily hides its row.
+  );
+  const editedId = editor.value?.tagId;
+  const edited = editedId === undefined ? undefined : props.page.tags.find((tag) => tag.id === editedId);
+  // 搜索暂时隐藏这行时继续保留编辑草稿。
   if (edited && !visible.includes(edited)) {
-    return { tags: [...visible, edited], hiddenId: edited.id, count: visible.length }
+    return { tags: [...visible, edited], hiddenId: edited.id, count: visible.length };
   }
-  return { tags: visible, hiddenId: undefined, count: visible.length }
-})
+  return { tags: visible, hiddenId: undefined, count: visible.length };
+});
 
 watch(
   selected,
   () => {
-    confirmRemove.value = false
+    confirmRemove.value = false;
   },
   { deep: true },
-)
+);
 
 async function closeEditor(): Promise<void> {
-  const trigger = editor.value?.trigger
-  editor.value = undefined
-  await nextTick()
-  trigger?.focus({ preventScroll: true })
+  const trigger = editor.value?.trigger;
+  editor.value = undefined;
+  await nextTick();
+  trigger?.focus({ preventScroll: true });
 }
 
 function toggleEditor(event: MouseEvent, tagId?: string): void {
-  const trigger = event.currentTarget
-  if (!(trigger instanceof HTMLButtonElement)) return
-  if (feedback.value?.type === 'error') feedback.value = undefined
-  if (editor.value?.trigger === trigger) void closeEditor()
-  else editor.value = { trigger, tagId }
+  const trigger = event.currentTarget;
+  if (!(trigger instanceof HTMLButtonElement)) {
+    return;
+  }
+  if (feedback.value?.type === "error") {
+    feedback.value = undefined;
+  }
+  if (editor.value?.trigger === trigger) {
+    void closeEditor();
+  } else {
+    editor.value = { trigger, tagId };
+  }
 }
 
 function makeInert(element: Element): void {
-  element.setAttribute('inert', '')
+  element.setAttribute("inert", "");
 }
 
 async function apply(change: TagChange, message: string): Promise<boolean> {
-  if (saving.value) return false
-  saving.value = true
-  feedback.value = undefined
-  const tagId = change.kind === 'edit' ? change.id : undefined
+  if (saving.value) {
+    return false;
+  }
+  saving.value = true;
+  feedback.value = undefined;
+  const tagId = change.kind === "edit" ? change.id : undefined;
   try {
-    await props.commit(change)
-    feedback.value = { type: 'status', tagId, text: message }
-    return true
+    await props.commit(change);
+    feedback.value = { type: "status", tagId, text: message };
+    return true;
   } catch (reason) {
-    feedback.value = { type: 'error', tagId, text: reason instanceof Error ? reason.message : '标签操作失败。' }
-    return false
+    feedback.value = { type: "error", tagId, text: reason instanceof Error ? reason.message : "标签操作失败。" };
+    return false;
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 async function save(change: TagChange): Promise<void> {
-  if (await apply(change, change.kind === 'edit' ? '已保存标签。' : '已添加标签。')) await closeEditor()
+  if (await apply(change, change.kind === "edit" ? "已保存标签。" : "已添加标签。")) {
+    await closeEditor();
+  }
 }
 
 async function move(): Promise<void> {
-  const ids = [...selected.value]
-  if (target.value && (await apply({ kind: 'move', ids, target: target.value }, '已移动所选标签。')))
-    selected.value = []
+  const ids = [...selected.value];
+  if (target.value && (await apply({ kind: "move", ids, target: target.value }, "已移动所选标签。"))) {
+    selected.value = [];
+  }
 }
 
 async function remove(): Promise<void> {
-  if (await apply({ kind: 'remove', ids: [...selected.value] }, '已删除所选标签。')) selected.value = []
+  if (await apply({ kind: "remove", ids: [...selected.value] }, "已删除所选标签。")) {
+    selected.value = [];
+  }
 }
 </script>
 
@@ -211,7 +258,7 @@ async function remove(): Promise<void> {
             :disabled="saving"
             @click="toggleEditor($event, tag.id)"
           >
-            {{ editor?.tagId === tag.id ? '收起' : '编辑' }}
+            {{ editor?.tagId === tag.id ? "收起" : "编辑" }}
           </button>
         </div>
         <Transition name="tag-expand" @before-leave="makeInert">
@@ -233,6 +280,6 @@ async function remove(): Promise<void> {
         </p>
       </li>
     </ul>
-    <p v-if="!rows.count" class="empty">{{ filter.trim() ? '没有匹配的标签。' : '此组还没有标签。' }}</p>
+    <p v-if="!rows.count" class="empty">{{ filter.trim() ? "没有匹配的标签。" : "此组还没有标签。" }}</p>
   </section>
 </template>

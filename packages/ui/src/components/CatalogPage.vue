@@ -1,38 +1,103 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { CatalogPage, GallerySummary } from '@better-eh/core'
-import BookmarkButton from './BookmarkButton.vue'
-import GalleryList from './GalleryList.vue'
-import GalleryMoreButton from './GalleryMoreButton.vue'
+import { computed } from "vue";
+import type { CatalogPage, GallerySummary } from "@better-eh/core";
+import BookmarkButton from "./BookmarkButton.vue";
+import GalleryList from "./GalleryList.vue";
+import GalleryMoreButton from "./GalleryMoreButton.vue";
 
 const props = defineProps<{
-  page: CatalogPage
-  items: readonly (GallerySummary & { progressIndex?: number })[]
-  featured?: { title: string; items: readonly (GallerySummary & { progressIndex?: number })[] }
-  listKey: string
-  savedHrefs: ReadonlySet<string>
-  busy: boolean
-  desktop: boolean
-  pendingUrl?: string
-  openActionHref?: string
-}>()
-const selecting = defineModel<boolean>('selecting', { required: true })
+  /**
+   * 解析后的页面数据。
+   */
+  page: CatalogPage;
+  /**
+   * 当前响应中已经解析出的条目。
+   */
+  items: readonly (GallerySummary & {
+    /**
+     * 存在历史记录时，卡片显示的上次阅读页码。
+     */
+    progressIndex?: number;
+  })[];
+  /**
+   * 当前站点单独展示的推荐或热门画廊列表。
+   */
+  featured?: {
+    /**
+     * 界面显示的标题。
+     */
+    title: string;
+    /**
+     * 当前响应中已经解析出的条目。
+     */
+    items: readonly (GallerySummary & {
+      /**
+       * 存在历史记录时，卡片显示的上次阅读页码。
+       */
+      progressIndex?: number;
+    })[];
+  };
+  /**
+   * 帮助虚拟列表区分不同查询或分页会话。
+   */
+  listKey: string;
+  /**
+   * 已加入稍后阅读的画廊地址集合。
+   */
+  savedHrefs: ReadonlySet<string>;
+  /**
+   * 相关操作进行中，界面暂时阻止重复触发。
+   */
+  busy: boolean;
+  /**
+   * 当前窗口是否采用桌面布局。
+   */
+  desktop: boolean;
+  /**
+   * 正在加载的目标地址，用来显示请求中的选择状态。
+   */
+  pendingUrl?: string;
+  /**
+   * 当前已经打开操作面板的画廊地址。
+   */
+  openActionHref?: string;
+}>();
+const selecting = defineModel<boolean>("selecting", { required: true });
 const emit = defineEmits<{
-  navigate: [event: MouseEvent, href: string]
-  changeFilters: [href: string | undefined, source: EventTarget | null]
-  saveSelected: [items: GallerySummary[], event: MouseEvent]
-  toggleReadLater: [event: MouseEvent, gallery: GallerySummary]
-  openActions: [event: MouseEvent, gallery: GallerySummary]
-}>()
-const filtersPending = computed(() => Boolean(props.pendingUrl && props.pendingUrl === props.page.defaultFilters?.href))
+  /**
+   * 把用户点到的地址及原始事件交给站内导航。
+   */
+  navigate: [event: MouseEvent, href: string];
+  /**
+   * 用户切换默认过滤时提交目标地址，传空值则撤回待处理切换。
+   */
+  changeFilters: [href: string | undefined, source: EventTarget | null];
+  /**
+   * 提交批量选中、需要加入稍后阅读的画廊。
+   */
+  saveSelected: [items: GallerySummary[], event: MouseEvent];
+  /**
+   * 用户要求加入或移除本地稍后阅读。
+   */
+  toggleReadLater: [event: MouseEvent, gallery: GallerySummary];
+  /**
+   * 请求打开当前画廊的操作菜单。
+   */
+  openActions: [event: MouseEvent, gallery: GallerySummary];
+}>();
+const filtersPending = computed(() =>
+  Boolean(props.pendingUrl && props.pendingUrl === props.page.defaultFilters?.href),
+);
 const filtersDisabled = computed(() => {
-  const disabled = props.page.defaultFilters?.disabled ?? false
-  return filtersPending.value ? !disabled : disabled
-})
+  const disabled = props.page.defaultFilters?.disabled ?? false;
+  return filtersPending.value ? !disabled : disabled;
+});
 
 function toggleFilters(event: MouseEvent): void {
-  const filters = props.page.defaultFilters
-  if (filters) emit('changeFilters', filtersPending.value ? undefined : filters.href, event.currentTarget)
+  const filters = props.page.defaultFilters;
+  if (filters) {
+    emit("changeFilters", filtersPending.value ? undefined : filters.href, event.currentTarget);
+  }
 }
 </script>
 
@@ -78,7 +143,7 @@ function toggleFilters(event: MouseEvent): void {
       </nav>
     </template>
     <template #empty>
-      <p class="empty">{{ page.emptyMessage ?? '没有找到画廊。可以试试其他关键词或分类。' }}</p>
+      <p class="empty">{{ page.emptyMessage ?? "没有找到画廊。可以试试其他关键词或分类。" }}</p>
     </template>
     <template #quickAction="{ item }">
       <BookmarkButton

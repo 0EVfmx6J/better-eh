@@ -1,4 +1,4 @@
-@import '@better-eh/ui/theme.css';
+@import "@better-eh/ui/theme.css";
 
 :host {
   all: initial;
@@ -52,7 +52,7 @@ button {
 }
 
 .handle::after {
-  content: '';
+  content: "";
   width: 7px;
   height: 7px;
   margin-top: -3px;

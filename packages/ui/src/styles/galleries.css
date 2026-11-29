@@ -24,7 +24,7 @@
 .view-switch .icon-button {
   @apply h-[33px] w-[35px] rounded-[7px] text-muted;
 }
-.view-switch [aria-pressed='true'] {
+.view-switch [aria-pressed="true"] {
   @apply bg-panel text-ink;
 }
 .filter-switch {
@@ -37,7 +37,7 @@
   border: 1px solid var(--line);
 }
 .filter-switch-track::before {
-  content: '';
+  content: "";
   @apply absolute rounded-full bg-muted;
   width: var(--thumb-size);
   height: var(--thumb-size);
@@ -46,11 +46,11 @@
   margin-block: auto;
   transition: inset-inline-start 120ms ease;
 }
-.filter-switch[aria-checked='true'] .filter-switch-track {
+.filter-switch[aria-checked="true"] .filter-switch-track {
   @apply bg-ink;
   border-color: var(--ink);
 }
-.filter-switch[aria-checked='true'] .filter-switch-track::before {
+.filter-switch[aria-checked="true"] .filter-switch-track::before {
   @apply bg-surface;
   inset-inline-start: calc(100% - var(--thumb-size) - var(--thumb-inset));
 }
@@ -77,7 +77,7 @@
 .pill:hover:not(:disabled) {
   @apply border-muted;
 }
-.pill[aria-current='true'],
+.pill[aria-current="true"],
 .pill.action-button-primary {
   @apply border-ink bg-ink text-surface;
 }
@@ -178,7 +178,7 @@
 .card-quick-action > button:active {
   background: #333;
 }
-.card-quick-action > button[aria-disabled='true'] {
+.card-quick-action > button[aria-disabled="true"] {
   cursor: wait;
 }
 .card-quick-action > .card-more {
@@ -275,13 +275,13 @@
 .detail {
   @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'copy' 'media' 'tags';
+  grid-template-areas: "copy" "media" "tags";
   @apply mb-[36px] items-start;
 }
 .detail-with-cover {
   grid-template-columns: minmax(135px, 250px) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
-  grid-template-areas: 'media copy' 'media tags';
+  grid-template-areas: "media copy" "media tags";
   column-gap: clamp(14px, 4vw, 48px);
 }
 .detail-copy {
@@ -343,7 +343,7 @@
   max-inline-size: 100%;
   @apply wrap-anywhere whitespace-normal;
 }
-.detail-tag-group [aria-expanded='true'] {
+.detail-tag-group [aria-expanded="true"] {
   @apply border-muted bg-panel;
 }
 .tag-search-popover {
@@ -428,7 +428,7 @@
   .detail-with-cover {
     grid-template-columns: minmax(87px, 29%) minmax(0, 1fr);
     grid-template-rows: auto;
-    grid-template-areas: 'cover copy' 'actions actions' 'tags tags';
+    grid-template-areas: "cover copy" "actions actions" "tags tags";
   }
   .detail-with-cover .detail-media {
     @apply contents;
