@@ -33,6 +33,7 @@ export interface CatalogPage extends PageLinks {
   query: string
   emptyMessage?: string
   categories: Category[]
+  defaultFilters?: { href: string; disabled: boolean }
   featured?: { title: string; items: GallerySummary[] }
   itemsTitle?: string
   items: GallerySummary[]
@@ -65,6 +66,10 @@ export interface GalleryComments {
   moreHref?: string
 }
 
+export type GalleryFavorite =
+  | { saved: boolean; href: string }
+  | { saved: boolean; submit: (saved: boolean) => Promise<boolean> }
+
 export interface GalleryPage extends GallerySummary, PageLinks {
   kind: 'gallery'
   subtitle: string
@@ -74,6 +79,7 @@ export interface GalleryPage extends GallerySummary, PageLinks {
   tags: GalleryTag[]
   thumbnails: Thumbnail[]
   comments?: GalleryComments
+  favorite?: GalleryFavorite
 }
 
 export interface ReaderFrame {

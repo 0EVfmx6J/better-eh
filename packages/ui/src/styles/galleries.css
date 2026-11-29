@@ -27,6 +27,33 @@
 .view-switch [aria-pressed='true'] {
   @apply bg-panel text-ink;
 }
+.filter-switch {
+  @apply shrink-0;
+}
+.filter-switch-track {
+  --thumb-size: 12px;
+  --thumb-inset: 2px;
+  @apply relative h-[18px] w-[32px] rounded-full bg-panel;
+  border: 1px solid var(--line);
+}
+.filter-switch-track::before {
+  content: '';
+  @apply absolute rounded-full bg-muted;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  inset-block: 0;
+  inset-inline-start: var(--thumb-inset);
+  margin-block: auto;
+  transition: inset-inline-start 120ms ease;
+}
+.filter-switch[aria-checked='true'] .filter-switch-track {
+  @apply bg-ink;
+  border-color: var(--ink);
+}
+.filter-switch[aria-checked='true'] .filter-switch-track::before {
+  @apply bg-surface;
+  inset-inline-start: calc(100% - var(--thumb-size) - var(--thumb-inset));
+}
 @media (pointer: coarse) {
   .view-switch .icon-button {
     @apply h-[44px] w-[44px];

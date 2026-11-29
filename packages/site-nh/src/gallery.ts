@@ -9,6 +9,7 @@ import {
 } from '@better-eh/core'
 import { parseComments } from './comments'
 import { positiveInteger } from './dom'
+import { galleryFavorite } from './favorite'
 import { galleryUrl, readerPath, readerUrl, searchUrl, tagNamespaces, tagPath } from './urls'
 
 const searchTag = new RegExp(`^(${tagNamespaces.map(([, type]) => type).join('|')}):(?:"[^"]+"|[^"\\s]+)$`, 'i')
@@ -85,5 +86,6 @@ export function parseGallery(doc: SiteDocument, base: URL, id: string): GalleryP
     tags,
     thumbnails,
     comments: parseComments(doc, base, id),
+    favorite: galleryFavorite(doc, base, id),
   }
 }

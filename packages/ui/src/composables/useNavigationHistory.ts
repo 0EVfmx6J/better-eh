@@ -78,5 +78,6 @@ export function useNavigationHistory() {
     restoreReader: pagedHistory.restoreReader,
     restoreScrollPosition: (url: string) => scrollPositions.get(url),
     clearCatalogs: pagedHistory.clearCatalogs,
+    updateGalleryFavorite: pagedHistory.updateGalleryFavorite,
   }
 }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { CatalogPage, GallerySummary } from '@better-eh/core'
 import BookmarkButton from './BookmarkButton.vue'
 import GalleryList from './GalleryList.vue'
 import GalleryMoreButton from './GalleryMoreButton.vue'
 
-defineProps<{
+const props = defineProps<{
   page: CatalogPage
   items: readonly (GallerySummary & { progressIndex?: number })[]
   featured?: { title: string; items: readonly (GallerySummary & { progressIndex?: number })[] }
@@ -12,15 +13,27 @@ defineProps<{
   savedHrefs: ReadonlySet<string>
   busy: boolean
   desktop: boolean
+  pendingUrl?: string
   openActionHref?: string
 }>()
 const selecting = defineModel<boolean>('selecting', { required: true })
 const emit = defineEmits<{
   navigate: [event: MouseEvent, href: string]
+  changeFilters: [href: string | undefined, source: EventTarget | null]
   saveSelected: [items: GallerySummary[], event: MouseEvent]
   toggleReadLater: [event: MouseEvent, gallery: GallerySummary]
   openActions: [event: MouseEvent, gallery: GallerySummary]
 }>()
+const filtersPending = computed(() => Boolean(props.pendingUrl && props.pendingUrl === props.page.defaultFilters?.href))
+const filtersDisabled = computed(() => {
+  const disabled = props.page.defaultFilters?.disabled ?? false
+  return filtersPending.value ? !disabled : disabled
+})
+
+function toggleFilters(event: MouseEvent): void {
+  const filters = props.page.defaultFilters
+  if (filters) emit('changeFilters', filtersPending.value ? undefined : filters.href, event.currentTarget)
+}
 </script>
 
 <template>
@@ -37,6 +50,20 @@ const emit = defineEmits<{
     @navigate="(event, href) => emit('navigate', event, href)"
     @apply-selection="(items, event) => emit('saveSelected', items, event)"
   >
+    <template #view-options>
+      <button
+        v-if="page.defaultFilters"
+        class="pill action-button filter-switch"
+        type="button"
+        role="switch"
+        :aria-checked="filtersDisabled"
+        :aria-busy="filtersPending"
+        @click="toggleFilters"
+      >
+        忽略过滤
+        <span class="filter-switch-track" aria-hidden="true"></span>
+      </button>
+    </template>
     <template #filters>
       <nav v-if="page.categories.length" class="filters flex" aria-label="画廊分类">
         <a

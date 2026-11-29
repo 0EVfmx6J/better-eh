@@ -6,7 +6,7 @@ import {
   type SiteDocument,
 } from '@better-eh/core'
 import { positiveInteger } from './dom'
-import { galleryUrl, readerPath, readerUrl } from './urls'
+import { galleryPath, galleryUrl, readerPath, readerUrl } from './urls'
 
 export function parseReader(doc: SiteDocument, base: URL, id: string, index: number): ReaderPage | undefined {
   const element = doc.querySelector('#image-container img')
@@ -18,8 +18,14 @@ export function parseReader(doc: SiteDocument, base: URL, id: string, index: num
   const nextLink = localLink(doc.querySelector('.reader-bar a.next, .pagination a.next, #image-container a'), base)
   const nextRoute = nextLink && readerPath.exec(nextLink.pathname)
   const hasNext = total ? index < total : nextRoute?.[1] === id && positiveInteger(nextRoute[2]) === index + 1
-  const heading = doc.querySelector('h1 a[href*="/g/"], h2 a[href*="/g/"]') ?? doc.querySelector('h1, h2')
-  const documentTitle = text(doc.querySelector('title')).replace(/\s*[-|–—»]\s*nhentai.*$/i, '')
+  const heading = Array.from(doc.querySelectorAll('h1 a[href], h2 a[href]')).find((anchor) => {
+    const target = localLink(anchor, base)
+    return target && galleryPath.exec(target.pathname)?.[1] === id && text(anchor)
+  })
+  const documentTitle = text(doc.querySelector('title')).replace(
+    /(?:\s+[-–—]\s+Page\s+\d+)?\s*[-|–—»]\s*nhentai(?:\.net)?$/i,
+    '',
+  )
   return {
     kind: 'reader',
     title: text(heading) || documentTitle || `画廊 #${id}`,

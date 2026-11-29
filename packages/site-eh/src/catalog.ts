@@ -7,6 +7,7 @@ import {
 } from '@better-eh/core'
 import { image, link, numeric } from './dom'
 import { catalogPaginationParams, ehNavigation } from './navigation'
+import { defaultFilterParams } from './urls'
 
 function gallerySummary(row: Element, anchor: HTMLAnchorElement, base: URL): GallerySummary | undefined {
   const href = link(anchor, base)
@@ -25,14 +26,31 @@ function gallerySummary(row: Element, anchor: HTMLAnchorElement, base: URL): Gal
   }
 }
 
+function firstCatalogPage(base: URL): URL {
+  const target = new URL(base)
+  for (const key of catalogPaginationParams) target.searchParams.delete(key)
+  target.hash = ''
+  return target
+}
+
+function defaultFilters(base: URL): CatalogPage['defaultFilters'] {
+  if (base.pathname !== '/') return undefined
+  const disabled = defaultFilterParams.every((key) => base.searchParams.get(key) === 'on')
+  const target = firstCatalogPage(base)
+  for (const key of defaultFilterParams) {
+    if (disabled) target.searchParams.delete(key)
+    else target.searchParams.set(key, 'on')
+  }
+  return { href: target.href, disabled }
+}
+
 function categories(doc: SiteDocument, base: URL): Category[] {
   const mask = numeric(base.searchParams.get('f_cats') ?? '')
   return Array.from(doc.querySelectorAll('[id^="cat_"]')).flatMap((element) => {
     const bit = numeric(element.id)
     const label = text(element)
     if (!bit || !label) return []
-    const target = new URL(base)
-    for (const key of catalogPaginationParams) target.searchParams.delete(key)
+    const target = firstCatalogPage(base)
     const filter = (mask ? mask : 1023 ^ bit) ^ (mask ? bit : 0)
     if (filter && filter !== 1023) target.searchParams.set('f_cats', String(filter))
     else target.searchParams.delete('f_cats')
@@ -58,6 +76,7 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
     query,
     items: [...entries.values()],
     categories: categories(doc, base),
+    defaultFilters: defaultFilters(base),
     previous: link(doc.querySelector('#uprev, #dprev'), base),
     next: link(doc.querySelector('#unext, #dnext'), base),
   }

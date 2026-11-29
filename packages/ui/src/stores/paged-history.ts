@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowRef, triggerRef } from 'vue'
-import type { CatalogPage, GalleryPage } from '@better-eh/core'
+import type { CatalogPage, GalleryFavorite, GalleryPage } from '@better-eh/core'
 import type { GalleryScrollPosition } from '../utils/gallery-scroll'
 import type { ReaderHistoryAnchor, ReaderSection } from '../utils/reader-frames'
 
@@ -57,10 +57,18 @@ export const usePagedHistoryStore = defineStore('paged-history', () => {
     if (snapshot && snapshot.url === url) return snapshot
   }
 
-  function clearCatalogs(): void {
-    snapshots.value.catalog.clear()
+  function clearCatalogs(matches?: (url: string) => boolean): void {
+    const { catalog } = snapshots.value
+    if (!matches) catalog.clear()
+    else for (const [id, snapshot] of catalog) if (matches(snapshot.url)) catalog.delete(id)
     triggerRef(snapshots)
   }
 
-  return { snapshots, save, restore, saveReader, restoreReader, clearCatalogs }
+  function updateGalleryFavorite(matches: (url: string) => boolean, favorite: GalleryFavorite): void {
+    for (const snapshot of snapshots.value.gallery.values()) {
+      if (snapshot.page.kind === 'gallery' && matches(snapshot.url)) snapshot.page = { ...snapshot.page, favorite }
+    }
+  }
+
+  return { snapshots, save, restore, saveReader, restoreReader, clearCatalogs, updateGalleryFavorite }
 })

@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, useTemp
 import { createPageLoader, nativePageFlag } from '@better-eh/core'
 import type {
   CatalogPage,
+  GalleryFavorite,
   GalleryPage,
   ReaderFrame,
   ReaderPage,
@@ -97,11 +98,12 @@ export function useNavigation(
     return first && firstReaderIndex(first.page) === 1 ? readingQueue.value?.[first.chapter - 1] : undefined
   })
   const nextChapter = computed(() => readingQueue.value?.[tailChapter.value + 1])
+  const pageCache = usePageCacheStore()
   const loader = createPageLoader(
     adapter,
     page.value.kind === 'library' ? adapter.home(new URL(initialUrl)) : initialUrl,
     initialPage,
-    usePageCacheStore(),
+    pageCache,
   )
   const { firstReaderPage, readerTargetUrl, lastReaderPage, galleryThumbnails } = createReaderPageResolver(
     adapter,
@@ -488,6 +490,35 @@ export function useNavigation(
     return href ? galleryThumbnails(new URL(href), index, signal) : []
   }
 
+  async function updateGalleryFavorite(gallery: GalleryPage): Promise<GalleryFavorite> {
+    const favorite = await loader.updateGalleryFavorite(gallery)
+    const url = new URL(gallery.href)
+    const group = adapter.pageCacheGroup(url).key
+    const matchesGallery = (href: string) => adapter.pageCacheGroup(new URL(href)).key === group
+    pageCache.update('gallery', (entry) =>
+      entry.page.kind === 'gallery' && matchesGallery(entry.url)
+        ? { ...entry, page: { ...entry.page, favorite } }
+        : entry,
+    )
+    pageHistory.updateGalleryFavorite(matchesGallery, favorite)
+    if (page.value.kind === 'gallery' && matchesGallery(page.value.href)) page.value = { ...page.value, favorite }
+
+    const href = adapter.navigation?.(url).find((item) => item.id === 'favorites')?.href
+    if (href) {
+      const favorites = new URL(href)
+      const matchesFavorites = (href: string) => {
+        const candidate = new URL(href)
+        return (
+          candidate.origin === favorites.origin &&
+          candidate.pathname.replace(/\/$/, '') === favorites.pathname.replace(/\/$/, '')
+        )
+      }
+      pageCache.update('catalog', (entry) => (matchesFavorites(entry.url) ? undefined : entry))
+      pageHistory.clearCatalogs(matchesFavorites)
+    }
+    return favorite
+  }
+
   async function commitTagChange(change: TagChange): Promise<void> {
     const current = page.value
     if (current.kind !== 'tags') return
@@ -556,6 +587,7 @@ export function useNavigation(
     loadReaderImage,
     loadReaderThumbnails,
     readerGalleryUrl,
+    updateGalleryFavorite,
     loadGalleryComments: loader.loadComments,
     refreshGalleryComments: loader.refreshGalleryComments,
     loadGalleryCommentTotal: adapter.galleryCommentsUrl ? loader.loadGalleryCommentTotal : undefined,

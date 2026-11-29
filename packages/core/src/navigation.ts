@@ -1,5 +1,5 @@
 import { delay, uniqBy } from 'es-toolkit'
-import type { PageCacheGroup, SiteAdapter, SitePage, TagChange, TagsPage } from './types'
+import type { GalleryFavorite, GalleryPage, PageCacheGroup, SiteAdapter, SitePage, TagChange, TagsPage } from './types'
 
 export interface PageEntry {
   url: string
@@ -127,6 +127,17 @@ export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initi
     if (url) return (await loadComments(url, signal, false)).total
   }
 
+  async function updateGalleryFavorite(gallery: GalleryPage): Promise<GalleryFavorite> {
+    const favorite = gallery.favorite
+    if (favorite && 'submit' in favorite) {
+      const saved = await enqueue(() => favorite.submit(!favorite.saved))
+      return { ...favorite, saved }
+    }
+    const { page } = await load(gallery.href, new AbortController().signal, true)
+    if (page.kind !== 'gallery' || !page.favorite) throw new Error('无法确认收藏状态，请刷新页面后重试。')
+    return page.favorite
+  }
+
   function submitTagChange(href: string, page: TagsPage, change: TagChange): Promise<TagsPage> {
     return enqueue(async () => {
       const updated = await page.submit(change)
@@ -143,5 +154,5 @@ export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initi
     })
   }
 
-  return { load, loadComments, refreshGalleryComments, loadGalleryCommentTotal, submitTagChange }
+  return { load, loadComments, refreshGalleryComments, loadGalleryCommentTotal, updateGalleryFavorite, submitTagChange }
 }

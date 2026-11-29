@@ -32,6 +32,7 @@ const emit = defineEmits<{
 }>()
 defineSlots<{
   controls?: () => unknown
+  'view-options'?: () => unknown
   filters?: () => unknown
   notice?: () => unknown
   empty: () => unknown
@@ -112,25 +113,28 @@ function toggleAll(): void {
         >
           多选
         </button>
-        <div class="view-switch flex" role="group" aria-label="浏览布局">
-          <button
-            class="icon-button"
-            type="button"
-            aria-label="网格视图"
-            :aria-pressed="layout !== 'list'"
-            @click="layout = 'grid'"
-          >
-            <Grid2X2 :size="17" aria-hidden="true" />
-          </button>
-          <button
-            class="icon-button"
-            type="button"
-            aria-label="列表视图"
-            :aria-pressed="layout === 'list'"
-            @click="layout = 'list'"
-          >
-            <List :size="18" aria-hidden="true" />
-          </button>
+        <div class="flex min-w-0 items-center gap-2">
+          <slot name="view-options" />
+          <div class="view-switch flex" role="group" aria-label="浏览布局">
+            <button
+              class="icon-button"
+              type="button"
+              aria-label="网格视图"
+              :aria-pressed="layout !== 'list'"
+              @click="layout = 'grid'"
+            >
+              <Grid2X2 :size="17" aria-hidden="true" />
+            </button>
+            <button
+              class="icon-button"
+              type="button"
+              aria-label="列表视图"
+              :aria-pressed="layout === 'list'"
+              @click="layout = 'list'"
+            >
+              <List :size="18" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import {
   readText as text,
   resolveHttpUrl,
+  type GalleryFavorite,
   type GalleryPage,
   type PageLinks,
   type SiteDocument,
@@ -9,7 +10,7 @@ import {
 import { parseComments } from './comments'
 import { background, image, link, numeric } from './dom'
 import { exactTagTerm } from './tag-directory'
-import { searchUrl } from './urls'
+import { galleryPath, searchUrl } from './urls'
 
 function thumbnail(anchor: HTMLAnchorElement, base: URL): Thumbnail | undefined {
   const href = link(anchor, base)
@@ -35,6 +36,18 @@ function thumbnailLinks(doc: SiteDocument, base: URL): PageLinks {
     previous: link(current?.previousElementSibling?.querySelector('a'), base),
     next: link(current?.nextElementSibling?.querySelector('a'), base),
   }
+}
+
+function galleryFavorite(doc: SiteDocument, base: URL): GalleryFavorite | undefined {
+  const control = doc.querySelector('#gdf #favoritelink')
+  const label = text(control)
+  const gid = galleryPath.exec(base.pathname)?.[1]
+  const token = base.pathname.split('/')[3]
+  if (!label || !gid || !token) return undefined
+
+  const target = new URL('/gallerypopups.php', base)
+  target.search = new URLSearchParams({ gid, t: token, act: 'addfav' }).toString()
+  return { saved: !/^add to favorites$/i.test(label), href: target.href }
 }
 
 export function parseGallery(doc: SiteDocument, base: URL): GalleryPage | undefined {
@@ -72,6 +85,7 @@ export function parseGallery(doc: SiteDocument, base: URL): GalleryPage | undefi
       (anchor) => thumbnail(anchor, base) ?? [],
     ),
     comments: parseComments(doc, base),
+    favorite: galleryFavorite(doc, base),
     ...thumbnailLinks(doc, base),
   }
 }

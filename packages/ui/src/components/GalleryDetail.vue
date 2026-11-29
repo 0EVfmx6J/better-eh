@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
 import { computed, useId } from 'vue'
-import type { GalleryComments as Comments, GalleryPage, GalleryTag, ReadingProgress } from '@better-eh/core'
+import type {
+  GalleryComments as Comments,
+  GalleryFavorite,
+  GalleryPage,
+  GalleryTag,
+  ReadingProgress,
+} from '@better-eh/core'
 import { provideGalleryResizePosition } from '../composables/provideGalleryResizePosition'
 import { useTagDirectoryStore } from '../stores/tag-directory'
 import ActionButton from './ActionButton.vue'
 import BookmarkButton from './BookmarkButton.vue'
 import GalleryComments from './GalleryComments.vue'
+import GalleryFavoriteButton from './GalleryFavoriteButton.vue'
 import GalleryRows from './GalleryRows.vue'
 import ThumbnailTile from './ThumbnailTile.vue'
 
@@ -18,6 +25,7 @@ const props = defineProps<{
   bookmarksBusy: boolean
   activeTag?: GalleryTag
   active: boolean
+  updateFavorite: (gallery: GalleryPage) => Promise<GalleryFavorite>
   loadComments: (href: string, signal: AbortSignal, refresh: boolean) => Promise<Comments>
   refreshComments: (href: string, signal: AbortSignal) => Promise<Comments>
   loadCommentTotal?: (href: string, signal: AbortSignal) => Promise<number | undefined>
@@ -113,6 +121,13 @@ const galleryTagGroups = computed(() => {
           {{ galleryProgress ? '从头开始阅读' : '进入阅读' }} <ArrowRight :size="17" aria-hidden="true" />
         </ActionButton>
         <BookmarkButton :saved="savedForLater" :busy="bookmarksBusy" @toggle="emit('toggleBookmark', $event)" />
+        <GalleryFavoriteButton
+          v-if="page.favorite"
+          :key="page.href"
+          :page="page"
+          :favorite="page.favorite"
+          :update-favorite="updateFavorite"
+        />
       </div>
     </div>
     <dl v-if="galleryTagGroups.length" class="detail-tag-groups" aria-label="画廊标签">
