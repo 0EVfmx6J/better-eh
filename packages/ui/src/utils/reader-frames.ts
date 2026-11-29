@@ -1,5 +1,20 @@
 import type { ReaderFrame, ReaderPage, ReadingGallery } from '@better-eh/core'
 
+export interface ReaderSection {
+  chapter: number
+  url: string
+  page: ReaderPage
+}
+
+export interface ReaderHistoryAnchor {
+  chapter: number
+  index: number
+  href: string
+  atStart: boolean
+  progress?: number
+  imageSizes: ReadonlyMap<string, { width: number; height: number }>
+}
+
 export function readerFrame(page: ReaderPage, href: string): ReaderFrame {
   return {
     href,

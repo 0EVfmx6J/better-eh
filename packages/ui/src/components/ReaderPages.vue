@@ -30,10 +30,19 @@ const preferences = usePreferencesStore()
 const framesElement = useTemplateRef<HTMLElement>('framesElement')
 const heightProbe = useTemplateRef<HTMLElement>('heightProbe')
 const fitWidth = computed(() => preferences.readerFit === 'width')
-const { rendered, renderedBuffer, totalHeight, endSpace, focusedPage, recordImageSize, scrollToPage } =
-  useReaderVirtualizer(props, framesElement, heightProbe, fitWidth, (chapter, index) =>
-    emit('showPage', chapter, index),
-  )
+const {
+  rendered,
+  renderedBuffer,
+  totalHeight,
+  endSpace,
+  focusedPage,
+  recordImageSize,
+  scrollToPage,
+  captureHistoryAnchor,
+  restoreHistoryAnchor,
+} = useReaderVirtualizer(props, framesElement, heightProbe, fitWidth, (chapter, index) =>
+  emit('showPage', chapter, index),
+)
 const previewFrames = computed(() => rendered.value.map(({ frame }) => frame))
 const previewsActive = computed(() => props.active && props.trackPosition && !props.preloadPaused)
 const { isLoaded, previewFor, markLoaded, markFailed } = useReaderPreviews(
@@ -58,7 +67,7 @@ function imageLoaded(frame: ReaderFrame & { chapter: number }, position: number,
   emit('imageLoad', frame, { width: image.naturalWidth, height: image.naturalHeight })
 }
 
-defineExpose({ scrollToPage })
+defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor })
 </script>
 
 <template>

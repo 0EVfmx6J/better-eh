@@ -64,6 +64,7 @@ const {
   refreshing,
   returningToStart,
   seekingReader,
+  restoringReader,
   readerChapter,
   activeReader: reader,
   readingQueue,
@@ -504,7 +505,7 @@ function goBack(event: MouseEvent) {
         :active="viewActive?.value !== false"
         :load-thumbnails="navigation.loadReaderThumbnails"
         :scroll-top="scrollY"
-        :track-position="!pending"
+        :track-position="!pending && !restoringReader"
         :returning-to-top="returningToTop"
         :pages-ahead="readerPagesAhead"
         :pages-behind="readerPagesBehind"

@@ -136,8 +136,9 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
   })
 
   watch(
-    [currentUrl, readerIndex],
+    [currentUrl, readerIndex, navigation.restoringReader],
     () => {
+      if (navigation.restoringReader.value) return
       const gallery = readingGallery.value
       if (!gallery) return
       const section = readerSections.value.find(({ chapter }) => chapter === readerChapter.value)

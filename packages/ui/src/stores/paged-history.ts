@@ -2,10 +2,18 @@ import { defineStore } from 'pinia'
 import { shallowRef, triggerRef } from 'vue'
 import type { CatalogPage, GalleryPage } from '@better-eh/core'
 import type { GalleryScrollPosition } from '../utils/gallery-scroll'
+import type { ReaderHistoryAnchor, ReaderSection } from '../utils/reader-frames'
 
 interface PageSnapshot extends GalleryScrollPosition {
   url: string
   page: CatalogPage | GalleryPage
+}
+
+export interface ReaderSnapshot {
+  url: string
+  anchor: ReaderHistoryAnchor
+  earlier: readonly ReaderSection[]
+  tail: ReaderSection
 }
 
 const snapshotLimit = 12
@@ -14,13 +22,14 @@ export const usePagedHistoryStore = defineStore('paged-history', () => {
   const snapshots = shallowRef({
     catalog: new Map<string, PageSnapshot>(),
     gallery: new Map<string, PageSnapshot>(),
+    reader: new Map<string, ReaderSnapshot>(),
   })
 
-  function save(id: string, snapshot: PageSnapshot): void {
-    const { catalog, gallery } = snapshots.value
+  function remember<T>(id: string, snapshot: T, entries: Map<string, T>): void {
+    const { catalog, gallery, reader } = snapshots.value
     catalog.delete(id)
     gallery.delete(id)
-    const entries = snapshots.value[snapshot.page.kind]
+    reader.delete(id)
     entries.set(id, snapshot)
     if (entries.size > snapshotLimit) {
       const oldest = entries.keys().next()
@@ -29,9 +38,22 @@ export const usePagedHistoryStore = defineStore('paged-history', () => {
     triggerRef(snapshots)
   }
 
+  function save(id: string, snapshot: PageSnapshot): void {
+    remember(id, snapshot, snapshots.value[snapshot.page.kind])
+  }
+
+  function saveReader(id: string, snapshot: ReaderSnapshot): void {
+    remember(id, snapshot, snapshots.value.reader)
+  }
+
   function restore(id: string | undefined, url: string): PageSnapshot | undefined {
     const { catalog, gallery } = snapshots.value
     const snapshot = id && (catalog.get(id) ?? gallery.get(id))
+    if (snapshot && snapshot.url === url) return snapshot
+  }
+
+  function restoreReader(id: string | undefined, url: string): ReaderSnapshot | undefined {
+    const snapshot = id && snapshots.value.reader.get(id)
     if (snapshot && snapshot.url === url) return snapshot
   }
 
@@ -40,5 +62,5 @@ export const usePagedHistoryStore = defineStore('paged-history', () => {
     triggerRef(snapshots)
   }
 
-  return { snapshots, save, restore, clearCatalogs }
+  return { snapshots, save, restore, saveReader, restoreReader, clearCatalogs }
 })

@@ -3,6 +3,7 @@ import { useDebounceFn, useEventListener, useResizeObserver } from '@vueuse/core
 import { computed, nextTick, onScopeDispose, shallowReactive, shallowRef, watch, type Ref } from 'vue'
 import type { ReaderFrame } from '@better-eh/core'
 import { afterRenderedFrame } from '../utils/after-rendered-frame'
+import type { ReaderHistoryAnchor } from '../utils/reader-frames'
 
 export interface ReaderVirtualizerProps {
   viewport: HTMLElement | null
@@ -316,39 +317,97 @@ export function useReaderVirtualizer(
     restoringPage.value = undefined
   }
 
-  async function scrollToPage(chapter: number, index: number, signal: AbortSignal): Promise<boolean> {
+  function findPage(container: HTMLElement, chapter: number, index: number): HTMLElement | null {
+    return container.querySelector<HTMLElement>(`[data-reader-chapter="${chapter}"][data-reader-index="${index}"]`)
+  }
+
+  function captureHistoryAnchor(chapter: number, index: number): ReaderHistoryAnchor | undefined {
     const viewport = props.viewport
     const container = framesElement.value
     const frame = props.frames.find((frame) => frame.chapter === chapter && frame.index === index)
+    if (!viewport || !container || !frame) return
+    const bounds = findPage(container, chapter, index)?.getBoundingClientRect()
+    const line = viewport.getBoundingClientRect().top + Math.floor(viewport.clientHeight / 3)
+    return {
+      chapter,
+      index,
+      href: frame.href,
+      atStart: viewport.scrollTop <= 1,
+      progress: bounds?.height ? (line - bounds.top + edgeTranslation(container)) / bounds.height : undefined,
+      imageSizes: new Map(imageSizes),
+    }
+  }
+
+  async function scrollToPage(
+    chapter: number,
+    index: number,
+    signal: AbortSignal,
+    anchor?: ReaderHistoryAnchor,
+  ): Promise<boolean> {
+    const viewport = props.viewport
+    const container = framesElement.value
+    const frame = props.frames.find(
+      (frame) => frame.chapter === chapter && frame.index === index && (!anchor || anchor.href === frame.href),
+    )
     if (!viewport || !container || !frame || signal.aborted) return false
     const request = { href: frame.href }
     seekingPage.value = request
     restoringPage.value = undefined
     try {
+      if (anchor) updateGeometry()
       await nextTick()
+      let target = findPage(container, chapter, index)
+      if (anchor && !target && !signal.aborted) {
+        await afterRenderedFrame()
+        target = findPage(container, chapter, index)
+      }
       if (signal.aborted) return false
-      const target = container.querySelector<HTMLElement>(
-        `[data-reader-chapter="${chapter}"][data-reader-index="${index}"]`,
-      )
       if (!target) return false
       const bounds = target.getBoundingClientRect()
       const viewportBounds = viewport.getBoundingClientRect()
       const line = Math.floor(viewport.clientHeight / 3)
       const headerHeight = viewport.querySelector<HTMLElement>('.masthead')?.offsetHeight ?? 0
-      const offset = Math.min(line, Math.max(headerHeight + 8, line - bounds.height / 2))
-      const top = Math.max(0, Math.round(viewport.scrollTop + bounds.top - viewportBounds.top - offset))
+      const offset =
+        anchor?.progress === undefined
+          ? Math.min(line, Math.max(headerHeight + 8, line - bounds.height / 2))
+          : line - bounds.height * anchor.progress
+      const position = bounds.top - viewportBounds.top + viewport.scrollTop - (anchor ? edgeTranslation(container) : 0)
+      const top = anchor?.atStart ? 0 : Math.max(0, Math.round(position - offset))
       const extra = Math.ceil(top - (viewport.scrollHeight - viewport.clientHeight))
       if (extra > 0) {
         endSpace.value += extra
         await nextTick()
       }
       if (signal.aborted) return false
-      virtualizer.value.scrollToOffset(top, { behavior: 'instant' })
+      if (anchor) {
+        // A mount-time virtualizer write can still be queued with the old viewport offset.
+        scrollWrite += 1
+        viewport.scrollTo({ top, behavior: 'instant' })
+      } else virtualizer.value.scrollToOffset(top, { behavior: 'instant' })
       return true
     } finally {
       if (seekingPage.value === request) seekingPage.value = undefined
     }
   }
 
-  return { rendered, renderedBuffer, totalHeight, endSpace, focusedPage, recordImageSize, scrollToPage }
+  function restoreHistoryAnchor(anchor: ReaderHistoryAnchor, signal: AbortSignal): Promise<boolean> {
+    if (!signal.aborted && anchor.imageSizes.size) {
+      for (const [url, size] of anchor.imageSizes) imageSizes.set(url, size)
+      // Use the dimensions already measured on this visit while images remount.
+      virtualizer.value.measure()
+    }
+    return scrollToPage(anchor.chapter, anchor.index, signal, anchor)
+  }
+
+  return {
+    rendered,
+    renderedBuffer,
+    totalHeight,
+    endSpace,
+    focusedPage,
+    recordImageSize,
+    scrollToPage,
+    captureHistoryAnchor,
+    restoreHistoryAnchor,
+  }
 }

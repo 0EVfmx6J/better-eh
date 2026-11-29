@@ -13,18 +13,19 @@ import type {
 } from '@better-eh/core'
 import type ReaderPages from '../components/ReaderPages.vue'
 import { usePageCacheStore } from '../stores/page-cache'
-import { usePagedHistoryStore } from '../stores/paged-history'
 import { appendUnique } from '../utils/append-unique'
-import { captureScrollPosition, type GalleryScrollAnchor, type GalleryScrollPosition } from '../utils/gallery-scroll'
+import type { GalleryScrollAnchor } from '../utils/gallery-scroll'
 import {
   firstReaderIndex,
   queuedReaderPage,
   readerFrame,
   readerHasNext,
   readerPageFrames,
+  type ReaderSection,
 } from '../utils/reader-frames'
 import { createReaderPageResolver } from '../utils/reader-pages'
 import { libraryPage, type LibraryPage } from '../utils/reading-library-route'
+import { navigationState, useNavigationHistory, type QueuePosition } from './useNavigationHistory'
 
 type NavigationMode =
   | 'push'
@@ -37,25 +38,6 @@ type NavigationMode =
   | 'queue-start'
   | 'queue-chapter'
 type Page = SitePage | LibraryPage
-
-interface QueuePosition {
-  chapters: readonly ReadingGallery[]
-  chapter: number
-}
-
-interface NavigationState {
-  entryId?: string
-  betterEh?: boolean
-  previousUrl?: string
-  previousKind?: Page['kind']
-  readingQueue?: QueuePosition
-}
-
-interface ReaderSection {
-  chapter: number
-  url: string
-  page: ReaderPage
-}
 
 export function useNavigation(
   adapter: SiteAdapter,
@@ -87,6 +69,7 @@ export function useNavigation(
   const refreshing = ref(false)
   const returningToStart = ref(false)
   const seekingReader = ref(false)
+  const restoringReader = ref(false)
   const readerIndex = ref(initialPage.kind === 'reader' ? initialPage.index : 0)
   const savingTags = ref(false)
   const loadingMore = ref(false)
@@ -99,7 +82,7 @@ export function useNavigation(
   const readerChapter = ref(initialQueue?.chapter ?? 0)
   const tailChapter = ref(readerChapter.value)
   const tailUrl = ref(initialUrl)
-  const earlierSections = shallowRef<ReaderSection[]>([])
+  const earlierSections = shallowRef<readonly ReaderSection[]>([])
   const readerSections = computed<ReaderSection[]>(() =>
     page.value.kind === 'reader'
       ? [...earlierSections.value, { chapter: tailChapter.value, url: tailUrl.value, page: page.value }]
@@ -125,11 +108,8 @@ export function useNavigation(
     loader,
     readerGalleryUrl,
   )
-  const scrollPositions = new Map<string, GalleryScrollPosition>()
   const galleryRestoration = shallowRef<GalleryScrollAnchor>()
-  const pagedHistory = usePagedHistoryStore()
-  let entryId = navigationState()?.entryId ?? newHistoryId()
-  if (!navigationState()?.entryId) history.replaceState({ ...navigationState(), entryId }, '')
+  const pageHistory = useNavigationHistory()
   let active: AbortController | undefined
   let appendController: AbortController | undefined
   let pageEntrance: Animation | undefined
@@ -165,26 +145,14 @@ export function useNavigation(
     )
   })
 
-  function navigationState(): NavigationState | null {
-    return history.state
-  }
-
-  function newHistoryId(): string {
-    return Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-')
-  }
-
   function showReaderFrame(chapter: number, index: number): void {
-    if (viewActive?.value === false) return
+    if (viewActive?.value === false || !pageHistory.isCurrentEntry()) return
     const chapters = readingQueue.value
     if (chapter !== readerChapter.value && chapters) {
       const section = readerSections.value.find((item) => item.chapter === chapter)
       if (!section) return
       const url = section.page.frames?.find((frame) => frame.index === index)?.href ?? section.url
-      history.replaceState(
-        { ...navigationState(), readingQueue: { chapters, chapter } } satisfies NavigationState,
-        '',
-        url,
-      )
+      history.replaceState({ ...navigationState(), readingQueue: { chapters, chapter } }, '', url)
       currentUrl.value = url
       readerChapter.value = chapter
       document.title = section.page.title + ' · Better EH'
@@ -209,6 +177,7 @@ export function useNavigation(
   async function scrollToReaderFrame(chapter: number, index: number, signal: AbortSignal): Promise<boolean> {
     if (!(await readerPages.value?.scrollToPage(chapter, index, signal))) return false
     if (!signal.aborted) {
+      restoringReader.value = false
       showReaderFrame(chapter, index)
       showPageEntrance()
     }
@@ -262,7 +231,15 @@ export function useNavigation(
     refreshing.value = reload
     returningToStart.value = readerStart
     seekingReader.value = readerSeek
-    if (url === currentUrl.value && !reload && !fromStart && !readerSeek && mode !== 'pop') {
+    const keepReader = mode === 'pop' && page.value.kind === 'reader' && pageHistory.isCurrentEntry()
+    if (
+      url === currentUrl.value &&
+      !reload &&
+      !fromStart &&
+      !readerSeek &&
+      (mode !== 'pop' || keepReader) &&
+      !restoringReader.value
+    ) {
       active = undefined
       pending.value = undefined
       failure.value = undefined
@@ -281,10 +258,14 @@ export function useNavigation(
         target = await readerTargetUrl(current, index, request.signal)
       }
       const local = localPage(target)
-      const restored = mode === 'pop' ? pagedHistory.restore(navigationState()?.entryId, target) : undefined
+      const historyId = mode === 'pop' ? navigationState()?.entryId : undefined
+      const restored = pageHistory.restorePage(historyId, target)
+      const readerSnapshot = pageHistory.restoreReader(historyId, target)
+      const savedTail = readerSnapshot?.tail
       let entry: { url: string; page: Page } = local
         ? { url: target, page: local }
-        : (restored ?? (await loader.load(target, request.signal, reload)))
+        : (restored ??
+          (savedTail ? { url: target, page: savedTail.page } : await loader.load(target, request.signal, reload)))
       if (request.signal.aborted) return
       if (readerSeek && (entry.page.kind !== 'reader' || entry.page.index !== index)) {
         throw new Error(`找不到第 ${index} 页。`)
@@ -294,55 +275,36 @@ export function useNavigation(
       if (push && entry.url === currentUrl.value) return
 
       const readerQueue = entry.page.kind === 'reader' ? nextQueue : undefined
-      const previousState = navigationState()
-      const nextId = push ? newHistoryId() : (previousState?.entryId ?? newHistoryId())
-      const state = { ...previousState, entryId: nextId, readingQueue: readerQueue } satisfies NavigationState
-      if (!reload) {
-        const position = captureScrollPosition(viewport.value, source)
-        if (page.value.kind === 'catalog' || page.value.kind === 'gallery') {
-          pagedHistory.save(entryId, { url: currentUrl.value, page: page.value, ...position })
-        } else scrollPositions.set(currentUrl.value, position)
-      }
-      if (push) {
-        history.pushState(
-          {
-            entryId: nextId,
-            betterEh: true,
-            previousUrl: currentUrl.value,
-            previousKind: page.value.kind,
-            readingQueue: readerQueue,
-          } satisfies NavigationState,
-          '',
-          entry.url,
-        )
-      } else if (
-        entry.url !== location.href ||
-        state.readingQueue ||
-        previousState?.readingQueue ||
-        !previousState?.entryId
-      ) {
-        history.replaceState(state, '', entry.url)
-      }
-      entryId = nextId
+      if (!reload && !restoringReader.value) rememberPage(source)
+      pageHistory.commit(entry.url, currentUrl.value, page.value.kind, readerQueue, push)
+      restoringReader.value = Boolean(readerSnapshot)
       galleryRestoration.value = undefined
       currentUrl.value = entry.url
       readerRevision.value += 1
       readingQueue.value = readerQueue?.chapters
-      readerChapter.value = readerQueue?.chapter ?? 0
-      tailChapter.value = readerChapter.value
-      tailUrl.value = entry.url
-      earlierSections.value = []
-      readerIndex.value = entry.page.kind === 'reader' ? entry.page.index : 0
+      readerChapter.value = readerSnapshot?.anchor.chapter ?? readerQueue?.chapter ?? 0
+      tailChapter.value = savedTail?.chapter ?? readerChapter.value
+      tailUrl.value = savedTail?.url ?? entry.url
+      earlierSections.value = readerSnapshot?.earlier ?? []
+      readerIndex.value = readerSnapshot?.anchor.index ?? (entry.page.kind === 'reader' ? entry.page.index : 0)
       page.value =
-        entry.page.kind === 'reader' && readerQueue
+        entry.page.kind === 'reader' && readerQueue && !readerSnapshot
           ? queuedReaderPage(entry.page, readerQueue.chapters[readerQueue.chapter])
           : entry.page
       document.title = entry.page.title + ' · Better EH'
       await nextTick()
       if (request.signal.aborted) return
-      const position = restored ?? (mode === 'pop' && !readerQueue ? scrollPositions.get(entry.url) : undefined)
-      viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: 'instant' })
-      galleryRestoration.value = position?.anchor
+      if (readerSnapshot) {
+        const positioned = await readerPages.value?.restoreHistoryAnchor(readerSnapshot.anchor, request.signal)
+        if (request.signal.aborted) return
+        if (!positioned) throw new Error('无法恢复阅读位置。')
+        document.title = (activeReader.value?.title ?? entry.page.title) + ' · Better EH'
+        restoringReader.value = false
+      } else {
+        const position = restored ?? (mode === 'pop' ? pageHistory.restoreScrollPosition(entry.url) : undefined)
+        viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: 'instant' })
+        galleryRestoration.value = position?.anchor
+      }
       if (!reload) showPageEntrance()
     } catch (error) {
       if (!request.signal.aborted) {
@@ -357,6 +319,13 @@ export function useNavigation(
         seekingReader.value = false
       }
     }
+  }
+
+  function rememberPage(source?: EventTarget | null): void {
+    const tail = readerSections.value.at(-1)
+    const anchor = tail && readerPages.value?.captureHistoryAnchor(readerChapter.value, readerIndex.value)
+    const reader = tail && anchor ? { anchor, tail, earlier: earlierSections.value } : undefined
+    pageHistory.remember(currentUrl.value, page.value, viewport.value, source, reader)
   }
 
   function returnToReaderStart(chapter = readerChapter.value, index = readerIndex.value): Promise<void> {
@@ -526,7 +495,7 @@ export function useNavigation(
     savingTags.value = true
     try {
       const updated = await loader.submitTagChange(currentUrl.value, current, change)
-      pagedHistory.clearCatalogs()
+      pageHistory.clearCatalogs()
       if (page.value.kind === 'tags' && page.value.activeGroup === updated.activeGroup) page.value = updated
     } finally {
       savingTags.value = false
@@ -557,6 +526,7 @@ export function useNavigation(
     refreshing,
     returningToStart,
     seekingReader,
+    restoringReader,
     readerIndex,
     readerChapter,
     readerSections,
