@@ -62,6 +62,8 @@ export default defineConfig(({ mode }) => {
           },
           namespace: "better-eh",
           version: manifest.version,
+          license: "MIT",
+          homepageURL: "https://github.com/0EVfmx6J/better-eh",
           description: {
             "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",
             "zh-CN": "适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。",
