@@ -3,7 +3,7 @@ import type { createPageLoader, ReaderFrame, ReaderPage, ReadingGallery, SiteAda
 import type { ReaderSnapshot } from "../stores/paged-history";
 import { queuedReaderPage, readerFrame } from "../utils/reader-frames";
 import { createReaderPageResolver } from "../utils/reader-pages";
-import type { createNavigationState, Navigate, Page } from "./navigation-state";
+import type { createNavigationState, Navigate, Page } from "./createNavigationState";
 import { navigationState, type QueuePosition, type useNavigationHistory } from "./useNavigationHistory";
 
 /**

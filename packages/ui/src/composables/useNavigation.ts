@@ -1,8 +1,8 @@
 import type { Ref } from "vue";
 import { createPageLoader, type SiteAdapter, type SitePage } from "@better-eh/core";
 import { usePageCacheStore } from "../stores/page-cache";
-import { createNavigationPager } from "./navigation-paging";
-import { createNavigationState, createPaginationState } from "./navigation-state";
+import { createNavigationPager } from "./createNavigationPager";
+import { createNavigationState, createPaginationState } from "./createNavigationState";
 import { navigationState, useNavigationHistory } from "./useNavigationHistory";
 import { useReaderNavigation } from "./useReaderNavigation";
 import { useRouteNavigation } from "./useRouteNavigation";

@@ -1,7 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
 import { nativePageFlag, type createPageLoader } from "@better-eh/core";
-import type { createNavigationState, createPaginationState, NavigationMode, Page } from "./navigation-state";
+import type { createNavigationState, createPaginationState, NavigationMode, Page } from "./createNavigationState";
 import { navigationState, type QueuePosition, type useNavigationHistory } from "./useNavigationHistory";
 import type { useReaderNavigation } from "./useReaderNavigation";
 

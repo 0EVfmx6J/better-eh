@@ -6,7 +6,7 @@ import type {
   SiteAdapter,
   TagChange,
 } from "@better-eh/core";
-import type { createNavigationState } from "./navigation-state";
+import type { createNavigationState } from "./createNavigationState";
 import type { useNavigationHistory } from "./useNavigationHistory";
 
 /**

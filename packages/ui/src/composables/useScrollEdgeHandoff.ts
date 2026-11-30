@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import type { Pull } from "./scroll-edge-momentum";
+import type { Pull } from "./createEdgeMomentum";
 import type { useScrollEdgeStretch } from "./useScrollEdgeStretch";
 
 /**

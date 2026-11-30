@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import type { PullEdgeOptions } from "./scroll-edge-geometry";
+import type { PullEdgeOptions } from "./isAtEdge";
 import { useScrollEdgeGesture } from "./useScrollEdgeGesture";
 import { useScrollEdgeHandoff } from "./useScrollEdgeHandoff";
 import { useScrollEdgeStretch } from "./useScrollEdgeStretch";
