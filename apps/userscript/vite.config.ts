@@ -1,49 +1,12 @@
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import monkey from "vite-plugin-monkey";
 import { ehMatchPatterns } from "@better-eh/site-eh/metadata";
 import { nhMatchPatterns } from "@better-eh/site-nh/metadata";
 import manifest from "./package.json" with { type: "json" };
 
-/**
- * 配置用户脚本的构建方式和发布产物。
- */
-export default defineConfig({
-  plugins: [
-    vue(),
-    tailwindcss(),
-    monkey({
-      entry: "./src/userscript.ts",
-      userscript: {
-        name: {
-          "": "Better EH",
-          "zh-CN": "Better EH 画廊浏览器",
-        },
-        namespace: "better-eh",
-        version: manifest.version,
-        description: {
-          "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",
-          "zh-CN": "适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。",
-        },
-        match: [...ehMatchPatterns, ...nhMatchPatterns],
-        "run-at": "document-end",
-        noframes: true,
-        grant: "none",
-      },
-      build: {
-        fileName: "better-eh.user.js",
-        metaFileName: "better-eh.meta.js",
-      },
-      styleImport: false,
-    }),
-    {
-      name: "better-eh-source-attribution",
-      apply: "build",
-      enforce: "post",
-      generateBundle(_options, bundle) {
-        const script = bundle["better-eh.user.js"];
-        const attribution = `/*
+const attribution = `/*
  * Better EH 将以下依赖和授权说明一起放进单文件用户脚本。
  * Vue 3.5.45 — https://github.com/vuejs/core
  * Pinia 4.1.0 — https://github.com/vuejs/pinia
@@ -58,27 +21,74 @@ export default defineConfig({
  * https://github.com/l2studio/nhentai-tags — 软件包采用 Apache-2.0，翻译数据采用 CC BY-SA 3.0。
  * https://creativecommons.org/licenses/by-sa/3.0/ — 中文标签按需加载。
  */`;
-        if (!script) {
-          return;
-        }
-        const inject = (code: string): string =>
-          code.replace(/(\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n)/, `$1\n${attribution}\n`);
-        if (script.type === "asset" && typeof script.source === "string") {
-          script.source = inject(script.source);
-        }
-        if (script.type === "chunk") {
-          script.code = inject(script.code);
-        }
-      },
+
+function injectAttribution(code: string): string {
+  return code.replace(/(\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n)/, `$1\n${attribution}\n`);
+}
+
+function sourceAttribution(fileName: string): Plugin {
+  return {
+    name: "better-eh-source-attribution",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const script = bundle[fileName];
+      if (script?.type === "chunk") {
+        script.code = injectAttribution(script.code);
+      } else if (script?.type === "asset" && typeof script.source === "string") {
+        script.source = injectAttribution(script.source);
+      }
     },
-  ],
-  define: {
-    "process.env.NODE_ENV": JSON.stringify("production"),
-  },
-  build: {
-    target: ["safari16", "chrome105", "firefox102"],
-    minify: false,
-    cssMinify: false,
-    sourcemap: false,
-  },
+  };
+}
+
+/**
+ * 配置用户脚本的构建方式和发布产物。
+ */
+export default defineConfig(({ mode }) => {
+  const minify = mode === "userscript-min";
+  const fileName = minify ? "better-eh.min.user.js" : "better-eh.user.js";
+
+  return {
+    plugins: [
+      vue(),
+      tailwindcss(),
+      monkey({
+        entry: "./src/userscript.ts",
+        userscript: {
+          name: {
+            "": "Better EH",
+            "zh-CN": "Better EH 画廊浏览器",
+          },
+          namespace: "better-eh",
+          version: manifest.version,
+          description: {
+            "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",
+            "zh-CN": "适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。",
+          },
+          match: [...ehMatchPatterns, ...nhMatchPatterns],
+          "run-at": "document-end",
+          noframes: true,
+          grant: "none",
+        },
+        build: {
+          fileName,
+          metaFileName: false,
+        },
+        styleImport: false,
+      }),
+      sourceAttribution(fileName),
+    ],
+    define: {
+      "process.env.NODE_ENV": JSON.stringify("production"),
+    },
+    build: {
+      target: ["safari16", "chrome105", "firefox102"],
+      minify,
+      cssMinify: minify,
+      // 第二次构建保留前一次生成的未压缩脚本。
+      emptyOutDir: !minify,
+      sourcemap: false,
+    },
+  };
 });

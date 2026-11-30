@@ -1,11 +1,11 @@
 {
   "name": "@better-eh/userscript",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --mode userscript",
+    "build": "vite build --mode userscript && vite build --mode userscript-min",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {

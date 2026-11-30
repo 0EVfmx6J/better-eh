@@ -43,7 +43,7 @@ jobs:
           name: better-eh-userscript
           path: |
             apps/userscript/dist/better-eh.user.js
-            apps/userscript/dist/better-eh.meta.js
+            apps/userscript/dist/better-eh.min.user.js
           if-no-files-found: error
 
   publish:
@@ -62,4 +62,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$GITHUB_REF_NAME" \
-            release-assets/better-eh.user.js release-assets/better-eh.meta.js
+            release-assets/better-eh.user.js release-assets/better-eh.min.user.js
