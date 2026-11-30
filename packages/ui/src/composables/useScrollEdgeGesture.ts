@@ -1,7 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { computed, onScopeDispose, watch, type Ref } from "vue";
-import { createEdgeMomentum, fingerPosition, type NativeCrossing, type Pull } from "./createEdgeMomentum";
-import { acceptsTarget, touchSlop, type PullEdgeOptions } from "./isAtEdge";
+import { acceptsTarget, touchSlop, type PullEdgeOptions } from "../utils/scroll-edge-geometry";
+import { createEdgeMomentum, fingerPosition, type NativeCrossing, type Pull } from "../utils/scroll-edge-momentum";
 import type { useScrollEdgeHandoff } from "./useScrollEdgeHandoff";
 import type { useScrollEdgeStretch } from "./useScrollEdgeStretch";
 

@@ -1,6 +1,6 @@
 import { computed, shallowRef, type Ref } from "vue";
-import type { Pull } from "./createEdgeMomentum";
-import { damp, isAtEdge, touchSlop, undamp } from "./isAtEdge";
+import { damp, isAtEdge, touchSlop, undamp } from "../utils/scroll-edge-geometry";
+import type { Pull } from "../utils/scroll-edge-momentum";
 import { useScrollEdgeMotion } from "./useScrollEdgeMotion";
 
 const triggerDistance = 56;
