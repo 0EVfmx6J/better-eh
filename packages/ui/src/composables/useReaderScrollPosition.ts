@@ -1,7 +1,7 @@
 import { nextTick, watch, type Ref } from "vue";
 import { afterRenderedFrame } from "../utils/after-rendered-frame";
-import type { ReaderHistoryAnchor } from "../utils/reader-frames";
-import type { ReaderVirtualizerProps } from "./reader-virtualizer-types";
+import type { ReaderHistoryAnchor } from "../utils/types/reader-frames";
+import type { ReaderVirtualizerProps } from "./types/reader-virtualizer";
 import type { useReaderViewport } from "./useReaderViewport";
 import type { useReaderVirtualLayout } from "./useReaderVirtualLayout";
 

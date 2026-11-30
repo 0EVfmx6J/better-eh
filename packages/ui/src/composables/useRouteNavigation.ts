@@ -1,8 +1,12 @@
 import { useEventListener } from "@vueuse/core";
 import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
 import { nativePageFlag, type createPageLoader } from "@better-eh/core";
-import type { createNavigationState, createPaginationState, NavigationMode, Page } from "./createNavigationState";
-import { navigationState, type QueuePosition, type useNavigationHistory } from "./useNavigationHistory";
+import { readNavigationState } from "../utils/navigation-history";
+import type { Page, QueuePosition } from "../utils/types/navigation-history";
+import type { createNavigationState } from "./createNavigationState";
+import type { createPaginationState } from "./createPaginationState";
+import type { NavigationMode } from "./types/navigation";
+import { type useNavigationHistory } from "./useNavigationHistory";
 import type { useReaderNavigation } from "./useReaderNavigation";
 
 interface NavigationView {
@@ -88,7 +92,7 @@ export function useRouteNavigation(
     const nextQueue =
       queue ??
       (mode === "pop"
-        ? navigationState()?.readingQueue
+        ? readNavigationState()?.readingQueue
         : preserveQueue
           ? { chapters, chapter: reader.readerChapter.value }
           : undefined);
@@ -168,7 +172,7 @@ export function useRouteNavigation(
     const { reload, readerSeek, fromStart, push } = plan;
     const local = localPage(target);
     // 前进或后退时优先使用条目自己的快照，保留之前连续加载的列表和阅读内容。
-    const historyId = mode === "pop" ? navigationState()?.entryId : undefined;
+    const historyId = mode === "pop" ? readNavigationState()?.entryId : undefined;
     const restored = pageHistory.restorePage(historyId, target);
     const readerSnapshot = pageHistory.restoreReader(historyId, target);
     const savedTail = readerSnapshot?.tail;

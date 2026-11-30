@@ -1,4 +1,4 @@
-import type { TagDirectory } from "./types";
+import type { TagDirectory } from "./types/tag-completion";
 
 /**
  * 按顺序尝试词库来源，并复用同一次进行中的加载。

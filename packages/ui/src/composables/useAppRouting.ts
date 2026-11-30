@@ -27,7 +27,7 @@ export function useAppRouting(
   readLibrary: () => Promise<void>,
   activate: (event: MouseEvent, url: string | undefined) => void,
 ) {
-  const { page, currentUrl, navigationState, readingQueue, navigate, activeReader: reader } = navigation;
+  const { page, currentUrl, readNavigationState, readingQueue, navigate, activeReader: reader } = navigation;
   const { readerFrames, activeFramePosition } = readerUi;
   const { galleryProgress, readingGallery } = library;
   const links = createLinks();
@@ -69,7 +69,7 @@ export function useAppRouting(
         return undefined;
       }
 
-      const state = navigationState();
+      const state = readNavigationState();
       const previous = state?.previousUrl;
       if (current.kind === "gallery") {
         return { href: previous ?? home.value, label: "返回", useHistory: Boolean(state?.betterEh) };

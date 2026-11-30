@@ -2,7 +2,7 @@ import { elementScroll, type Virtualizer } from "@tanstack/vue-virtual";
 import { useDebounceFn, useEventListener, useResizeObserver } from "@vueuse/core";
 import { nextTick, onScopeDispose, shallowRef, watch, type Ref } from "vue";
 import { afterRenderedFrame } from "../utils/after-rendered-frame";
-import type { ReaderSlot, ReaderVirtualizerProps } from "./reader-virtualizer-types";
+import type { ReaderSlot, ReaderVirtualizerProps } from "./types/reader-virtualizer";
 
 interface ViewportLayout {
   /**

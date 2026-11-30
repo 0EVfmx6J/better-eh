@@ -1,6 +1,6 @@
 import { computed, shallowRef, type Ref } from "vue";
-import { damp, isAtEdge, touchSlop, undamp } from "../utils/scroll-edge-geometry";
-import type { Pull } from "../utils/scroll-edge-momentum";
+import { touchSlop, applyEdgeResistance, isAtEdge, removeEdgeResistance } from "../utils/scroll-edge-geometry";
+import type { Pull } from "../utils/types/scroll-edge-momentum";
 import { useScrollEdgeMotion } from "./useScrollEdgeMotion";
 
 const triggerDistance = 56;
@@ -110,7 +110,7 @@ export function useScrollEdgeStretch(
   }
 
   function paintPull(current: Pull, raw: number, elapsed: number): void {
-    const next = damp(raw, maxDistance);
+    const next = applyEdgeResistance(raw, maxDistance);
     current.velocity = Math.max(-600, Math.min(600, ((next - distance.value) * 1000) / elapsed));
     position.y = next;
   }
@@ -122,7 +122,7 @@ export function useScrollEdgeStretch(
     const rest = Math.min(stretch, maxDistance - 1);
     carriedOffset.value += (stretch - rest) / current.scale;
     position.y = rest;
-    current.rawOffset = undamp(rest, maxDistance);
+    current.rawOffset = removeEdgeResistance(rest, maxDistance);
     current.holdingSpring = false;
     scale.value = current.scale;
     indicator.value = indicatorEnabled.value ? edgeIndicator : undefined;
@@ -152,7 +152,7 @@ export function useScrollEdgeStretch(
     const next = Math.max(0, distance.value + travel);
     carriedOffset.value = Math.max(0, remaining - next) / current.scale;
     position.y = next;
-    current.rawOffset = undamp(next, maxDistance);
+    current.rawOffset = removeEdgeResistance(next, maxDistance);
     if (current.edge) {
       current.edge.y = current.lastFingerY - direction * touchSlop;
     }

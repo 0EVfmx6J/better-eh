@@ -1,5 +1,5 @@
 import { resolveHttpUrl } from "./site-dom";
-import type { GalleryCommentPart } from "./types";
+import type { GalleryCommentPart } from "./types/gallery";
 
 function localHref(value: string, base: URL): string | undefined {
   const url = resolveHttpUrl(value, base);

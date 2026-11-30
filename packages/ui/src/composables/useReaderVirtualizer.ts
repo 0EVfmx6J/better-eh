@@ -1,13 +1,8 @@
 import type { Ref } from "vue";
-import type { ReaderVirtualizerProps } from "./reader-virtualizer-types";
+import type { ReaderVirtualizerProps } from "./types/reader-virtualizer";
 import { useReaderScrollPosition } from "./useReaderScrollPosition";
 import { useReaderViewport } from "./useReaderViewport";
 import { useReaderVirtualLayout } from "./useReaderVirtualLayout";
-
-/**
- * 阅读器组件传给虚拟列表的布局、预加载和滚动状态。
- */
-export type { ReaderVirtualizerProps } from "./reader-virtualizer-types";
 
 /**
  * 按正文图片尺寸计算虚拟位置，并在跳页或恢复历史时对齐锚点。

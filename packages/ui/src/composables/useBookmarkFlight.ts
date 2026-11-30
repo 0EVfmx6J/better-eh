@@ -1,17 +1,6 @@
 import { shallowRef, type Ref } from "vue";
-import { flightCenter, useIconFlight } from "./useIconFlight";
-
-/**
- * 取书签按钮图标的位置，作为稍后阅读反馈动画的起点。
- *
- * @param source 用户操作的书签控件，可能为空。
- * @return 能取到图标位置时返回中心坐标，否则返回空值。
- */
-export function bookmarkOrigin(source: EventTarget | null) {
-  if (source instanceof HTMLElement) {
-    return flightCenter(source.querySelector("svg") ?? source);
-  }
-}
+import { getBookmarkOrigin, getFlightCenter } from "../utils/flight-geometry";
+import { useIconFlight } from "./useIconFlight";
 
 /**
  * 为稍后阅读操作提供动画，终点可以是侧栏或提示。
@@ -31,14 +20,14 @@ export function useBookmarkFlight(app: Readonly<Ref<HTMLElement | null>>, reduce
     if (!sidebar || !icon) {
       return undefined;
     }
-    const point = flightCenter(icon);
+    const point = getFlightCenter(icon);
     const { top, bottom } = sidebar.getBoundingClientRect();
     if (point && point.y >= top && point.y <= bottom) {
       return icon;
     }
   }
 
-  function flyToNotice(start: ReturnType<typeof bookmarkOrigin>): boolean {
+  function flyToNotice(start: ReturnType<typeof getBookmarkOrigin>): boolean {
     return fly(start, noticeDestination.value ?? undefined);
   }
 

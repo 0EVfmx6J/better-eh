@@ -1,9 +1,4 @@
 /**
- * 站点解析器接受当前文档，也接受从请求响应解析出的片段。
- */
-export type SiteDocument = Document | DocumentFragment;
-
-/**
  * 取出节点内的文本，合并连续空白；节点缺失时返回空字符串。
  *
  * @param element 要读取或检查的 DOM 元素。

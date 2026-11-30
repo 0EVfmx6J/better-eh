@@ -1,20 +1,5 @@
 import { onScopeDispose, type Ref } from "vue";
-
-/**
- * 取得图标在当前视口上的中心坐标。
- *
- * @param element 要读取或检查的 DOM 元素。
- * @return 元素中心相对于当前视口的像素坐标。
- */
-export function flightCenter(element: Element) {
-  const bounds = element.getBoundingClientRect();
-  if (!bounds.width || !bounds.height) {
-    return undefined;
-  }
-  const x = bounds.left + bounds.width / 2;
-  const y = bounds.top + bounds.height / 2;
-  return x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight ? { x, y } : undefined;
-}
+import { getFlightCenter } from "../utils/flight-geometry";
 
 /**
  * 把反馈图标从触发位置移动到目标控件，并能取消未结束的动画。
@@ -32,11 +17,11 @@ export function useIconFlight(token: Readonly<Ref<HTMLElement | null>>, reducedM
     arrival?.cancel();
   }
 
-  function fly(start: ReturnType<typeof flightCenter>, destination: Element | undefined): boolean {
+  function fly(start: ReturnType<typeof getFlightCenter>, destination: Element | undefined): boolean {
     if (!start || !destination || !token.value || reducedMotion.value) {
       return false;
     }
-    const end = flightCenter(destination);
+    const end = getFlightCenter(destination);
     if (!end) {
       return false;
     }

@@ -1,7 +1,9 @@
 import { useEventListener } from "@vueuse/core";
 import { computed, onScopeDispose, watch, type Ref } from "vue";
-import { acceptsTarget, touchSlop, type PullEdgeOptions } from "../utils/scroll-edge-geometry";
-import { createEdgeMomentum, fingerPosition, type NativeCrossing, type Pull } from "../utils/scroll-edge-momentum";
+import { touchSlop, acceptsScrollEdgeTarget, getFingerPosition } from "../utils/scroll-edge-geometry";
+import { createEdgeMomentum } from "../utils/scroll-edge-momentum";
+import type { NativeCrossing, Pull } from "../utils/types/scroll-edge-momentum";
+import type { PullEdgeOptions } from "./types/scroll-edge";
 import type { useScrollEdgeHandoff } from "./useScrollEdgeHandoff";
 import type { useScrollEdgeStretch } from "./useScrollEdgeStretch";
 
@@ -117,7 +119,7 @@ export function useScrollEdgeGesture(
     momentum.track(element, event);
   }
 
-  function recognizeVerticalPull(current: Pull, finger: ReturnType<typeof fingerPosition>): boolean {
+  function recognizeVerticalPull(current: Pull, finger: ReturnType<typeof getFingerPosition>): boolean {
     if (current.vertical) {
       return true;
     }
@@ -136,7 +138,7 @@ export function useScrollEdgeGesture(
 
   function reachPullEdge(
     current: Pull,
-    finger: ReturnType<typeof fingerPosition>,
+    finger: ReturnType<typeof getFingerPosition>,
     viewport: VisualViewport | null,
     travel: number,
     elapsed: number,
@@ -206,7 +208,7 @@ export function useScrollEdgeGesture(
       return;
     }
 
-    const finger = fingerPosition(touch, current.scale, viewport);
+    const finger = getFingerPosition(touch, current.scale, viewport);
     if (!recognizeVerticalPull(current, finger)) {
       return;
     }
@@ -248,7 +250,13 @@ export function useScrollEdgeGesture(
     const element = surface.value;
     const touch = event.touches[0];
     const target = event.target;
-    if (blocked.value || !element || !touch || event.touches.length !== 1 || !acceptsTarget(target, element)) {
+    if (
+      blocked.value ||
+      !element ||
+      !touch ||
+      event.touches.length !== 1 ||
+      !acceptsScrollEdgeTarget(target, element)
+    ) {
       return;
     }
     const viewport = window.visualViewport;
@@ -258,7 +266,7 @@ export function useScrollEdgeGesture(
     if (holdingSpring) {
       stopMotion();
     }
-    const start = fingerPosition(touch, zoom, viewport);
+    const start = getFingerPosition(touch, zoom, viewport);
     const listeners = new AbortController();
     const top = element.scrollTop;
     scrollFromEdge.value = Math.max(0, edgeDistance(element));

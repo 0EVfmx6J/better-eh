@@ -4,9 +4,11 @@ import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import type { ReadingGallery, ReadingLibraryRemoval, SiteAdapter } from "@better-eh/core";
 import type GalleryActionSheet from "../components/GalleryActionSheet.vue";
 import { useReadingLibraryStore } from "../stores/reading-library";
+import { getBookmarkOrigin } from "../utils/flight-geometry";
 import { readerPageFrames } from "../utils/reader-frames";
-import { librarySections, type LibrarySection } from "../utils/reading-library-route";
-import { bookmarkOrigin, useBookmarkFlight } from "./useBookmarkFlight";
+import { librarySections } from "../utils/reading-library-route";
+import type { LibrarySection } from "../utils/types/reading-library-route";
+import { useBookmarkFlight } from "./useBookmarkFlight";
 import type { useNavigation } from "./useNavigation";
 
 interface GalleryLibraryOptions {
@@ -364,14 +366,14 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       requestRemoval({ type, href }, selection.trigger, selection.gallery.title);
       return;
     }
-    const start = bookmarkOrigin(event.currentTarget);
+    const start = getBookmarkOrigin(event.currentTarget);
     cardActionDialog.value?.closeDialog();
     void toggleReadLater(selection.trigger, selection.gallery, start);
   }
 
   async function showBookmarkResult(
     saved: boolean,
-    start: ReturnType<typeof bookmarkOrigin>,
+    start: ReturnType<typeof getBookmarkOrigin>,
     options: {
       /**
        * 本次是否在处理多个画廊。
@@ -407,7 +409,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
   async function toggleReadLater(
     source: EventTarget | null,
     gallery: ReadingGallery | undefined,
-    start = bookmarkOrigin(source),
+    start = getBookmarkOrigin(source),
   ) {
     if (!gallery || bookmarksBusy.value) {
       return;
@@ -432,7 +434,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     if (bookmarksBusy.value || !items.length) {
       return;
     }
-    const start = bookmarkOrigin(event.currentTarget);
+    const start = getBookmarkOrigin(event.currentTarget);
     const url = currentUrl.value;
     libraryNotice.value = undefined;
     stopLibraryNotice();

@@ -3,34 +3,67 @@
  */
 export { commentBody, linkifyComment } from "./comment-text";
 /**
- * 提供站内页面加载和缓存所用的接口。
+ * 提供站内页面加载和缓存分组的方法。
  */
 export { catalogCacheGroup, createPageLoader, nativePageFlag } from "./navigation";
 /**
- * 提供站内页面加载和缓存所用的接口。
- */
-export type { PageCache, PageEntry } from "./navigation";
-/**
  * 提供站点解析器共用的文档和地址读取方法。
  */
-export { readImageUrl, readLocalLink, readText, resolveHttpUrl, type SiteDocument } from "./site-dom";
+export { readImageUrl, readLocalLink, readText, resolveHttpUrl } from "./site-dom";
 /**
  * 提供搜索分词和输入补全的范围计算。
  */
-export { searchCompletionRanges, searchTokens, type SearchCompletionRange } from "./search-query";
+export { searchCompletionRanges, searchTokens } from "./search-query";
 /**
  * 提供标签词条查找与补全方法。
  */
-export { completeTagEntries, tagSearchEntry, type TagCompletionContext } from "./tag-completion";
+export { completeTagEntries, tagSearchEntry } from "./tag-completion";
 /**
  * 提供按需加载标签词库的方法。
  */
 export { createTagDirectoryLoader } from "./tag-directory";
 /**
- * 公开各站点适配器与界面共用的页面模型。
+ * 公开列表页及其分类筛选项。
  */
-export type * from "./types";
+export type { CatalogPage, Category } from "./types/catalog";
+/**
+ * 公开画廊列表、详情、评论、收藏和缩略图所用的类型。
+ */
+export type {
+  GalleryComment,
+  GalleryCommentPart,
+  GalleryComments,
+  GalleryFavorite,
+  GalleryPage,
+  GallerySummary,
+  GalleryTag,
+  Thumbnail,
+} from "./types/gallery";
+/**
+ * 公开页面加载结果及其缓存接口。
+ */
+export type { PageCache, PageEntry } from "./types/navigation";
+/**
+ * 公开阅读页及其正文图片。
+ */
+export type { ReaderFrame, ReaderPage } from "./types/reader";
 /**
  * 公开本地阅读库数据和持久化接口。
  */
-export type * from "./reading-library";
+export type * from "./types/reading-library";
+/**
+ * 公开搜索输入中可替换的文本范围。
+ */
+export type { SearchCompletionRange } from "./types/search-query";
+/**
+ * 公开站点适配器、通用页面和站内导航所用的类型。
+ */
+export type { PageCacheGroup, PageLinks, SiteAdapter, SiteDocument, SiteNavigationItem, SitePage } from "./types/site";
+/**
+ * 公开标签补全所用的上下文、候选项和词库接口。
+ */
+export type { CompleteTags, TagCompletion, TagCompletionContext, TagDirectory } from "./types/tag-completion";
+/**
+ * 公开原站标签管理所用的页面、偏好和编辑操作。
+ */
+export type { ManagedTag, TagChange, TagPreferences, TagsPage } from "./types/tags";

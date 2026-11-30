@@ -1,4 +1,4 @@
-import type { GallerySummary } from "./types";
+import type { GallerySummary } from "./gallery";
 
 /**
  * 本地阅读库用于显示画廊的最小信息。

@@ -1,6 +1,6 @@
 import type { createPageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter, SitePage } from "@better-eh/core";
 import { firstReaderIndex } from "./reader-frames";
-import type { LibraryPage } from "./reading-library-route";
+import type { LibraryPage } from "./types/reading-library-route";
 
 /**
  * 从画廊缩略图和站点阅读链接定位指定页与章节边界。

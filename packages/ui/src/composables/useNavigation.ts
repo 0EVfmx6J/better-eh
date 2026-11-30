@@ -1,9 +1,11 @@
 import type { Ref } from "vue";
 import { createPageLoader, type SiteAdapter, type SitePage } from "@better-eh/core";
 import { usePageCacheStore } from "../stores/page-cache";
+import { readNavigationState } from "../utils/navigation-history";
 import { createNavigationPager } from "./createNavigationPager";
-import { createNavigationState, createPaginationState } from "./createNavigationState";
-import { navigationState, useNavigationHistory } from "./useNavigationHistory";
+import { createNavigationState } from "./createNavigationState";
+import { createPaginationState } from "./createPaginationState";
+import { useNavigationHistory } from "./useNavigationHistory";
 import { useReaderNavigation } from "./useReaderNavigation";
 import { useRouteNavigation } from "./useRouteNavigation";
 import { useSitePageActions } from "./useSitePageActions";
@@ -53,6 +55,6 @@ export function useNavigation(
     ...router,
     ...readerNavigation.controls(router.navigate),
     ...siteActions,
-    navigationState,
+    readNavigationState,
   };
 }

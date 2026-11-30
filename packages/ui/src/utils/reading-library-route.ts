@@ -1,33 +1,12 @@
+import type { LibraryPage, LibrarySection } from "./types/reading-library-route";
+
 /**
  * 本地阅读库支持的分组以及界面显示的名字。
  */
 export const librarySections = {
   history: "浏览历史",
   later: "稍后阅读",
-};
-
-/**
- * 标识历史或稍后阅读分组。
- */
-export type LibrarySection = keyof typeof librarySections;
-
-/**
- * 仅由用户脚本提供、无需向站点请求的阅读库页面。
- */
-export interface LibraryPage {
-  /**
-   * 区分页面类型或要执行的操作。
-   */
-  kind: "library";
-  /**
-   * 指明操作或当前页面所属的阅读库分组。
-   */
-  section: LibrarySection;
-  /**
-   * 界面显示的标题。
-   */
-  title: string;
-}
+} satisfies Record<LibrarySection, string>;
 
 /**
  * 把阅读库分组编码进当前站点的本地路由。

@@ -126,6 +126,113 @@ function checkExportComments(context) {
   };
 }
 
+function checkExportTypeLocation(context) {
+  const filename = context.physicalFilename.replaceAll("\\", "/");
+  const workspaceSource = /(?:^|\/)(packages|apps)\/([^/]+)\/src\/(.+)$/.exec(filename);
+  if (!workspaceSource) {
+    return {};
+  }
+  const [, workspace, name, sourcePath] = workspaceSource;
+  const ui = workspace === "packages" && name === "ui";
+  const typePath = ui ? /^[^/]+\/types\/[^/]+\.ts$/ : /^types\/[^/]+\.ts$/;
+  if (typePath.test(sourcePath)) {
+    return {};
+  }
+
+  function isTypeDeclaration(node) {
+    return node?.type === "TSInterfaceDeclaration" || node?.type === "TSTypeAliasDeclaration";
+  }
+
+  function check(node, localTypes) {
+    if (node.type !== "ExportNamedDeclaration" && node.type !== "ExportDefaultDeclaration") {
+      return;
+    }
+    // 包入口可以重新导出其他模块的类型，只检查当前文件声明的类型。
+    const exportsLocalType =
+      !node.source &&
+      (node.specifiers?.some((specifier) => localTypes.has(specifier.local?.name)) ||
+        (node.declaration?.type === "Identifier" && localTypes.has(node.declaration.name)));
+    if (isTypeDeclaration(node.declaration) || exportsLocalType) {
+      const destination = ui ? "src/<目录>/types/<模块>.ts" : "src/types/<模块>.ts";
+      context.report({ node, message: `请将导出的类型声明放到 ${destination}。` });
+    }
+  }
+
+  return {
+    Program(node) {
+      const localTypes = new Set(node.body.filter(isTypeDeclaration).map((declaration) => declaration.id.name));
+      for (const statement of node.body) {
+        check(statement, localTypes);
+      }
+    },
+  };
+}
+
+function composableFunctionNames(declaration) {
+  if (declaration?.type === "FunctionDeclaration") {
+    return [declaration.id?.name];
+  }
+  if (declaration?.type === "VariableDeclaration") {
+    return declaration.declarations.map(({ id, init }) =>
+      init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression" ? id.name : undefined,
+    );
+  }
+  return [undefined];
+}
+
+function exportedComposableNames(statements) {
+  const localFunctions = new Set(statements.flatMap(composableFunctionNames).filter(Boolean));
+  return statements.flatMap((statement) => {
+    const { type, declaration, source, exportKind, specifiers } = statement;
+    if (type === "ExportAllDeclaration") {
+      return [undefined];
+    }
+    if (type !== "ExportDefaultDeclaration" && type !== "ExportNamedDeclaration") {
+      return [];
+    }
+    if (source || exportKind === "type") {
+      return [undefined];
+    }
+    if (type === "ExportDefaultDeclaration" && declaration.type === "Identifier") {
+      return [localFunctions.has(declaration.name) ? declaration.name : undefined];
+    }
+    if (declaration) {
+      return composableFunctionNames(declaration);
+    }
+    return specifiers.map(({ local, exported, exportKind }) =>
+      exportKind !== "type" && local.name === exported.name && localFunctions.has(local.name) ? local.name : undefined,
+    );
+  });
+}
+
+function checkComposableExports(context) {
+  const filename = context.physicalFilename.replaceAll("\\", "/");
+  const match = /(?:^|\/)(?:packages|apps)\/[^/]+\/src\/composables\/(.+)\.[cm]?ts$/.exec(filename);
+  if (!match) {
+    return {};
+  }
+  const path = match[1].split("/");
+  const name = path.pop();
+  if (path.includes("types")) {
+    return {};
+  }
+  return {
+    Program(node) {
+      const names = exportedComposableNames(node.body);
+      if (names.length !== 1 || !names[0]) {
+        context.report({ node, message: "每个 composables 文件必须且只能导出一个在本文件定义的方法。" });
+        return;
+      }
+      if (names[0] !== name || !/^[a-z]+(?:[A-Z][a-z0-9]*)+$/.test(name)) {
+        context.report({
+          node,
+          message: "composable 方法名应使用与文件名一致的小驼峰，以动词开头，难以命名时使用 use。",
+        });
+      }
+    },
+  };
+}
+
 function checkFunctionDoc(context) {
   const exported = new Map();
   const reportedThrows = new Set();
@@ -296,6 +403,8 @@ export default {
     "control-block-lines": { create: checkControlBlocks },
     "function-lines": { create: checkFunctionLines },
     "export-comments": { create: checkExportComments },
+    "export-type-location": { create: checkExportTypeLocation },
+    "composable-exports": { create: checkComposableExports },
     "function-doc": { create: checkFunctionDoc },
     "multiline-jsdoc": { create: checkMultilineJsdoc },
     "string-quotes": { create: checkStringQuotes },

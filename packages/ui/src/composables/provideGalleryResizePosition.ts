@@ -1,6 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { inject, provide, shallowRef } from "vue";
-import { galleryResizePositionKey, galleryViewportKey, type GalleryResizePosition } from "../utils/gallery-scroll";
+import { galleryResizePositionKey, galleryViewportKey } from "../utils/gallery-scroll";
+import type { GalleryResizePosition } from "../utils/types/gallery-scroll";
 
 /**
  * 让同一画廊列表里的虚拟分组共享缩放前的滚动锚点。

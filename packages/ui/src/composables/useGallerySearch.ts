@@ -3,8 +3,9 @@ import { searchTokens, type GalleryTag, type SiteAdapter } from "@better-eh/core
 import type AppHeader from "../components/AppHeader.vue";
 import { useSearchHistoryStore } from "../stores/search-history";
 import { useTagDirectoryStore } from "../stores/tag-directory";
+import { getFlightCenter } from "../utils/flight-geometry";
 import { isPrimaryClick } from "../utils/is-primary-click";
-import { flightCenter, useIconFlight } from "./useIconFlight";
+import { useIconFlight } from "./useIconFlight";
 import type { useNavigation } from "./useNavigation";
 
 /**
@@ -132,7 +133,7 @@ export function useGallerySearch(
     }
     const { term, trigger } = selection;
     const remaining = remainingTerms.value;
-    const start = remaining ? undefined : flightCenter(trigger);
+    const start = remaining ? undefined : getFlightCenter(trigger);
     dismissTagSearch(true);
     search.value = remaining
       ? remaining.map(({ text }) => text).join(" ")

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 import type { ReaderFrame, Thumbnail } from "@better-eh/core";
+import type { ReaderVirtualizerProps } from "../composables/types/reader-virtualizer";
 import { useReaderPreviews } from "../composables/useReaderPreviews";
-import { useReaderVirtualizer, type ReaderVirtualizerProps } from "../composables/useReaderVirtualizer";
+import { useReaderVirtualizer } from "../composables/useReaderVirtualizer";
 import { usePreferencesStore } from "../stores/preferences";
 import LoadingSpinner from "./LoadingSpinner.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";

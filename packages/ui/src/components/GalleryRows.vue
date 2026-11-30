@@ -3,7 +3,8 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/vue
 import { useResizeObserver } from "@vueuse/core";
 import { computed, inject, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
 import { afterRenderedFrame } from "../utils/after-rendered-frame";
-import { galleryResizePositionKey, galleryViewportKey, type GalleryScrollAnchor } from "../utils/gallery-scroll";
+import { galleryResizePositionKey, galleryViewportKey } from "../utils/gallery-scroll";
+import type { GalleryScrollAnchor } from "../utils/types/gallery-scroll";
 
 const props = defineProps<{
   /**

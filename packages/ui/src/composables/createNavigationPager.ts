@@ -3,7 +3,8 @@ import type { createPageLoader, ReaderPage } from "@better-eh/core";
 import { appendUnique } from "../utils/append-unique";
 import { firstReaderIndex, queuedReaderPage, readerHasNext, readerPageFrames } from "../utils/reader-frames";
 import type { createReaderPageResolver } from "../utils/reader-pages";
-import type { createNavigationState, createPaginationState } from "./createNavigationState";
+import type { createNavigationState } from "./createNavigationState";
+import type { createPaginationState } from "./createPaginationState";
 
 type Direction = "next" | "previous";
 

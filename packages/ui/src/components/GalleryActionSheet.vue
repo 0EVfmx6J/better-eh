@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Bookmark, Trash2, X } from "@lucide/vue";
 import { onMounted, useId, useTemplateRef } from "vue";
-import { librarySections, type LibrarySection } from "../utils/reading-library-route";
+import { librarySections } from "../utils/reading-library-route";
+import type { LibrarySection } from "../utils/types/reading-library-route";
 
 defineProps<{
   /**

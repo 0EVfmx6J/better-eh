@@ -1,8 +1,8 @@
 import { useVirtualizer, type Range } from "@tanstack/vue-virtual";
 import { computed, shallowReactive, shallowRef } from "vue";
 import type { ReaderFrame } from "@better-eh/core";
-import type { ReaderHistoryAnchor } from "../utils/reader-frames";
-import type { ReaderSlot, ReaderVirtualizerProps } from "./reader-virtualizer-types";
+import type { ReaderHistoryAnchor } from "../utils/types/reader-frames";
+import type { ReaderSlot, ReaderVirtualizerProps } from "./types/reader-virtualizer";
 import type { useReaderViewport } from "./useReaderViewport";
 
 interface ReaderImageSize {

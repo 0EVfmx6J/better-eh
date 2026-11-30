@@ -1,10 +1,13 @@
 import type { Ref } from "vue";
 import type { createPageLoader, ReaderFrame, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
-import type { ReaderSnapshot } from "../stores/paged-history";
+import type { ReaderSnapshot } from "../stores/types/paged-history";
+import { readNavigationState } from "../utils/navigation-history";
 import { queuedReaderPage, readerFrame } from "../utils/reader-frames";
 import { createReaderPageResolver } from "../utils/reader-pages";
-import type { createNavigationState, Navigate, Page } from "./createNavigationState";
-import { navigationState, type QueuePosition, type useNavigationHistory } from "./useNavigationHistory";
+import type { Page, QueuePosition } from "../utils/types/navigation-history";
+import type { createNavigationState } from "./createNavigationState";
+import type { Navigate } from "./types/navigation";
+import { type useNavigationHistory } from "./useNavigationHistory";
 
 /**
  * 管理阅读器的章节、当前帧和阅读位置，并解析缩略图与正文图。
@@ -47,7 +50,7 @@ export function useReaderNavigation(
   }
 
   function readerGalleryUrl(current: ReaderPage): string | undefined {
-    const state = navigationState();
+    const state = readNavigationState();
     return current.gallery ?? (state?.previousKind === "gallery" ? state.previousUrl : undefined);
   }
 
