@@ -63,3 +63,72 @@ jobs:
         run: |
           gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$GITHUB_REF_NAME" \
             release-assets/better-eh.user.js release-assets/better-eh.min.user.js
+
+  sync-greasy-fork:
+    needs: publish
+    if: ${{ github.repository == '0EVfmx6J/better-eh' && !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: greasy-fork
+    steps:
+      - name: Sync Better EH to Greasy Fork
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GREASYFORK_TOKEN: ${{ secrets.GREASYFORK_TOKEN }}
+          GREASYFORK_WEBHOOK_URL: https://api.greasyfork.org/users/1668747/webhook
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" | node --input-type=module -e '
+            import { createHmac } from "node:crypto";
+            import { readFileSync } from "node:fs";
+
+            const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            const release = JSON.parse(readFileSync(0, "utf8"));
+            if (release.id !== event.release.id) {
+              console.log("跳过 Greasy Fork 同步，GitHub 已将另一个版本标记为最新版本。");
+              process.exit(0);
+            }
+
+            const token = process.env.GREASYFORK_TOKEN.trim();
+            if (!token) {
+              throw new Error("请配置 GitHub Actions 密钥 GREASYFORK_TOKEN。");
+            }
+            const asset = release.assets.find(({ name }) => name === "better-eh.user.js");
+            if (asset?.state !== "uploaded" || !asset.browser_download_url) {
+              throw new Error("最新 Release 缺少已上传的 better-eh.user.js。");
+            }
+
+            // 原始发布事件可能早于附件上传，以 GitHub API 返回的下载地址为准。
+            const { html_url, clone_url, default_branch } = event.repository;
+            const body = JSON.stringify({
+              action: "published",
+              repository: { html_url, clone_url, default_branch },
+              release: {
+                name: release.name || release.tag_name,
+                tag_name: release.tag_name,
+                assets: [{ name: asset.name, browser_download_url: asset.browser_download_url }],
+              },
+            });
+            const signature = createHmac("sha1", token).update(body).digest("hex");
+            const response = await fetch(process.env.GREASYFORK_WEBHOOK_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-GitHub-Event": "release",
+                "X-Hub-Signature": `sha1=${signature}`,
+              },
+              body,
+              redirect: "error",
+              signal: AbortSignal.timeout(90_000),
+            });
+            if (!response.ok) {
+              throw new Error(`Greasy Fork Webhook 返回 HTTP ${response.status}。`);
+            }
+            const result = await response.json();
+            console.log(JSON.stringify(result));
+            if (!result.updated_scripts?.length || result.updated_failed?.length) {
+              throw new Error("Greasy Fork 没有成功同步 Better EH，请检查脚本的 Webhook 同步设置和上方响应。");
+            }
+          '
