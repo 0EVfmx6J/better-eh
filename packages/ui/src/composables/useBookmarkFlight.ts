@@ -1,4 +1,4 @@
-import { useTemplateRef, type Ref } from "vue";
+import { shallowRef, type Ref } from "vue";
 import { flightCenter, useIconFlight } from "./useIconFlight";
 
 /**
@@ -21,8 +21,8 @@ export function bookmarkOrigin(source: EventTarget | null) {
  * @return 生成书签反馈动画和定位动画终点所用的方法。
  */
 export function useBookmarkFlight(app: Readonly<Ref<HTMLElement | null>>, reducedMotion: Readonly<Ref<boolean>>) {
-  const token = useTemplateRef<HTMLElement>("bookmarkFlight");
-  const noticeDestination = useTemplateRef<HTMLElement>("bookmarkNoticeDestination");
+  const token = shallowRef<HTMLElement | null>(null);
+  const noticeDestination = shallowRef<HTMLElement | null>(null);
   const { cancel, fly } = useIconFlight(token, reducedMotion);
 
   function sidebarDestination(): Element | undefined {
@@ -42,5 +42,5 @@ export function useBookmarkFlight(app: Readonly<Ref<HTMLElement | null>>, reduce
     return fly(start, noticeDestination.value ?? undefined);
   }
 
-  return { cancel, fly, flyToNotice, sidebarDestination };
+  return { cancel, fly, flyToNotice, sidebarDestination, token, noticeDestination };
 }

@@ -1,6 +1,5 @@
-import { computed, shallowRef, useTemplateRef, watch, type Ref } from "vue";
+import { computed } from "vue";
 import type { SiteAdapter, SiteNavigationItem } from "@better-eh/core";
-import type SiteMenu from "../components/SiteMenu.vue";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { librarySections, libraryUrl } from "../utils/reading-library-route";
 import type { useGalleryLibrary } from "./useGalleryLibrary";
@@ -8,17 +7,16 @@ import type { useNavigation } from "./useNavigation";
 import type { useReader } from "./useReader";
 
 /**
- * 生成应用导航链接，处理菜单、刷新和返回操作。
+ * 生成应用导航链接，处理刷新、返回和进入阅读器。
  *
  * @param navigation 当前应用的路由、画廊和阅读器状态。
  * @param readerUi 阅读器的正文帧和正在显示的帧索引。
  * @param library 本地阅读库提供的当前画廊和续读位置。
  * @param adapter 当前站点使用的适配器。
  * @param getNativeLink 取得将站内地址转换成原站入口的函数。
- * @param desktopNavigation 是否按桌面宽度显示导航。
  * @param readLibrary 要求本地阅读库重新从持久化存储读取。
  * @param activate 拦截普通点击并在应用内打开目标地址。
- * @return 当前站点链接和处理点击、返回、刷新及菜单的入口。
+ * @return 站点链接与页面导航操作。
  */
 export function useAppRouting(
   navigation: ReturnType<typeof useNavigation>,
@@ -26,15 +24,12 @@ export function useAppRouting(
   library: Pick<ReturnType<typeof useGalleryLibrary>, "readingGallery" | "galleryProgress">,
   adapter: SiteAdapter,
   getNativeLink: () => ((href: string) => string) | undefined,
-  desktopNavigation: Readonly<Ref<boolean>>,
   readLibrary: () => Promise<void>,
   activate: (event: MouseEvent, url: string | undefined) => void,
 ) {
   const { page, currentUrl, navigationState, readingQueue, navigate, activeReader: reader } = navigation;
   const { readerFrames, activeFramePosition } = readerUi;
   const { galleryProgress, readingGallery } = library;
-  const siteMenu = useTemplateRef<InstanceType<typeof SiteMenu>>("siteMenu");
-  const menuOpen = shallowRef(false);
   const links = createLinks();
 
   function createLinks() {
@@ -104,23 +99,6 @@ export function useAppRouting(
     return { activeUrl, home, nativeHref, navigationItems, galleryReadHref, back };
   }
 
-  function watchMenu() {
-    watch(
-      () => page.value.kind,
-      (kind) => {
-        if (kind === "reader") {
-          closeSiteMenu();
-        }
-      },
-      { immediate: true },
-    );
-    watch(desktopNavigation, (wide) => {
-      if (wide) {
-        closeSiteMenu();
-      }
-    });
-  }
-
   function refreshPage(): Promise<void> {
     if (page.value.kind === "library") {
       return readLibrary();
@@ -153,30 +131,6 @@ export function useAppRouting(
     }
   }
 
-  function openSiteMenu(): void {
-    const dialog = siteMenu.value?.dialog;
-    if (!dialog || dialog.open) {
-      return;
-    }
-    dialog.showModal();
-    menuOpen.value = true;
-  }
-
-  function closeSiteMenu(): void {
-    siteMenu.value?.dialog?.close();
-    menuOpen.value = false;
-  }
-
-  function selectSection(event: MouseEvent, item: SiteNavigationItem): void {
-    if (!isPrimaryClick(event)) {
-      return;
-    }
-    closeSiteMenu();
-    if (!item.native) {
-      activate(event, item.href);
-    }
-  }
-
   function goBack(event: MouseEvent) {
     const destination = links.back.value;
     if (!destination || !isPrimaryClick(event)) {
@@ -192,17 +146,12 @@ export function useAppRouting(
       void navigate(destination.href, "replace");
     }
   }
-  watchMenu();
   return {
     ...links,
-    menuOpen,
     refreshPage,
     refreshFromTop,
     openCommentLink,
     startGalleryReading,
-    openSiteMenu,
-    closeSiteMenu,
-    selectSection,
     goBack,
   };
 }

@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, useTemplateRef, type Ref } from "vue";
+import { computed, ref, shallowRef, type Ref } from "vue";
 import type { SiteAdapter, SitePage } from "@better-eh/core";
 import type ReaderPages from "../components/ReaderPages.vue";
 import type { GalleryScrollAnchor } from "../utils/gallery-scroll";
@@ -24,6 +24,24 @@ export type NavigationMode =
  * 当前站点的页面，或脚本本地的阅读库页面。
  */
 export type Page = SitePage | LibraryPage;
+
+/**
+ * 请求切换页面或定位阅读位置。
+ *
+ * @param url 目标地址，缺失时不执行导航。
+ * @param mode 导航方式，默认新增一条浏览器历史。
+ * @param index 跳页时的目标页码。
+ * @param queue 需要切换到的阅读队列和章节。
+ * @param source 触发导航的元素，保存滚动位置时优先以它为锚点。
+ * @return 导航处理结束时完成的 Promise。
+ */
+export type Navigate = (
+  url: string | undefined,
+  mode?: NavigationMode,
+  index?: number,
+  queue?: QueuePosition,
+  source?: EventTarget | null,
+) => Promise<void>;
 
 /**
  * 保存换页和连续加载共用的当前页面、请求状态与阅读位置。
@@ -106,7 +124,7 @@ function createReaderState(
   return {
     readerIndex: ref(initialPage.kind === "reader" ? initialPage.index : 0),
     readerRevision: ref(0),
-    readerPages: useTemplateRef<InstanceType<typeof ReaderPages>>("readerPages"),
+    readerPages: shallowRef<InstanceType<typeof ReaderPages> | null>(null),
     readingQueue,
     readerChapter,
     tailChapter,

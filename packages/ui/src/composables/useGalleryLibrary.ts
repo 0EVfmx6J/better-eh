@@ -1,6 +1,6 @@
 import { useTimeoutFn } from "@vueuse/core";
 import { storeToRefs } from "pinia";
-import { computed, nextTick, shallowRef, useTemplateRef, watch, type Ref } from "vue";
+import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import type { ReadingGallery, ReadingLibraryRemoval, SiteAdapter } from "@better-eh/core";
 import type GalleryActionSheet from "../components/GalleryActionSheet.vue";
 import { useReadingLibraryStore } from "../stores/reading-library";
@@ -106,7 +106,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
   const { changeLibrary } = readingLibrary;
   const selectingGalleries = shallowRef(false);
   const cardActionSheet = shallowRef<CardAction>();
-  const cardActionDialog = useTemplateRef<InstanceType<typeof GalleryActionSheet>>("cardActionDialog");
+  const cardActionDialog = shallowRef<InstanceType<typeof GalleryActionSheet> | null>(null);
   let cardActionTrigger: HTMLElement | undefined;
   const libraryNotice = shallowRef<LibraryNotice>();
   const { start: startLibraryNotice, stop: stopLibraryNotice } = useTimeoutFn(
@@ -474,6 +474,9 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       requestRemoval,
       closeRemoval,
       confirmRemoval,
+      cardActionDialog,
+      bookmarkFlightElement: bookmarkFlight.token,
+      bookmarkNoticeDestination: bookmarkFlight.noticeDestination,
     };
   }
 

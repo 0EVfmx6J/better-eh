@@ -1,0 +1,324 @@
+import { useEventListener } from "@vueuse/core";
+import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
+import { nativePageFlag, type createPageLoader } from "@better-eh/core";
+import type { createNavigationState, createPaginationState, NavigationMode, Page } from "./navigation-state";
+import { navigationState, type QueuePosition, type useNavigationHistory } from "./useNavigationHistory";
+import type { useReaderNavigation } from "./useReaderNavigation";
+
+interface NavigationView {
+  /**
+   * 容纳画廊、详情页或阅读器的滚动容器。
+   */
+  viewport: Readonly<Ref<HTMLElement | null>>;
+  /**
+   * 用于播放换页动画的正文容器。
+   */
+  pageContent: Readonly<Ref<HTMLElement | null>>;
+  /**
+   * 增强界面是否仍然在前台。
+   */
+  viewActive?: Readonly<Ref<boolean>>;
+}
+
+/**
+ * 处理站内导航请求、取消、重试和浏览器前进后退。
+ *
+ * @param state 当前页面与阅读器共用的导航状态。
+ * @param pagination 连续加载状态，切换页面时会清掉旧错误。
+ * @param cancelLoadMore 取消当前分页请求的方法。
+ * @param loader 用于读取站点页面的数据加载器。
+ * @param pageHistory 管理浏览器历史条目和页面快照的接口。
+ * @param readerNavigation 负责定位阅读帧和恢复阅读位置的操作。
+ * @param view 滚动容器、正文容器及增强界面的活动状态。
+ * @return 导航、重试和取消阅读跳转的方法。
+ */
+export function useRouteNavigation(
+  state: ReturnType<typeof createNavigationState>,
+  pagination: Pick<ReturnType<typeof createPaginationState>, "loadMoreFailure" | "loadPreviousFailure">,
+  cancelLoadMore: () => void,
+  loader: Pick<ReturnType<typeof createPageLoader>, "load">,
+  pageHistory: ReturnType<typeof useNavigationHistory>,
+  readerNavigation: Pick<
+    ReturnType<typeof useReaderNavigation>,
+    "syncReaderOnNavigation" | "captureSnapshot" | "restoreReaderPosition" | "scrollToReaderFrame" | "resolver"
+  >,
+  view: NavigationView,
+) {
+  const { route, reader, localPage } = state;
+  const { viewport, pageContent, viewActive } = view;
+  const { syncReaderOnNavigation, captureSnapshot, restoreReaderPosition, scrollToReaderFrame, resolver } =
+    readerNavigation;
+  const { firstReaderPage, readerTargetUrl } = resolver;
+  let active: AbortController | undefined;
+  let pageEntrance: Animation | undefined;
+
+  function showPageEntrance(): void {
+    pageEntrance?.cancel();
+    if (viewActive?.value === false || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    pageEntrance = pageContent.value?.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 230,
+      easing: "ease-in-out",
+    });
+  }
+
+  function cancelReaderSeek(): void {
+    if (!route.seekingReader.value) {
+      return;
+    }
+    active?.abort();
+    active = undefined;
+    route.seekingReader.value = false;
+    route.pending.value = undefined;
+  }
+
+  function describeNavigation(mode: NavigationMode, queue: QueuePosition | undefined) {
+    const reload = mode === "refresh";
+    const readerStart = mode === "reader-start";
+    const galleryStart = mode === "gallery-start";
+    const readerSeek = mode === "reader-seek";
+    const queueChapter = mode === "queue-chapter";
+    const queueStart = mode === "queue-start";
+    const fromStart = readerStart || galleryStart || queueStart || queueChapter;
+    const push = mode === "push" || galleryStart || queueStart;
+    const current = reader.activeReader.value;
+    const chapters = reader.readingQueue.value;
+    const preserveQueue = (readerSeek || reload || readerStart) && chapters;
+    const nextQueue =
+      queue ??
+      (mode === "pop"
+        ? navigationState()?.readingQueue
+        : preserveQueue
+          ? { chapters, chapter: reader.readerChapter.value }
+          : undefined);
+    return { reload, readerStart, readerSeek, queueChapter, fromStart, push, current, nextQueue };
+  }
+
+  function beginNavigation(
+    url: string,
+    mode: NavigationMode,
+    plan: ReturnType<typeof describeNavigation>,
+    index?: number,
+  ) {
+    const { reload, readerStart, readerSeek, fromStart, current } = plan;
+    if (readerSeek && (!current || !index || !Number.isSafeInteger(index) || index < 1)) {
+      return;
+    }
+    if ((reload || readerStart) && (route.pending.value || route.savingTags.value)) {
+      return;
+    }
+    // 用户开始新的导航后，旧页面的导航和连续加载结果都不能再写回当前界面。
+    active?.abort();
+    cancelLoadMore();
+    pagination.loadMoreFailure.value = undefined;
+    pagination.loadPreviousFailure.value = undefined;
+    route.refreshing.value = reload;
+    route.returningToStart.value = readerStart;
+    route.seekingReader.value = readerSeek;
+    // 相同 URL 也可能对应不同的历史条目，阅读位置只有在条目也相同时才可复用。
+    const keepReader = mode === "pop" && route.page.value.kind === "reader" && pageHistory.isCurrentEntry();
+    if (
+      url === route.currentUrl.value &&
+      !reload &&
+      !fromStart &&
+      !readerSeek &&
+      (mode !== "pop" || keepReader) &&
+      !route.restoringReader.value
+    ) {
+      active = undefined;
+      route.pending.value = undefined;
+      route.failure.value = undefined;
+      return;
+    }
+    const request = new AbortController();
+    active = request;
+    route.pending.value = url;
+    route.failure.value = undefined;
+    return request;
+  }
+
+  async function resolveTarget(
+    url: string,
+    plan: ReturnType<typeof describeNavigation>,
+    signal: AbortSignal,
+    index?: number,
+    queue?: QueuePosition,
+  ) {
+    // 已经加载到虚拟列表里的页直接滚过去，只有找不到时才需要请求原站。
+    if (plan.queueChapter && queue && (await scrollToReaderFrame(queue.chapter, 1, signal, showPageEntrance))) {
+      return;
+    }
+    if (!plan.readerSeek || !plan.current || !index) {
+      return url;
+    }
+    if (await scrollToReaderFrame(reader.readerChapter.value, index, signal, showPageEntrance)) {
+      return;
+    }
+    return readerTargetUrl(plan.current, index, signal);
+  }
+
+  async function loadEntry(
+    target: string,
+    mode: NavigationMode,
+    plan: ReturnType<typeof describeNavigation>,
+    signal: AbortSignal,
+    index?: number,
+  ) {
+    const { reload, readerSeek, fromStart, push } = plan;
+    const local = localPage(target);
+    // 前进或后退时优先使用条目自己的快照，保留之前连续加载的列表和阅读内容。
+    const historyId = mode === "pop" ? navigationState()?.entryId : undefined;
+    const restored = pageHistory.restorePage(historyId, target);
+    const readerSnapshot = pageHistory.restoreReader(historyId, target);
+    const savedTail = readerSnapshot?.tail;
+    let entry: {
+      /**
+       * 用于读取或恢复该记录的页面地址。
+       */
+      url: string;
+      /**
+       * 解析后的页面数据。
+       */
+      page: Page;
+    } = local
+      ? { url: target, page: local }
+      : (restored ?? (savedTail ? { url: target, page: savedTail.page } : await loader.load(target, signal, reload)));
+    if (signal.aborted) {
+      return;
+    }
+    if (readerSeek && (entry.page.kind !== "reader" || entry.page.index !== index)) {
+      throw new Error(`找不到第 ${index} 页。`);
+    }
+    if (fromStart) {
+      entry = await firstReaderPage(entry, signal);
+    }
+    if (signal.aborted) {
+      return;
+    }
+    if (push && entry.url === route.currentUrl.value) {
+      return;
+    }
+
+    return { entry, restored, readerSnapshot };
+  }
+
+  // 切换地址前保存旧位置，等新页面挂载后再恢复滚动位置。
+  async function commitEntry(
+    loaded: NonNullable<Awaited<ReturnType<typeof loadEntry>>>,
+    mode: NavigationMode,
+    plan: ReturnType<typeof describeNavigation>,
+    signal: AbortSignal,
+    source?: EventTarget | null,
+  ) {
+    const { entry, restored, readerSnapshot } = loaded;
+    const { nextQueue, reload, push } = plan;
+    const readerQueue = entry.page.kind === "reader" ? nextQueue : undefined;
+    if (!reload && !route.restoringReader.value) {
+      pageHistory.remember(route.currentUrl.value, route.page.value, viewport.value, source, captureSnapshot());
+    }
+    pageHistory.commit(entry.url, route.currentUrl.value, route.page.value.kind, readerQueue, push);
+    route.restoringReader.value = Boolean(readerSnapshot);
+    route.galleryRestoration.value = undefined;
+    route.currentUrl.value = entry.url;
+    route.page.value = syncReaderOnNavigation(entry, readerQueue, readerSnapshot);
+    document.title = entry.page.title + " · Better EH";
+    await nextTick();
+    if (signal.aborted) {
+      return;
+    }
+    if (readerSnapshot) {
+      await restoreReaderPosition(readerSnapshot, entry.page.title, signal);
+      if (signal.aborted) {
+        return;
+      }
+    } else {
+      const position = restored ?? (mode === "pop" ? pageHistory.restoreScrollPosition(entry.url) : undefined);
+      viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: "instant" });
+      route.galleryRestoration.value = position?.anchor;
+    }
+    if (!reload) {
+      showPageEntrance();
+    }
+  }
+
+  async function navigate(
+    url: string | undefined,
+    mode: NavigationMode = "push",
+    index?: number,
+    queue?: QueuePosition,
+    source?: EventTarget | null,
+  ): Promise<void> {
+    if (!url) {
+      return;
+    }
+    const plan = describeNavigation(mode, queue);
+    const request = beginNavigation(url, mode, plan, index);
+    if (!request) {
+      return;
+    }
+    try {
+      const target = await resolveTarget(url, plan, request.signal, index, queue);
+      if (!target) {
+        return;
+      }
+      const loaded = await loadEntry(target, mode, plan, request.signal, index);
+      if (!loaded || request.signal.aborted) {
+        return;
+      }
+      await commitEntry(loaded, mode, plan, request.signal, source);
+    } catch (error) {
+      if (!request.signal.aborted) {
+        route.failure.value = {
+          url,
+          mode,
+          index,
+          queue,
+          message: error instanceof Error ? error.message : "页面加载失败。",
+        };
+      }
+    } finally {
+      // 旧请求完成时可能已有新请求接管，只有当前请求可以清掉加载状态。
+      if (active === request) {
+        active = undefined;
+        route.pending.value = undefined;
+        route.refreshing.value = false;
+        route.returningToStart.value = false;
+        route.seekingReader.value = false;
+      }
+    }
+  }
+
+  function retryNavigation(): void {
+    const request = route.failure.value;
+    if (request) {
+      void navigate(request.url, request.mode, request.index, request.queue);
+    }
+  }
+
+  function connectLifecycle() {
+    const stopNavigation = () => {
+      active?.abort();
+      cancelLoadMore();
+      pageEntrance?.cancel();
+    };
+    onMounted(showPageEntrance);
+    onScopeDispose(stopNavigation);
+    if (viewActive) {
+      watch(viewActive, (visible) => {
+        if (!visible) {
+          stopNavigation();
+        }
+      });
+    }
+    history.scrollRestoration = "manual";
+    useEventListener(window, "popstate", () => {
+      if (history.state?.[nativePageFlag] !== true) {
+        void navigate(location.href, "pop");
+      }
+    });
+  }
+
+  connectLifecycle();
+  return { navigate, retryNavigation, cancelReaderSeek };
+}

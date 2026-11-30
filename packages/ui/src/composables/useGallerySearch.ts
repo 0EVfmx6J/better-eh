@@ -1,4 +1,4 @@
-import { computed, nextTick, shallowRef, useTemplateRef, watch, type Ref } from "vue";
+import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import { searchTokens, type GalleryTag, type SiteAdapter } from "@better-eh/core";
 import type AppHeader from "../components/AppHeader.vue";
 import { useSearchHistoryStore } from "../stores/search-history";
@@ -21,14 +21,15 @@ import type { useNavigation } from "./useNavigation";
 export function useGallerySearch(
   adapter: SiteAdapter,
   navigation: ReturnType<typeof useNavigation>,
-  header: Readonly<Ref<InstanceType<typeof AppHeader> | null>>,
+  header: Readonly<Ref<Pick<InstanceType<typeof AppHeader>, "searchIcon" | "focusSearchToggle"> | null>>,
   compactSearch: Readonly<Ref<boolean>>,
   reducedMotion: Readonly<Ref<boolean>>,
   activate: (event: MouseEvent, url: string | undefined) => void,
 ) {
   const { currentUrl, page, navigate } = navigation;
   const searchOpen = shallowRef(false);
-  const tagFlight = useIconFlight(useTemplateRef("tagFlight"), reducedMotion);
+  const tagFlightElement = shallowRef<HTMLElement | null>(null);
+  const tagFlight = useIconFlight(tagFlightElement, reducedMotion);
 
   const search = shallowRef(page.value.kind === "catalog" ? page.value.query : "");
   const tagSearch = shallowRef<{
@@ -175,6 +176,7 @@ export function useGallerySearch(
     search,
     searchOpen,
     tagSearch,
+    tagFlightElement,
     tagInSearch,
     loadTags,
     submitSearch,

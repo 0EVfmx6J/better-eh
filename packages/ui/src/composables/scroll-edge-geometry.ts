@@ -1,6 +1,11 @@
 const resistance = 0.55;
 
 /**
+ * 手指至少移动这么多屏幕像素后，才判断是否开始拉动滚动边缘。
+ */
+export const touchSlop = 6;
+
+/**
  * 判断触点所在区域是否应交给阅读器处理滚动。
  *
  * @param target 手势事件触发的元素，可能为空。

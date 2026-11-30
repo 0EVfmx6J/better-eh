@@ -1,26 +1,16 @@
 <script setup lang="ts">
-import { Bookmark, Check, Menu, Tag, X } from "@lucide/vue";
-import { useMediaQuery, usePreferredReducedMotion } from "@vueuse/core";
+import { usePreferredReducedMotion } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from "vue";
 import type { ReadingLibraryRepository, SiteAdapter, SitePage } from "@better-eh/core";
-import AppHeader from "./components/AppHeader.vue";
+import AppGalleryOverlays from "./components/AppGalleryOverlays.vue";
+import AppNavigation from "./components/AppNavigation.vue";
+import AppPageContent from "./components/AppPageContent.vue";
+import AppReaderControls from "./components/AppReaderControls.vue";
 import BackToTopButton from "./components/BackToTopButton.vue";
-import CatalogPage from "./components/CatalogPage.vue";
-import ConfirmationDialog from "./components/ConfirmationDialog.vue";
-import GalleryActionSheet from "./components/GalleryActionSheet.vue";
-import GalleryDetail from "./components/GalleryDetail.vue";
-import GallerySearchPanel from "./components/GallerySearchPanel.vue";
 import InfiniteScroll from "./components/InfiniteScroll.vue";
 import LoadingSpinner from "./components/LoadingSpinner.vue";
 import PageLinks from "./components/PageLinks.vue";
-import ReaderPages from "./components/ReaderPages.vue";
-import ReaderProgress from "./components/ReaderProgress.vue";
-import ReadingLibraryPage from "./components/ReadingLibraryPage.vue";
-import SiteMenu from "./components/SiteMenu.vue";
-import SiteNavLinks from "./components/SiteNavLinks.vue";
-import TagSearchPopover from "./components/TagSearchPopover.vue";
-import TagsPanel from "./components/TagsPanel.vue";
 import { useAppRouting } from "./composables/useAppRouting";
 import { useAppScroll } from "./composables/useAppScroll";
 import { useGalleryLibrary } from "./composables/useGalleryLibrary";
@@ -29,10 +19,8 @@ import { useNavigation } from "./composables/useNavigation";
 import { useReader } from "./composables/useReader";
 import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
-import { useTagDirectoryStore } from "./stores/tag-directory";
 import { galleryViewportKey } from "./utils/gallery-scroll";
 import { isPrimaryClick } from "./utils/is-primary-click";
-import { libraryUrl } from "./utils/reading-library-route";
 
 const props = defineProps<{
   /**
@@ -78,42 +66,30 @@ const navigation = useNavigation(
 const {
   page,
   navigate,
-  currentUrl,
   pending,
-  failure,
   refreshing,
   returningToStart,
   seekingReader,
-  restoringReader,
-  readerChapter,
   activeReader: reader,
-  readingQueue,
-  savingTags,
   loadingMore,
   loadMoreFailure,
   loadingPrevious,
   loadPreviousFailure,
-  readerRevision,
   hasMore,
   reachedEnd,
   hasPrevious,
   loadMore,
-  retryNavigation,
   retryLoadMore,
-  commitTagChange,
 } = navigation;
 const { theme, desktopNavigation } = storeToRefs(usePreferencesStore());
 const readingLibrary = useReadingLibraryStore();
 readingLibrary.initialize(props.readingLibraryRepository);
-const { libraryError, loadingLibrary, savingLibrary, bookmarksBusy } = storeToRefs(readingLibrary);
+const { loadingLibrary, bookmarksBusy } = storeToRefs(readingLibrary);
 const { readLibrary } = readingLibrary;
-const tags = useTagDirectoryStore();
 const motion = usePreferredReducedMotion();
 const reducedMotion = computed(() => motion.value === "reduce");
 const compactSearch = computed(() => !desktopNavigation.value);
 const busy = computed(() => Boolean(pending.value || loadingMore.value || loadingPrevious.value));
-const wideReader = computed(() => Boolean(reader.value && desktopNavigation.value));
-const smallReaderHeader = useMediaQuery("(max-width: 480px)");
 
 const galleryLibrary = useGalleryLibrary({
   adapter: props.adapter,
@@ -122,46 +98,9 @@ const galleryLibrary = useGalleryLibrary({
   desktop: desktopNavigation,
   reducedMotion,
 });
-const {
-  selectingGalleries,
-  readingGallery,
-  readerTotal,
-  galleryProgress,
-  savedForLater,
-  catalogLists,
-  savedCatalogHrefs,
-  cardActionSheet,
-  cardRemovalSection,
-  closeCardActionSheet,
-  restoreCardActionFocus,
-  submitCardAction,
-  openCardActionSheet,
-  removalDialog,
-  removalFailed,
-  requestRemoval,
-  closeRemoval,
-  confirmRemoval,
-  libraryNotice,
-  stopLibraryNotice,
-  startLibraryNotice,
-  toggleReadLater,
-  saveSelectedForLater,
-  readAll,
-} = galleryLibrary;
-const {
-  search,
-  searchOpen,
-  tagSearch,
-  tagInSearch,
-  loadTags,
-  submitSearch,
-  openTagSearch,
-  dismissTagSearch,
-  toggleTagInSearch,
-  runTagSearch,
-  openSearch,
-  closeSearch,
-} = useGallerySearch(props.adapter, navigation, header, compactSearch, reducedMotion, activate);
+const { readingGallery, readerTotal, savedForLater, toggleReadLater } = galleryLibrary;
+const gallerySearch = useGallerySearch(props.adapter, navigation, header, compactSearch, reducedMotion, activate);
+const { searchOpen, closeSearch } = gallerySearch;
 const readerUi = useReader({
   app,
   navigation,
@@ -171,35 +110,14 @@ const readerUi = useReader({
   focusNavigation: () => header.value?.focusNavigation(),
 });
 const {
-  readerChrome,
   chromeVisible,
-  chaptersOpen,
-  readerFrames,
-  readerDisplayIndex,
-  readerSeekFailure,
-  readerPagesAhead,
-  readerPagesBehind,
-  readerBuffer,
   readerProgressDragging,
   readerPreloadDirection,
   canPreloadAtBottom,
-  scrollY,
-  brokenImages,
-  imageRetryErrors,
-  retryingImages,
   showBackToTop,
   returningToTop,
   backToTopTitle,
-  toggleReaderChrome,
-  tapReader,
   backToTop,
-  markBroken,
-  rememberImage,
-  retryImage,
-  loadOriginalImage,
-  clearReaderPreview,
-  previewReaderPage,
-  selectReaderChapter,
 } = readerUi;
 watch([chromeVisible, () => props.viewActive?.value], ([visible, active]) => {
   if (!visible || active === false) {
@@ -213,32 +131,17 @@ const { refreshBlocked, pullRefreshBlocked, virtual, scrollItemKeys, contentAttr
   desktopNavigation,
   busy,
 );
-const {
-  activeUrl,
-  home,
-  nativeHref,
-  navigationItems,
-  galleryReadHref,
-  back,
-  menuOpen,
-  refreshPage,
-  refreshFromTop,
-  openCommentLink,
-  startGalleryReading,
-  openSiteMenu,
-  closeSiteMenu,
-  selectSection,
-  goBack,
-} = useAppRouting(
+const routing = useAppRouting(
   navigation,
   readerUi,
   galleryLibrary,
   props.adapter,
   () => props.nativeLink,
-  desktopNavigation,
   readLibrary,
   activate,
 );
+const { home, navigationItems, refreshFromTop } = routing;
+const libraryRefreshing = computed(() => page.value.kind === "library" && loadingLibrary.value);
 
 function activate(event: MouseEvent, url: string | undefined) {
   if (!url || !isPrimaryClick(event)) {
@@ -259,8 +162,8 @@ function activate(event: MouseEvent, url: string | undefined) {
     content-as="main"
     :virtual="virtual"
     :refresh="refreshFromTop"
-    :refresh-blocked="searchOpen || pullRefreshBlocked || (page.kind === 'library' && loadingLibrary)"
-    :refreshing="refreshing || (page.kind === 'library' && loadingLibrary)"
+    :refresh-blocked="searchOpen || pullRefreshBlocked || libraryRefreshing"
+    :refreshing="refreshing || libraryRefreshing"
     :load-more="loadMore"
     :retry-load-more="retryLoadMore"
     :loading-blocked="Boolean(pending || loadingPrevious || readerProgressDragging)"
@@ -284,158 +187,41 @@ function activate(event: MouseEvent, url: string | undefined) {
     tabindex="0"
   >
     <template #header>
-      <AppHeader
-        v-show="chromeVisible"
+      <AppNavigation
         ref="header"
-        :search="search"
-        :search-open="searchOpen"
-        :home="home"
-        :back="back"
-        :has-navigation="navigationItems.length > 0"
-        :menu-open="menuOpen"
-        :compact-search="compactSearch"
-        :wide-reader="wideReader"
-        :small-reader-header="smallReaderHeader"
+        :routing="routing"
+        :search-panel="gallerySearch"
+        :complete-tags="adapter.completeTags"
+        :visible="chromeVisible"
+        :desktop="desktopNavigation"
         :is-reader="Boolean(reader)"
         :reader-title="reader?.title"
         :busy="busy"
-        :refresh-blocked="refreshBlocked || (page.kind === 'library' && loadingLibrary)"
-        :refreshing-content="refreshing || (page.kind === 'library' && loadingLibrary)"
-        :native-href="nativeHref"
+        :refresh-blocked="refreshBlocked || libraryRefreshing"
+        :refreshing="refreshing || libraryRefreshing"
         :opening-native="openingNative?.value"
         :can-bookmark="Boolean(readingGallery)"
         :saved-for-later="savedForLater"
         :bookmarks-busy="bookmarksBusy"
         @navigate="activate"
-        @go-back="goBack"
-        @open-site-menu="openSiteMenu"
-        @open-search="openSearch()"
-        @refresh="refreshPage"
         @toggle-bookmark="toggleReadLater($event.currentTarget, readingGallery)"
-      >
-        <GallerySearchPanel
-          v-if="searchOpen"
-          :query="search"
-          :desktop="!compactSearch"
-          :complete-tags="adapter.completeTags"
-          @close="closeSearch"
-          @load-tags="loadTags"
-          @search="submitSearch"
-        />
-      </AppHeader>
-
-      <aside v-if="navigationItems.length" v-show="chromeVisible" class="site-sidebar">
-        <SiteNavLinks :items="navigationItems" :current-url="activeUrl" @select="selectSection" />
-      </aside>
-
-      <SiteMenu
-        v-if="navigationItems.length"
-        ref="siteMenu"
-        :items="navigationItems"
-        :current-url="activeUrl"
-        @close="closeSiteMenu"
-        @select="selectSection"
       />
     </template>
 
     <template #[virtual?'virtual':'default']="{ viewport, preserveEdgePosition }">
-      <div v-if="failure && !readerSeekFailure" class="notice flex flex-wrap items-center gap-3" role="alert">
-        <span class="grow">{{ failure.message }}</span>
-        <button type="button" class="pill" @click="retryNavigation">重试</button>
-        <a v-if="nativeLink" class="pill" :href="nativeLink(failure.url)">打开原站</a>
-      </div>
-      <p v-if="(page.kind === 'catalog' || readingGallery) && libraryError" class="notice" role="status">
-        {{ libraryError }}
-      </p>
-
-      <CatalogPage
-        v-if="page.kind === 'catalog'"
-        v-model:selecting="selectingGalleries"
-        :page="page"
-        :items="catalogLists.items"
-        :featured="catalogLists.featured"
-        :list-key="currentUrl"
-        :saved-hrefs="savedCatalogHrefs"
-        :busy="bookmarksBusy"
-        :desktop="desktopNavigation"
-        :pending-url="pending"
-        :open-action-href="cardActionSheet?.gallery.href"
-        @navigate="activate"
-        @change-filters="(href, source) => navigate(href ?? currentUrl, 'push', undefined, undefined, source)"
-        @save-selected="saveSelectedForLater"
-        @toggle-read-later="(event, gallery) => toggleReadLater(event.currentTarget, gallery)"
-        @open-actions="openCardActionSheet"
-      />
-      <GalleryDetail
-        v-else-if="page.kind === 'gallery'"
-        :page="page"
-        :gallery-progress="galleryProgress"
-        :gallery-read-href="galleryReadHref"
-        :saved-for-later="savedForLater"
-        :bookmarks-busy="bookmarksBusy"
-        :active-tag="tagSearch?.tag"
-        :active="viewActive?.value !== false"
-        :update-favorite="navigation.updateGalleryFavorite"
-        :load-comments="navigation.loadGalleryComments"
-        :refresh-comments="navigation.refreshGalleryComments"
-        :load-comment-total="navigation.loadGalleryCommentTotal"
-        @navigate="activate"
-        @open-comment-link="openCommentLink"
-        @start-reading="startGalleryReading"
-        @toggle-bookmark="toggleReadLater($event.currentTarget, readingGallery)"
-        @tag="openTagSearch"
-      />
-      <TagsPanel
-        v-else-if="page.kind === 'tags'"
-        :key="currentUrl"
-        :page="page"
-        :commit="commitTagChange"
-        @navigate="activate"
-      />
-
-      <ReadingLibraryPage
-        v-else-if="page.kind === 'library'"
-        :key="page.section"
-        v-model:selecting="selectingGalleries"
-        :section="page.section"
-        :starting-reading="Boolean(pending)"
-        :desktop="desktopNavigation"
-        :open-action-href="cardActionSheet?.gallery.href"
-        @navigate="activate"
-        @open-actions="openCardActionSheet"
-        @remove="(change, event, title) => requestRemoval(change, event.currentTarget, title)"
-        @read-all="readAll"
-      />
-
-      <ReaderPages
-        v-else
-        :key="readerRevision"
-        ref="readerPages"
-        :title="reader?.title"
-        :frames="readerFrames"
+      <AppPageContent
+        :navigation="navigation"
+        :routing="routing"
+        :library="galleryLibrary"
+        :reader-ui="readerUi"
+        :gallery-search="gallerySearch"
         :viewport="viewport"
         :preserve-edge-position="preserveEdgePosition"
-        :active="viewActive?.value !== false"
-        :load-thumbnails="navigation.loadReaderThumbnails"
-        :scroll-top="scrollY"
-        :track-position="!pending && !restoringReader"
-        :returning-to-top="returningToTop"
-        :pages-ahead="readerPagesAhead"
-        :pages-behind="readerPagesBehind"
-        :preload-paused="readerProgressDragging"
-        :buffer="readerBuffer"
-        :busy="busy"
-        :broken-images="brokenImages"
-        :image-retry-errors="imageRetryErrors"
-        :retrying-images="retryingImages"
-        :load-previous-failure="loadPreviousFailure"
         :native-link="nativeLink"
-        @retry-previous="retryLoadMore('previous')"
-        @image-error="markBroken"
-        @image-load="rememberImage"
-        @retry-image="retryImage"
-        @load-original-image="loadOriginalImage"
-        @show-page="navigation.showReaderFrame"
+        :active="viewActive?.value !== false"
+        :desktop="desktopNavigation"
+        :busy="busy"
+        @navigate="activate"
       />
     </template>
     <template #after-content>
@@ -447,88 +233,14 @@ function activate(event: MouseEvent, url: string | undefined) {
       />
     </template>
     <template #after="{ pullOffset }">
-      <button
-        v-if="reader && desktopNavigation"
-        class="icon-button reader-menu-toggle"
-        type="button"
-        :aria-label="readerChrome ? '隐藏阅读菜单' : '显示阅读菜单'"
-        :aria-expanded="readerChrome"
-        aria-controls="better-eh-masthead better-eh-reader-progress"
-        @click="toggleReaderChrome"
-      >
-        <X v-if="readerChrome" :size="21" aria-hidden="true" />
-        <Menu v-else :size="21" aria-hidden="true" />
-      </button>
-      <ReaderProgress
-        v-if="reader"
-        v-show="chromeVisible"
-        v-model:chapters-open="chaptersOpen"
-        v-model:dragging="readerProgressDragging"
-        :chapters="readingQueue"
-        :active-chapter="readerChapter"
-        :current-page="readerDisplayIndex"
-        :total-pages="readerTotal"
-        :visible="chromeVisible && viewActive?.value !== false"
-        :gallery-href="navigation.readerGalleryUrl(reader) ?? currentUrl"
-        :pending="Boolean(pending)"
-        :seeking-reader="seekingReader"
-        :error="readerSeekFailure?.message"
-        :open-chapter="selectReaderChapter"
-        :load-thumbnails="navigation.loadReaderThumbnails"
-        @retry="retryNavigation"
-        @preview="previewReaderPage"
-        @cancel-preview="clearReaderPreview"
+      <AppReaderControls
+        :navigation="navigation"
+        :reader-ui="readerUi"
+        :reader-total="readerTotal"
+        :desktop="desktopNavigation"
+        :active="viewActive?.value !== false"
       />
-      <TagSearchPopover
-        v-if="tagSearch"
-        :key="tagSearch.href"
-        :anchor="tagSearch.trigger"
-        :label="(tagSearch.tag.key && tags.translate?.(tagSearch.tag.key)) || tagSearch.tag.label"
-        :href="tagSearch.href"
-        :in-search="tagInSearch"
-        @toggle="toggleTagInSearch"
-        @search="runTagSearch"
-        @dismiss="dismissTagSearch"
-      />
-      <Transition name="card-action-sheet" @after-leave="restoreCardActionFocus">
-        <GalleryActionSheet
-          v-if="cardActionSheet"
-          ref="cardActionDialog"
-          :title="cardActionSheet.gallery.title"
-          :busy="bookmarksBusy"
-          :removal-section="cardRemovalSection"
-          @close="closeCardActionSheet"
-          @submit="submitCardAction"
-        />
-      </Transition>
-      <ConfirmationDialog
-        v-if="removalDialog"
-        v-bind="removalDialog"
-        :busy="savingLibrary"
-        :error="removalFailed ? libraryError : ''"
-        @confirm="confirmRemoval"
-        @cancel="closeRemoval"
-      />
-      <span ref="tagFlight" class="icon-flight" aria-hidden="true"><Tag :size="17" /></span>
-      <span ref="bookmarkFlight" class="icon-flight" aria-hidden="true">
-        <Bookmark :size="17" />
-      </span>
-      <Transition name="bookmark-notice">
-        <div v-if="libraryNotice" class="bookmark-notice" @focusin="stopLibraryNotice" @focusout="startLibraryNotice">
-          <p role="status">
-            <Check v-if="!libraryNotice.failed" :size="18" aria-hidden="true" />
-            {{ libraryNotice.text }}
-          </p>
-          <a
-            v-if="libraryNotice.saved"
-            ref="bookmarkNoticeDestination"
-            :href="libraryUrl(home, 'later')"
-            @click="activate($event, libraryUrl(home, 'later'))"
-          >
-            去看看
-          </a>
-        </div>
-      </Transition>
+      <AppGalleryOverlays :gallery-search="gallerySearch" :library="galleryLibrary" :home="home" @navigate="activate" />
       <div
         v-if="openingNative?.value || pending"
         :class="!openingNative?.value && refreshing && pullOffset > 0 ? 'sr-only' : 'loading-note'"
