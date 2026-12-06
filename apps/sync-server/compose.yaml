@@ -10,7 +10,11 @@ services:
     ports:
       - '127.0.0.1:${BETTER_EH_HOST_PORT:-8787}:8787'
     volumes:
-      - sync-data:/data
+      - type: bind
+        source: /data/better-eh
+        target: /data
+        bind:
+          create_host_path: false
     restart: unless-stopped
     healthcheck:
       test:
@@ -23,5 +27,3 @@ services:
       interval: 15s
       timeout: 5s
       start_period: 5s
-volumes:
-  sync-data:

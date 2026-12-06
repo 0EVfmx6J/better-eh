@@ -14,12 +14,17 @@
 
 ## Docker 部署
 
-在仓库根目录运行以下命令。容器使用 `sync-data` 卷持久化 SQLite 和配对材料，宿主机默认通过 `127.0.0.1:8787` 访问同步服务。
+容器将宿主机的 `/data/better-eh` 挂载到容器内的 `/data`。SQLite 和配对密钥保存在这个目录。宿主机默认通过 `127.0.0.1:8787` 访问同步服务。
+
+在 Linux 宿主机的仓库根目录运行以下命令。容器内的服务用户 UID 和 GID 均为 `1000`。
 
 ```sh
+sudo install -d -m 0700 -o 1000 -g 1000 /data/better-eh
 docker compose -p better-eh -f apps/sync-server/compose.yaml up -d --build --wait
 docker compose -p better-eh -f apps/sync-server/compose.yaml exec -T sync node dist/src/pair.js
 ```
+
+从旧版 `better-eh_sync-data` 命名卷迁移时，先停止同步容器，再把旧卷的全部内容复制到空的 `/data/better-eh`，保留文件属主和权限。用 `docker volume inspect --format '{{.Mountpoint}}' better-eh_sync-data` 查询旧卷的宿主机路径。复制完成后再启动服务，现有客户端可继续使用原配对码。
 
 将域名指向宿主机，在宿主机 Caddy 的站点配置中加入以下内容并重载。Caddy 为域名申请并自动续期证书。
 
