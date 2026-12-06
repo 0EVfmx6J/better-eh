@@ -10,7 +10,7 @@ import {
 } from "@nestjs/common";
 import { imageCacheContentType } from "@better-eh/core/image-cache";
 import { imageCacheRequestSchema } from "../dto/image-cache-request.ts";
-import { ImageCacheService } from "../service/image-cache.service.ts";
+import { CacheService } from "../service/cache.service.ts";
 import { SyncEncryptionService } from "../service/sync-encryption.service.ts";
 
 @Controller("v1")
@@ -18,7 +18,7 @@ import { SyncEncryptionService } from "../service/sync-encryption.service.ts";
 export class ImageCacheController {
   constructor(
     private readonly encryption: SyncEncryptionService,
-    private readonly cache: ImageCacheService,
+    private readonly cache: CacheService,
   ) {}
 
   @Post("image-cache")

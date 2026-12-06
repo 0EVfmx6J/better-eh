@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { imageCacheContentType, maxCachedImageBytes } from "@better-eh/core/image-cache";
+import { maxCachedPageBytes, pageCacheContentType } from "@better-eh/core/page-cache";
 import { syncContentType } from "@better-eh/core/sync-crypto";
 import { siteOrigins } from "./dto/sync-request.ts";
 import { SyncModule } from "./sync.module.ts";
@@ -18,6 +19,13 @@ export async function createServer(databasePath?: string): Promise<NestFastifyAp
   adapter.getInstance().addContentTypeParser(syncContentType, { parseAs: "buffer" }, (_request, body, done) => {
     done(null, body);
   });
+  adapter
+    .getInstance()
+    .addContentTypeParser(
+      pageCacheContentType,
+      { parseAs: "buffer", bodyLimit: maxCachedPageBytes + 4096 },
+      (_request, body, done) => done(null, body),
+    );
   adapter
     .getInstance()
     .addContentTypeParser(

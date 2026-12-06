@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:
 import { join } from "node:path";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { cachedImageExtension, cachedImageType, maxCachedImageBytes } from "@better-eh/core/image-cache";
+import { decodeCachedPage, maxCachedPageBytes } from "@better-eh/core/page-cache";
 import { imageCacheConfigToken, type resolveImageCacheConfig } from "../config/image-cache.ts";
 
 interface CacheEntry {
@@ -21,8 +22,8 @@ async function removeFile(path: string): Promise<void> {
 }
 
 @Injectable()
-// 在单实例内串行处理缓存访问，以写入顺序管理容量。
-export class ImageCacheService implements OnModuleInit {
+// 串行处理图片与页面缓存，以写入顺序管理共用容量。
+export class CacheService implements OnModuleInit {
   private readonly entries = new Map<string, CacheEntry>();
   private totalBytes = 0;
   private lastSequence = 0;
@@ -46,12 +47,13 @@ export class ImageCacheService implements OnModuleInit {
         await removeFile(path);
         continue;
       }
-      const match = /^(\d{1,15})-([a-f0-9]{64})\.(jpg|png|gif|webp|avif)$/.exec(file.name);
+      const match = /^(\d{1,15})-([a-f0-9]{64})\.(jpg|png|gif|webp|avif|json)$/.exec(file.name);
       if (!match?.[1] || !match[2]) {
         continue;
       }
       const { size } = await stat(path);
-      entries.push({ sequence: Number(match[1]), key: match[2], name: file.name, size });
+      const key = match[3] === "json" ? "page:" + match[2] : match[2];
+      entries.push({ sequence: Number(match[1]), key, name: file.name, size });
     }
     for (const { sequence, key, name, size } of entries.sort((a, b) => a.sequence - b.sequence)) {
       if (this.entries.has(key)) {
@@ -92,7 +94,7 @@ export class ImageCacheService implements OnModuleInit {
     }
   }
 
-  get(key: string) {
+  private read(key: string) {
     return this.enqueue(async () => {
       const { directory } = this.config;
       const entry = this.entries.get(key);
@@ -100,10 +102,7 @@ export class ImageCacheService implements OnModuleInit {
         return undefined;
       }
       try {
-        const bytes = await readFile(join(directory, entry.name));
-        // 恢复后的图片可能采用不同格式，以当前文件内容为准。
-        const type = cachedImageType(cachedImageExtension(bytes) ?? "");
-        return type ? { bytes, type } : undefined;
+        return await readFile(join(directory, entry.name));
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
           throw error;
@@ -113,25 +112,50 @@ export class ImageCacheService implements OnModuleInit {
     });
   }
 
+  async get(key: string) {
+    const bytes = await this.read(key);
+    // 恢复后的图片可能采用不同格式，以当前文件内容为准。
+    const type = bytes && cachedImageType(cachedImageExtension(bytes) ?? "");
+    return bytes && type ? { bytes, type } : undefined;
+  }
+
+  getPage(key: string) {
+    return this.read("page:" + key);
+  }
+
   put(key: string, bytes: Uint8Array, replace = false): Promise<number> {
+    if (!this.config.directory) {
+      return Promise.resolve(404);
+    }
+    if (bytes.length > Math.min(this.config.maxBytes, maxCachedImageBytes)) {
+      return Promise.resolve(413);
+    }
+    const extension = cachedImageExtension(bytes);
+    return extension ? this.write(key, key + "." + extension, bytes, replace) : Promise.resolve(415);
+  }
+
+  putPage(key: string, bytes: Uint8Array): Promise<number> {
+    if (bytes.length > maxCachedPageBytes) {
+      return Promise.resolve(413);
+    }
+    return decodeCachedPage(bytes) ? this.write("page:" + key, key + ".json", bytes, true) : Promise.resolve(400);
+  }
+
+  private write(key: string, filename: string, bytes: Uint8Array, replace: boolean): Promise<number> {
     return this.enqueue(async () => {
       const { directory, maxBytes } = this.config;
       if (!directory) {
         return 404;
       }
-      if (bytes.length > Math.min(maxCachedImageBytes, maxBytes)) {
+      if (bytes.length > maxBytes) {
         return 413;
-      }
-      const extension = cachedImageExtension(bytes);
-      if (!extension) {
-        return 415;
       }
       const previous = this.entries.get(key);
       if (previous && !replace) {
         return 200;
       }
 
-      const name = previous?.name ?? ++this.lastSequence + "-" + key + "." + extension;
+      const name = previous?.name ?? ++this.lastSequence + "-" + filename;
       const temporary = join(directory, ".better-eh-" + randomUUID() + ".tmp");
       try {
         await writeFile(temporary, bytes, { flag: "wx", mode: 0o600 });

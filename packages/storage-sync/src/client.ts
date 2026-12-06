@@ -11,6 +11,7 @@ import type {
   SyncRecord,
 } from "@better-eh/core";
 import { createImageCacheLoaders } from "./image-cache";
+import { createSharedPageCache } from "./page-cache";
 import { createSyncTransport } from "./transport";
 
 const requestLimit = 100;
@@ -200,6 +201,7 @@ export function createSyncStorageAdapter(
     searchHistory,
     readingLibrary,
     ...(loadOriginImage && createImageCacheLoaders(endpoint, pairingCode, loadOriginImage)),
+    pageCache: createSharedPageCache(endpoint, pairingCode),
     async checkConnection(): Promise<void> {
       await requestSync(0, []);
     },

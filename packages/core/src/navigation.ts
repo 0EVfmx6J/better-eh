@@ -1,6 +1,8 @@
 import { delay, uniqBy } from "es-toolkit";
+import { resolveHttpUrl } from "./site-dom";
 import type { GalleryFavorite, GalleryPage } from "./types/gallery";
 import type { PageCache, PageEntry } from "./types/navigation";
+import type { CachedPage, SharedPageCache } from "./types/page-cache";
 import type { PageCacheGroup, SiteAdapter, SitePage } from "./types/site";
 import type { TagChange, TagsPage } from "./types/tags";
 
@@ -33,6 +35,44 @@ function pageUrl(href: string): URL {
   return url;
 }
 
+function pageSnapshot({ url, page }: PageEntry): CachedPage | undefined {
+  if (page.kind === "reader") {
+    return { url, page };
+  }
+  if (page.kind === "gallery") {
+    const { favorite } = page;
+    return {
+      url,
+      page: {
+        ...page,
+        favorite: favorite && { saved: favorite.saved, href: "href" in favorite ? favorite.href : undefined },
+      },
+    };
+  }
+}
+
+function restorePage(adapter: SiteAdapter, url: URL, entry: CachedPage): PageEntry | undefined {
+  const finalUrl = resolveHttpUrl(entry.url, url);
+  if (!finalUrl || finalUrl.origin !== url.origin) {
+    return undefined;
+  }
+  const group = adapter.pageCacheGroup(url);
+  const finalGroup = adapter.pageCacheGroup(finalUrl);
+  if (entry.page.kind !== group.kind || group.kind !== finalGroup.kind || group.key !== finalGroup.key) {
+    return undefined;
+  }
+  if (entry.page.kind === "gallery") {
+    const snapshot = entry.page.favorite;
+    const link = resolveHttpUrl(snapshot?.href, finalUrl);
+    const favorite =
+      snapshot && link?.origin === url.origin
+        ? { href: link.href, saved: snapshot.saved }
+        : snapshot && adapter.restoreGalleryFavorite?.(finalUrl, snapshot.saved);
+    return { url: finalUrl.href, page: { ...entry.page, favorite } };
+  }
+  return { url: finalUrl.href, page: entry.page };
+}
+
 /**
  * 按站点限制串行读取页面，解析响应并复用已加载的内容。
  *
@@ -40,12 +80,19 @@ function pageUrl(href: string): URL {
  * @param initialUrl 首屏数据对应的地址。
  * @param initialPage 挂载时已解析好的首屏数据。
  * @param cache 页面加载器用来复用已解析内容的缓存实现。
+ * @param sharedCache 可选的跨设备详情和阅读页缓存。
  * @return 可读取同源页面、评论、收藏状态和标签变更的加载器。
  * @throws 首屏地址无法解析为有效 URL 时抛出。
  */
-export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initialPage: SitePage, cache: PageCache) {
+export function createPageLoader(
+  adapter: SiteAdapter,
+  initialUrl: string,
+  initialPage: SitePage,
+  cache: PageCache,
+  sharedCache?: SharedPageCache,
+) {
   const initial = pageUrl(initialUrl);
-  cache.set(adapter.pageCacheGroup(initial), initial.href, { url: initialUrl, page: initialPage });
+  remember(initial, { url: initialUrl, page: initialPage });
   // 首屏已经向原站发过请求，自动预加载也要等满一次请求间隔。
   let availableAt = Date.now() + 900;
   let blockedUntil = 0;
@@ -56,6 +103,25 @@ export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initi
     // 本次请求报错仍要交给调用者，但不能因此阻塞后面的请求。
     tail = task.catch(() => undefined);
     return task;
+  }
+
+  function remember(url: URL, entry: PageEntry): void {
+    const group = adapter.pageCacheGroup(url);
+    cache.set(group, url.href, entry);
+    if (sharedCache && group.kind === entry.page.kind) {
+      const snapshot = pageSnapshot(entry);
+      if (snapshot) {
+        void sharedCache.write(url, snapshot).catch(() => undefined);
+      }
+    }
+  }
+
+  async function readShared(url: URL, kind: SitePage["kind"], signal: AbortSignal) {
+    if (sharedCache && (kind === "gallery" || kind === "reader")) {
+      const cached = await sharedCache.read(url, signal).catch(() => undefined);
+      signal.throwIfAborted();
+      return cached && restorePage(adapter, url, cached);
+    }
   }
 
   async function read<T>(
@@ -121,6 +187,13 @@ export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initi
       if (cached && !refresh) {
         return cached;
       }
+      if (!refresh) {
+        const shared = await readShared(url, group.kind, signal);
+        if (shared) {
+          cache.set(group, url.href, shared);
+          return shared;
+        }
+      }
       return read(url, signal, refresh, (html, finalUrl) => {
         // 只在未挂载的片段里读取原站 HTML，不执行页面脚本。
         const template = document.createElement("template");
@@ -134,7 +207,7 @@ export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initi
         }
         const entry = { url: finalUrl.href, page };
         // 缓存按请求地址查找，页面里的相对链接则按重定向后的地址解析。
-        cache.set(group, url.href, entry);
+        remember(url, entry);
         return entry;
       });
     });
@@ -180,7 +253,12 @@ export function createPageLoader(adapter: SiteAdapter, initialUrl: string, initi
     const favorite = gallery.favorite;
     if (favorite && "submit" in favorite) {
       const saved = await enqueue(() => favorite.submit(!favorite.saved));
-      return { ...favorite, saved };
+      const updated = { ...favorite, saved };
+      if (sharedCache) {
+        const url = pageUrl(gallery.href);
+        remember(url, { url: url.href, page: { ...gallery, favorite: updated } });
+      }
+      return updated;
     }
     // EH 在原站弹窗里保存收藏；关闭后重新读取详情页确认结果。
     const { page } = await load(gallery.href, new AbortController().signal, true);

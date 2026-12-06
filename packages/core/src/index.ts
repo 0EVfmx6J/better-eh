@@ -44,6 +44,10 @@ export type {
  */
 export type { PageCache, PageEntry } from "./types/navigation";
 /**
+ * 公开同步页面缓存及其数据格式。
+ */
+export type { CachedPage, SharedPageCache } from "./types/page-cache";
+/**
  * 公开阅读页及其正文图片。
  */
 export type { ReaderFrame, ReaderPage } from "./types/reader";

@@ -72,6 +72,7 @@ const navigation = useNavigation(
   app,
   computed(() => scroll.value?.content ?? null),
   props.viewActive,
+  props.storage.pageCache,
 );
 const {
   page,

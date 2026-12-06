@@ -53,6 +53,18 @@ export function galleryFavorite(doc: SiteDocument, base: URL, id: string): Galle
   if (label !== "Favorite" && label !== "Unfavorite") {
     return undefined;
   }
+  return galleryFavoriteAction(base, id, label === "Unfavorite");
+}
+
+/**
+ * 按画廊编号构造收藏操作，在点击时读取当前浏览器的登录状态。
+ *
+ * @param base 画廊详情地址。
+ * @param id 原站画廊编号。
+ * @param saved 已确认的收藏状态。
+ * @return 收藏状态及使用当前登录状态提交变更的方法。
+ */
+export function galleryFavoriteAction(base: URL, id: string, saved: boolean): GalleryFavorite {
   const url = new URL(`/api/v2/galleries/${id}/favorite`, base);
-  return { saved: label === "Unfavorite", submit: (saved) => submitFavorite(url, saved) };
+  return { saved, submit: (enabled) => submitFavorite(url, enabled) };
 }

@@ -1,3 +1,4 @@
+import type { SharedPageCache } from "./page-cache";
 import type { GalleryImageLoader, ReaderImageLoader } from "./reader-image-loader";
 import type { ReadingLibraryRepository } from "./reading-library";
 import type { SearchHistoryRepository } from "./search-history";
@@ -22,4 +23,8 @@ export interface StorageAdapter {
    * 提供可选的缓存封面和缩略图。
    */
   readonly loadGalleryImage?: GalleryImageLoader;
+  /**
+   * 共享画廊详情和阅读页的缓存。
+   */
+  readonly pageCache?: SharedPageCache;
 }

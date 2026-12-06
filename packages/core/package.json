@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./history": "./src/history.ts",
     "./image-cache": "./src/image-cache.ts",
+    "./page-cache": "./src/page-cache.ts",
     "./sync-crypto": "./src/sync-crypto.ts"
   },
   "dependencies": {
