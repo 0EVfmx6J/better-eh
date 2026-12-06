@@ -35,7 +35,7 @@ export function useNavigation(
   const pageCache = usePageCacheStore();
   const loader = createPageLoader(
     adapter,
-    route.page.value.kind === "library" ? adapter.home(new URL(initialUrl)) : initialUrl,
+    state.localPage(initialUrl) ? adapter.home(new URL(initialUrl)) : initialUrl,
     initialPage,
     pageCache,
   );

@@ -1,6 +1,6 @@
-import type { createPageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter, SitePage } from "@better-eh/core";
+import type { createPageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
 import { firstReaderIndex } from "./reader-frames";
-import type { LibraryPage } from "./types/reading-library-route";
+import type { Page } from "./types/navigation-history";
 
 /**
  * 从画廊缩略图和站点阅读链接定位指定页与章节边界。
@@ -24,7 +24,7 @@ export function createReaderPageResolver(
       /**
        * 解析后的页面数据。
        */
-      page: SitePage | LibraryPage;
+      page: Page;
     },
     signal: AbortSignal,
   ) {

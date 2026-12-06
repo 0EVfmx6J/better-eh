@@ -1,0 +1,27 @@
+services:
+  sync:
+    image: better-eh-sync:${BETTER_EH_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: apps/sync-server/Dockerfile
+      args:
+        NODE_BUILD_IMAGE: ${NODE_BUILD_IMAGE:-node:24-bookworm}
+        NODE_RUNTIME_IMAGE: ${NODE_RUNTIME_IMAGE:-node:24-bookworm-slim}
+    ports:
+      - '127.0.0.1:${BETTER_EH_HOST_PORT:-8787}:8787'
+    volumes:
+      - sync-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8787/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+volumes:
+  sync-data:

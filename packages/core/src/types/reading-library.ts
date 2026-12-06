@@ -1,4 +1,5 @@
 import type { GallerySummary } from "./gallery";
+import type { SyncDevice } from "./sync-device";
 
 /**
  * 本地阅读库用于显示画廊的最小信息。
@@ -32,6 +33,10 @@ export interface ReadingHistoryEntry {
    */
   visitedAt: number;
   /**
+   * 最近一次同步浏览发生的设备类型。
+   */
+  sourceDevice?: SyncDevice;
+  /**
    * 上次阅读进度或在当前图片内的相对位置。
    */
   progress?: ReadingProgress;
@@ -49,6 +54,10 @@ export interface ReadLaterEntry {
    * 加入稍后阅读的时间戳，单位为毫秒。
    */
   savedAt: number;
+  /**
+   * 将记录加入稍后阅读的设备类型。
+   */
+  sourceDevice?: SyncDevice;
 }
 
 /**
@@ -145,7 +154,7 @@ export type ReadingLibraryChange =
   | ReadingLibraryRemoval;
 
 /**
- * 读写本地阅读库的接口，分别负责读取、变更和监听。
+ * 读写阅读库的接口，分别负责读取、变更和监听。
  */
 export interface ReadingLibraryRepository {
   /**
@@ -159,15 +168,16 @@ export interface ReadingLibraryRepository {
    * 执行指定变更并返回写入后的阅读库。
    *
    * @param change 要按顺序写入的阅读库变更。
+   * @param changedAt 操作发生的时间戳，单位为毫秒。
    * @return 完成写入后的阅读库。
    * @throws 无法读取现有记录或持久化变更时抛出。
    */
-  apply(change: ReadingLibraryChange): Promise<ReadingLibrary>;
+  apply(change: ReadingLibraryChange, changedAt?: number): Promise<ReadingLibrary>;
   /**
    * 订阅其他界面发来的存储变更，并返回解除订阅方法。
    *
    * @param onChange 其他窗口写入记录时运行的回调。
    * @return 用于解除订阅的函数。
    */
-  subscribe?(onChange: () => void): () => void;
+  subscribe?(onChange: (library?: ReadingLibrary) => void): () => void;
 }

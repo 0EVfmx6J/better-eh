@@ -6,10 +6,11 @@ import type { CompleteTags, TagCompletion } from "@better-eh/core";
 import { useSearchHistoryStore } from "../stores/search-history";
 import { useTagDirectoryStore } from "../stores/tag-directory";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
+import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 
 const { directory, loading, failed } = storeToRefs(useTagDirectoryStore());
 const searchHistory = useSearchHistoryStore();
-const { recent } = storeToRefs(searchHistory);
+const { recent, error: historyError, clearing } = storeToRefs(searchHistory);
 const props = defineProps<{
   /**
    * 异步补全标签，信号取消后可停止查询。
@@ -160,8 +161,9 @@ async function closeClearHistory(): Promise<void> {
 }
 
 async function clearHistory(): Promise<void> {
-  searchHistory.clear();
-  await closeClearHistory();
+  if (await searchHistory.clear()) {
+    await closeClearHistory();
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -180,7 +182,7 @@ function onKeydown(event: KeyboardEvent): void {
     activeIndex.value = current < 0 && step < 0 ? count - 1 : (current + step + count) % count;
     list.value?.children[activeIndex.value]?.scrollIntoView({ block: "nearest" });
   } else if (event.key === "Enter") {
-    const term = historyOptions.value[activeIndex.value];
+    const term = historyOptions.value[activeIndex.value]?.term;
     if (term) {
       event.preventDefault();
       emit("selectHistory", term);
@@ -270,7 +272,7 @@ function submit(): void {
       </div>
       <ul :id="listId" ref="list" class="m-0 list-none p-0" role="listbox" aria-label="最近搜索">
         <li
-          v-for="(term, index) in historyOptions"
+          v-for="({ term, sourceDevice }, index) in historyOptions"
           :id="listId + '-' + index"
           :key="term"
           role="option"
@@ -279,7 +281,8 @@ function submit(): void {
           @click="emit('selectHistory', term)"
         >
           <span class="flex items-center gap-2.5">
-            <History :size="16" class="shrink-0 text-muted" aria-hidden="true" />
+            <DeviceSourceIcon v-if="sourceDevice" class="shrink-0 text-muted" :device="sourceDevice" />
+            <History v-else :size="16" class="shrink-0 text-muted" aria-hidden="true" />
             <span>{{ term }}</span>
           </span>
         </li>
@@ -310,14 +313,15 @@ function submit(): void {
       <p role="status">{{ loading ? "正在加载标签词库…" : "标签词库加载失败" }}</p>
       <button v-if="failed && !loading" class="pill" type="button" @mousedown.prevent @click="retryTags">重试</button>
     </div>
-    <p v-else-if="!query.trim() && !recent.length" class="px-2.5 pt-5 text-muted">还没有搜索记录</p>
+    <p v-else-if="!query.trim() && !recent.length && !historyError" class="px-2.5 pt-5 text-muted">还没有搜索记录</p>
+    <p v-if="historyError && !confirmClearHistory" class="px-2.5 pt-2 text-muted" role="status">{{ historyError }}</p>
     <ConfirmationDialog
       v-if="confirmClearHistory"
       title="清空搜索历史？"
       message="将删除所有最近的搜索记录。"
       confirm-label="清空"
-      :busy="false"
-      error=""
+      :busy="clearing"
+      :error="historyError"
       @cancel="closeClearHistory"
       @confirm="clearHistory"
     />

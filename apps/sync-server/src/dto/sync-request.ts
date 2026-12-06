@@ -1,0 +1,87 @@
+import { z } from "zod";
+import type { ReadingHistoryEntry, ReadLaterEntry, SyncChange } from "@better-eh/core";
+
+const sites = ["e-hentai.org", "exhentai.org", "nhentai.net"] as const;
+
+// 允许使用浏览器跨域请求的 Better EH 站点。
+export const siteOrigins = sites.map((site) => `https://${site}`);
+
+const revision = z.number().int().nonnegative();
+const timestamp = z.number().int().nonnegative().max(8_640_000_000_000_000);
+const term = z.string().trim().min(1).max(1_024);
+const sourceDevice = z.enum(["desktop", "mobile"]).optional();
+const webUrl = z
+  .string()
+  .max(2_048)
+  .refine((value) => {
+    const url = URL.parse(value);
+    return url && /^https?:$/.test(url.protocol) && !url.username && !url.password;
+  }, "Expected an HTTP or HTTPS URL without credentials");
+
+const gallery = z.object({
+  href: webUrl,
+  title: z.string().max(2_048),
+  cover: webUrl.optional(),
+  pages: z.number().int().nonnegative(),
+});
+
+const historyEntry = z.object({
+  gallery,
+  visitedAt: timestamp,
+  sourceDevice,
+  progress: z.object({ href: webUrl, index: z.number().int().positive() }).optional(),
+}) satisfies z.ZodType<ReadingHistoryEntry>;
+
+const laterEntry = z.object({ gallery, savedAt: timestamp, sourceDevice }) satisfies z.ZodType<ReadLaterEntry>;
+const change = z.object({ id: z.uuid(), baseRevision: revision });
+const put = change.extend({ initial: z.boolean().optional() });
+
+const changes = z.discriminatedUnion("type", [
+  put.extend({ type: z.literal("put-search"), term, searchedAt: timestamp, sourceDevice }),
+  change.extend({ type: z.literal("clear-search") }),
+  put.extend({ type: z.literal("put-history"), entry: historyEntry }),
+  change.extend({ type: z.literal("delete-history"), href: webUrl }),
+  put.extend({ type: z.literal("put-later"), entry: laterEntry }),
+  change.extend({ type: z.literal("delete-later"), href: webUrl }),
+]) satisfies z.ZodType<SyncChange>;
+
+function getSiteLinks(change: z.infer<typeof changes>): string[] {
+  switch (change.type) {
+    case "put-history":
+      return change.entry.progress
+        ? [change.entry.gallery.href, change.entry.progress.href]
+        : [change.entry.gallery.href];
+    case "put-later":
+      return [change.entry.gallery.href];
+    case "delete-history":
+    case "delete-later":
+      return [change.href];
+    default:
+      return [];
+  }
+}
+
+// 校验同步请求、游标与站内地址。
+export const syncRequestSchema = z
+  .object({
+    site: z.enum(sites),
+    cursor: revision,
+    changes: z.array(changes).max(100),
+  })
+  .superRefine(({ site, cursor, changes }, context) => {
+    const ids = new Set<string>();
+    for (const [index, change] of changes.entries()) {
+      if (
+        ids.has(change.id) ||
+        change.baseRevision > cursor ||
+        getSiteLinks(change).some((link) => URL.parse(link)?.origin !== `https://${site}`)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["changes", index],
+          message: "Expected a unique id, a base revision within the cursor and links from the selected site",
+        });
+      }
+      ids.add(change.id);
+    }
+  });

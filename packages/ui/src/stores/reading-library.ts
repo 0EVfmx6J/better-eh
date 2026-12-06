@@ -3,9 +3,9 @@ import { computed, onScopeDispose, shallowRef } from "vue";
 import type { ReadingLibrary, ReadingLibraryChange, ReadingLibraryRepository } from "@better-eh/core";
 
 /**
- * 为界面提供本地阅读库和读写状态。
+ * 为界面提供阅读库和读写状态。
  *
- * @return 当前 Pinia 实例中的本地阅读库状态和操作。
+ * @return 当前 Pinia 实例中的阅读库状态和操作。
  */
 export const useReadingLibraryStore = defineStore("reading-library", () => {
   const library = shallowRef<ReadingLibrary>({ history: [], later: [] });
@@ -26,8 +26,8 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
       return;
     }
     repository = source;
-    unsubscribe = source.subscribe?.(() => {
-      void enqueue(() => source.read(), "无法读取浏览器中的阅读记录。");
+    unsubscribe = source.subscribe?.((updated) => {
+      void enqueue(() => (updated ? Promise.resolve(updated) : source.read()), "无法读取阅读记录。");
     });
     void readLibrary();
   }
@@ -38,8 +38,9 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
       try {
         library.value = await read();
         return true;
-      } catch {
-        libraryError.value = error;
+      } catch (reason) {
+        libraryError.value =
+          reason instanceof Error && !["TypeError", "AbortError"].includes(reason.name) ? reason.message : error;
         return false;
       }
     });
@@ -55,7 +56,7 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     loadingLibrary.value = true;
     libraryError.value = "";
     try {
-      await enqueue(() => source.read(), "无法读取浏览器中的阅读记录。");
+      await enqueue(() => source.read(), "无法读取阅读记录。");
     } finally {
       loadingLibrary.value = false;
     }
@@ -66,8 +67,9 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     if (!source) {
       return false;
     }
+    const changedAt = Date.now();
     if (change.type === "visit") {
-      return enqueue(() => source.apply(change), "无法保存浏览历史。");
+      return enqueue(() => source.apply(change, changedAt), "无法保存浏览历史。");
     }
     if (savingLibrary.value) {
       return false;
@@ -75,7 +77,7 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     savingLibrary.value = true;
     libraryError.value = "";
     try {
-      return await enqueue(() => source.apply(change), "无法保存阅读记录，请检查浏览器存储后重试。");
+      return await enqueue(() => source.apply(change, changedAt), "无法保存阅读记录，请重试。");
     } finally {
       savingLibrary.value = false;
     }

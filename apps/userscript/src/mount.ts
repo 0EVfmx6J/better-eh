@@ -1,8 +1,7 @@
 import { createPinia, disposePinia } from "pinia";
 import { createApp, shallowRef } from "vue";
-import type { SiteAdapter, SitePage } from "@better-eh/core";
-import { BetterEhApp } from "@better-eh/ui";
-import { createBrowserReadingLibrary } from "./browser-reading-library";
+import type { SiteAdapter, SitePage, StorageAdapter } from "@better-eh/core";
+import { BetterEhApp, type SyncSettingsControls } from "@better-eh/ui";
 import styles from "@better-eh/ui/style.css?inline";
 
 /**
@@ -12,7 +11,9 @@ import styles from "@better-eh/ui/style.css?inline";
  * @param adapter 当前站点使用的适配器。
  * @param initialPage 挂载时已解析好的首屏数据。
  * @param url 站点解析、导航或命令对应的页面地址。
+ * @param storage 调用方选好的历史记录与阅读库存储适配器。
  * @param nativeLink 将页面地址转换成可以显示原站的链接。
+ * @param syncSettings 同步设置页面可用的配置操作。
  * @return 已经挂载的视图控制器，可以切换活动状态或卸载。
  */
 export function mount(
@@ -20,7 +21,9 @@ export function mount(
   adapter: SiteAdapter,
   initialPage: SitePage,
   url: URL,
+  storage: StorageAdapter,
   nativeLink?: (href: string) => string,
+  syncSettings?: SyncSettingsControls,
 ) {
   const viewActive = shallowRef(true);
   const openingNative = shallowRef(false);
@@ -36,7 +39,8 @@ export function mount(
     nativeLink,
     viewActive,
     openingNative,
-    readingLibraryRepository: createBrowserReadingLibrary(window),
+    storage,
+    syncSettings,
   });
   const pinia = createPinia();
   app.use(pinia);

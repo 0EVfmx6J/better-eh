@@ -2,8 +2,14 @@
   "name": "@better-eh/core",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./history": "./src/history.ts",
+    "./sync-crypto": "./src/sync-crypto.ts"
+  },
   "dependencies": {
+    "@hpke/core": "catalog:",
+    "@hpke/dhkem-x25519": "catalog:",
     "es-toolkit": "catalog:"
   }
 }

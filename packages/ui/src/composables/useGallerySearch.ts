@@ -64,7 +64,7 @@ export function useGallerySearch(
   });
   const tagInSearch = computed(() => remainingTerms.value !== undefined);
   const tags = useTagDirectoryStore();
-  const { remember } = useSearchHistoryStore();
+  const { remember, refresh } = useSearchHistoryStore();
 
   function watchSearchContext() {
     watch(currentUrl, () => {
@@ -159,6 +159,7 @@ export function useGallerySearch(
 
   function openSearch(): void {
     searchOpen.value = true;
+    void refresh();
   }
 
   async function closeSearch(restoreFocus = true): Promise<void> {

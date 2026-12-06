@@ -2,6 +2,7 @@ import { computed } from "vue";
 import type { SiteAdapter, SiteNavigationItem } from "@better-eh/core";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { librarySections, libraryUrl } from "../utils/reading-library-route";
+import { syncSettingsUrl } from "../utils/sync-settings-route";
 import type { useGalleryLibrary } from "./useGalleryLibrary";
 import type { useNavigation } from "./useNavigation";
 import type { useReader } from "./useReader";
@@ -16,6 +17,7 @@ import type { useReader } from "./useReader";
  * @param getNativeLink 取得将站内地址转换成原站入口的函数。
  * @param readLibrary 要求本地阅读库重新从持久化存储读取。
  * @param activate 拦截普通点击并在应用内打开目标地址。
+ * @param canConfigureSync 当前设备是否支持保存同步设置。
  * @return 站点链接与页面导航操作。
  */
 export function useAppRouting(
@@ -26,6 +28,7 @@ export function useAppRouting(
   getNativeLink: () => ((href: string) => string) | undefined,
   readLibrary: () => Promise<void>,
   activate: (event: MouseEvent, url: string | undefined) => void,
+  canConfigureSync: () => boolean,
 ) {
   const { page, currentUrl, readNavigationState, readingQueue, navigate, activeReader: reader } = navigation;
   const { readerFrames, activeFramePosition } = readerUi;
@@ -36,7 +39,7 @@ export function useAppRouting(
     const activeUrl = computed(() => new URL(currentUrl.value));
     const home = computed(() => adapter.home(activeUrl.value));
     const nativeHref = computed(() =>
-      page.value.kind === "library"
+      page.value.kind === "library" || page.value.kind === "sync-settings"
         ? undefined
         : getNativeLink()?.(readerFrames.value[activeFramePosition.value]?.href ?? currentUrl.value),
     );
@@ -50,6 +53,7 @@ export function useAppRouting(
         ),
         { id: "history", label: librarySections.history, href: libraryUrl(home.value, "history") },
         { id: "later", label: librarySections.later, href: libraryUrl(home.value, "later") },
+        ...(canConfigureSync() ? [{ id: "sync-settings", label: "同步设置", href: syncSettingsUrl(home.value) }] : []),
       ];
     });
     const galleryReadHref = computed(() => {
@@ -65,6 +69,10 @@ export function useAppRouting(
     });
     const back = computed(() => {
       const current = page.value;
+      if (current.kind === "sync-settings") {
+        const previous = readNavigationState()?.previousUrl;
+        return { href: previous ?? home.value, label: "返回", useHistory: Boolean(previous) };
+      }
       if (current.kind !== "reader" && current.kind !== "gallery") {
         return undefined;
       }

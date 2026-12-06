@@ -7,9 +7,9 @@ import type {
   ReadingProgress,
   ReadLaterEntry,
 } from "@better-eh/core";
+import { mergeReadingGallery, mergeReadingHistory, partitionRecent } from "@better-eh/core/history";
 
 const storageKey = "better-eh-reading-library-v1";
-const historyLimit = 500;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -53,29 +53,19 @@ function isProgress(value: unknown, origin: string): value is ReadingProgress {
   );
 }
 
-function mergeGallery(gallery: ReadingGallery, previous?: ReadingGallery): ReadingGallery {
-  // 阅读页不一定带封面和总页数，尽量保留详情页已经提供的数据。
-  return {
-    ...gallery,
-    cover: gallery.cover ?? previous?.cover,
-    pages: gallery.pages || previous?.pages || 0,
-  };
-}
-
 function applyChange(library: ReadingLibrary, change: ReadingLibraryChange): ReadingLibrary {
   switch (change.type) {
     case "visit": {
       const href = change.gallery.href;
       const old = library.history.find((entry) => entry.gallery.href === href);
-      const recent = {
-        gallery: mergeGallery(change.gallery, old?.gallery),
-        visitedAt: Date.now(),
-        // 只打开详情页也算一次浏览，但不应抹掉上次读到的页码。
-        progress: change.progress ?? old?.progress,
-      };
+      const recent = mergeReadingHistory(
+        { gallery: change.gallery, visitedAt: Date.now(), progress: change.progress },
+        old,
+      );
+      const ordered = [recent, ...library.history.filter((entry) => entry.gallery.href !== href)];
       return {
         ...library,
-        history: [recent, ...library.history.filter((entry) => entry.gallery.href !== href)].slice(0, historyLimit),
+        history: partitionRecent("history", ordered).retained,
       };
     }
     case "save-for-later":
@@ -90,7 +80,7 @@ function applyChange(library: ReadingLibrary, change: ReadingLibraryChange): Rea
           continue;
         }
         savedHrefs.add(gallery.href);
-        added.push({ gallery: mergeGallery(gallery, historyByHref.get(gallery.href)), savedAt });
+        added.push({ gallery: mergeReadingGallery(gallery, historyByHref.get(gallery.href)), savedAt });
       }
       return added.length ? { ...library, later: added.concat(library.later) } : library;
     }

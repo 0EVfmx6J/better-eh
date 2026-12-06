@@ -17,9 +17,11 @@ export function useAppScroll(
   desktopNavigation: Readonly<Ref<boolean>>,
   busy: Readonly<Ref<boolean>>,
 ) {
-  const refreshBlocked = computed(() => Boolean(pending.value || savingTags.value));
+  const refreshBlocked = computed(
+    () => page.value.kind === "sync-settings" || Boolean(pending.value || savingTags.value),
+  );
   const pullRefreshBlocked = computed(() => refreshBlocked.value || hasPrevious.value || loadingPrevious.value);
-  const virtual = computed(() => page.value.kind !== "tags");
+  const virtual = computed(() => page.value.kind !== "tags" && page.value.kind !== "sync-settings");
   const scrollItemKeys = computed(() => {
     const current = page.value;
     if (current.kind === "catalog") {

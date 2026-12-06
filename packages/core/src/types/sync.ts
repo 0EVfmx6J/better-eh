@@ -1,0 +1,104 @@
+import type { ReadingHistoryEntry, ReadLaterEntry } from "./reading-library";
+import type { SyncDevice } from "./sync-device";
+
+// 同步接口接受的单条数据操作。
+export type SyncMutation =
+  | {
+      // 保存一次搜索。
+      type: "put-search";
+      // 用户提交的搜索词。
+      term: string;
+      // 操作实际发生的时间。
+      searchedAt: number;
+      // 发起本次搜索的设备类型。
+      sourceDevice?: SyncDevice;
+      // 本次操作是否来自首次导入。
+      initial?: boolean;
+    }
+  | {
+      // 清空搜索历史。
+      type: "clear-search";
+    }
+  | {
+      // 保存一次画廊访问及可选的续读进度。
+      type: "put-history";
+      // 画廊、访问时间及续读页码。
+      entry: ReadingHistoryEntry;
+      // 本次操作是否来自首次导入。
+      initial?: boolean;
+    }
+  | {
+      // 从历史移除画廊及续读进度。
+      type: "delete-history";
+      // 要移除的画廊地址。
+      href: string;
+    }
+  | {
+      // 将画廊加入稍后阅读。
+      type: "put-later";
+      // 画廊及加入时间。
+      entry: ReadLaterEntry;
+      // 本次操作是否来自首次导入。
+      initial?: boolean;
+    }
+  | {
+      // 从稍后阅读移除画廊。
+      type: "delete-later";
+      // 要移除的画廊地址。
+      href: string;
+    };
+
+// 带重试标识及客户端所见版本的操作。
+export type SyncChange = SyncMutation & {
+  // 本次操作的 UUID。
+  id: string;
+  // 发起操作时已应用的版本。
+  baseRevision: number;
+};
+
+// 同步数据在站点内所属的集合。
+export type SyncCollection = "search" | "history" | "later";
+
+interface SearchEntry {
+  // 关键词最后一次搜索的时间。
+  searchedAt: number;
+  // 最近一次搜索的设备类型。
+  sourceDevice?: SyncDevice;
+}
+
+// 同步记录的内容，空值表示删除或清空。
+export type SyncEntry = SearchEntry | ReadingHistoryEntry | ReadLaterEntry | null;
+
+// 在当前站点内可以按版本重放的一条记录。
+export interface SyncRecord {
+  // 搜索词或画廊地址，空字符串表示清空搜索历史。
+  key: string;
+  // 记录所属的数据集合。
+  collection: SyncCollection;
+  // 记录内容，空值表示删除。
+  entry: SyncEntry;
+  // 记录的最后一次变更在当前站点的版本。
+  revision: number;
+}
+
+// 上传变更的处理状态。
+export type SyncOutcome = "applied" | "conflict";
+
+interface ChangeOutcome {
+  // 客户端发送的操作编号。
+  id: string;
+  // 该操作的处理结果。
+  status: SyncOutcome;
+}
+
+// 同步操作结果及从当前游标开始的一页变更。
+export interface SyncResponse {
+  // 应用本页变更后可保存的游标。
+  cursor: number;
+  // 是否还有下一页。
+  hasMore: boolean;
+  // 按版本递增的变更记录。
+  records: SyncRecord[];
+  // 按上传顺序返回各操作的结果。
+  outcomes: ChangeOutcome[];
+}

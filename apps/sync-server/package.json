@@ -1,0 +1,32 @@
+{
+  "name": "@better-eh/sync-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "pnpm run build && node dist/src/main.js",
+    "pair": "pnpm run build && node dist/src/pair.js",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test \"dist/test/*.test.js\""
+  },
+  "dependencies": {
+    "@better-eh/core": "workspace:*",
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-fastify": "catalog:",
+    "better-sqlite3": "catalog:",
+    "drizzle-orm": "catalog:",
+    "fastify": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { usePreferredReducedMotion } from "@vueuse/core";
 import { storeToRefs } from "pinia";
-import { computed, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from "vue";
-import type { ReadingLibraryRepository, SiteAdapter, SitePage } from "@better-eh/core";
+import { computed, onMounted, onUnmounted, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from "vue";
+import type { SiteAdapter, SitePage, StorageAdapter } from "@better-eh/core";
 import AppGalleryOverlays from "./components/AppGalleryOverlays.vue";
 import AppNavigation from "./components/AppNavigation.vue";
 import AppPageContent from "./components/AppPageContent.vue";
@@ -11,6 +11,7 @@ import BackToTopButton from "./components/BackToTopButton.vue";
 import InfiniteScroll from "./components/InfiniteScroll.vue";
 import LoadingSpinner from "./components/LoadingSpinner.vue";
 import PageLinks from "./components/PageLinks.vue";
+import type { SyncSettingsControls } from "./components/types/sync-settings";
 import { useAppRouting } from "./composables/useAppRouting";
 import { useAppScroll } from "./composables/useAppScroll";
 import { useGalleryLibrary } from "./composables/useGalleryLibrary";
@@ -19,6 +20,7 @@ import { useNavigation } from "./composables/useNavigation";
 import { useReader } from "./composables/useReader";
 import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
+import { useSearchHistoryStore } from "./stores/search-history";
 import { galleryViewportKey } from "./utils/gallery-scroll";
 import { isPrimaryClick } from "./utils/is-primary-click";
 
@@ -48,9 +50,13 @@ const props = defineProps<{
    */
   openingNative?: ShallowRef<boolean>;
   /**
-   * 负责保存和读取本地阅读记录的实现。
+   * 提供搜索历史和阅读库的存储适配器。
    */
-  readingLibraryRepository: ReadingLibraryRepository;
+  storage: StorageAdapter;
+  /**
+   * 当前设备提供的同步设置操作。
+   */
+  syncSettings?: SyncSettingsControls;
 }>();
 const scroll = useTemplateRef("scroll");
 const app = computed(() => scroll.value?.viewport ?? null);
@@ -83,9 +89,21 @@ const {
 } = navigation;
 const { theme, desktopNavigation } = storeToRefs(usePreferencesStore());
 const readingLibrary = useReadingLibraryStore();
-readingLibrary.initialize(props.readingLibraryRepository);
+readingLibrary.initialize(props.storage.readingLibrary);
 const { loadingLibrary, bookmarksBusy } = storeToRefs(readingLibrary);
 const { readLibrary } = readingLibrary;
+useSearchHistoryStore().initialize(props.storage.searchHistory);
+onMounted(() => document.addEventListener("visibilitychange", refreshLibraryWhenVisible));
+onUnmounted(() => document.removeEventListener("visibilitychange", refreshLibraryWhenVisible));
+watch(
+  () => page.value.kind,
+  (kind) => {
+    if (kind === "library") {
+      void readLibrary();
+    }
+  },
+);
+watch(() => props.viewActive?.value, refreshLibraryWhenVisible);
 const motion = usePreferredReducedMotion();
 const reducedMotion = computed(() => motion.value === "reduce");
 const compactSearch = computed(() => !desktopNavigation.value);
@@ -139,9 +157,16 @@ const routing = useAppRouting(
   () => props.nativeLink,
   readLibrary,
   activate,
+  () => Boolean(props.syncSettings),
 );
 const { home, navigationItems, refreshFromTop } = routing;
 const libraryRefreshing = computed(() => page.value.kind === "library" && loadingLibrary.value);
+
+function refreshLibraryWhenVisible(): void {
+  if (document.visibilityState === "visible" && props.viewActive?.value !== false) {
+    void readLibrary();
+  }
+}
 
 function activate(event: MouseEvent, url: string | undefined) {
   if (!url || !isPrimaryClick(event)) {
@@ -215,6 +240,7 @@ function activate(event: MouseEvent, url: string | undefined) {
         :library="galleryLibrary"
         :reader-ui="readerUi"
         :gallery-search="gallerySearch"
+        :sync-settings="syncSettings"
         :viewport="viewport"
         :preserve-edge-position="preserveEdgePosition"
         :native-link="nativeLink"

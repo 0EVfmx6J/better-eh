@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Bookmark,
   Compass,
+  Cloud,
   Download,
   Eye,
   Flame,
@@ -45,6 +46,7 @@ const icons: Record<string, Component> = {
   tags: Tags,
   history: History,
   later: Bookmark,
+  "sync-settings": Cloud,
 };
 
 function isCurrent(href: string, currentUrl: URL): boolean {

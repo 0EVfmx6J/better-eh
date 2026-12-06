@@ -10,7 +10,9 @@ import CatalogPage from "./CatalogPage.vue";
 import GalleryDetail from "./GalleryDetail.vue";
 import ReaderPages from "./ReaderPages.vue";
 import ReadingLibraryPage from "./ReadingLibraryPage.vue";
+import SyncSettingsPage from "./SyncSettingsPage.vue";
 import TagsPanel from "./TagsPanel.vue";
+import type { SyncSettingsControls } from "./types/sync-settings";
 
 const props = defineProps<{
   /**
@@ -85,6 +87,10 @@ const props = defineProps<{
    * 详情页的标签选择状态和点击处理。
    */
   gallerySearch: Pick<ReturnType<typeof useGallerySearch>, "tagSearch" | "openTagSearch">;
+  /**
+   * 当前设备提供的同步设置操作。
+   */
+  syncSettings?: SyncSettingsControls;
   /**
    * 外层滚动组件提供的实际视口。
    */
@@ -234,6 +240,8 @@ const { libraryError, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
     @remove="(change, event, title) => requestRemoval(change, event.currentTarget, title)"
     @read-all="readAll"
   />
+
+  <SyncSettingsPage v-else-if="page.kind === 'sync-settings'" :settings="syncSettings" />
 
   <ReaderPages
     v-else

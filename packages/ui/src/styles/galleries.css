@@ -235,6 +235,17 @@
   color: #fff;
   @apply text-[11px] tabular-nums;
 }
+.card-device-source {
+  @apply absolute grid h-7 w-7 place-items-center rounded-[6px];
+  inset-block-start: 5px;
+  inset-inline-start: 5px;
+  background: #101010e8;
+  color: #fff;
+}
+.gallery-card:has(> .card-selector) .card-device-source {
+  inset-inline-start: auto;
+  inset-inline-end: 5px;
+}
 .card-meta {
   @apply min-w-0;
   padding: 11px 12px 13px;

@@ -71,7 +71,7 @@ export default defineConfig(({ mode }) => {
           match: [...ehMatchPatterns, ...nhMatchPatterns],
           "run-at": "document-end",
           noframes: true,
-          grant: "none",
+          grant: ["GM.getValue", "GM.setValue"],
         },
         build: {
           fileName,

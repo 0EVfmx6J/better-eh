@@ -2,16 +2,23 @@
   setup
   lang="ts"
   generic="
-    Item extends ReadingGallery & { category?: string; posted?: string; recordedAt?: number; progressIndex?: number }
+    Item extends ReadingGallery & {
+      category?: string;
+      posted?: string;
+      recordedAt?: number;
+      progressIndex?: number;
+      sourceDevice?: SyncDevice;
+    }
   "
 >
 import { Grid2X2, Image, List } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
-import type { ReadingGallery } from "@better-eh/core";
+import type { ReadingGallery, SyncDevice } from "@better-eh/core";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
 import { usePreferencesStore } from "../stores/preferences";
 import ActionButton from "./ActionButton.vue";
+import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 import GalleryRows from "./GalleryRows.vue";
 
 const props = defineProps<{
@@ -221,6 +228,7 @@ function toggleAll(): void {
             <div class="poster">
               <img v-if="item.cover" :src="item.cover" alt="" loading="lazy" decoding="async" />
               <Image v-else :size="24" class="muted" aria-hidden="true" />
+              <DeviceSourceIcon v-if="item.sourceDevice" class="card-device-source" :device="item.sourceDevice" />
               <span v-if="item.progressIndex || item.pages" class="page-count">
                 <template v-if="item.progressIndex && item.pages >= item.progressIndex">
                   {{ item.progressIndex }}/{{ item.pages }} 页

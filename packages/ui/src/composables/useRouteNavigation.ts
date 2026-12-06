@@ -306,7 +306,13 @@ export function useRouteNavigation(
       cancelLoadMore();
       pageEntrance?.cancel();
     };
-    onMounted(showPageEntrance);
+    onMounted(() => {
+      const local = localPage(route.currentUrl.value);
+      if (local?.kind === "sync-settings") {
+        document.title = local.title + " · Better EH";
+      }
+      showPageEntrance();
+    });
     onScopeDispose(stopNavigation);
     if (viewActive) {
       watch(viewActive, (visible) => {

@@ -38,7 +38,12 @@ export function createNavigationPager(
     // 向前补内容看的是已加载列表的开头，不能从当前读到的章节推算。
     const leading = prepend ? reader.firstSection.value : undefined;
     const current = leading?.page ?? routePage;
-    if (current.kind === "tags" || current.kind === "library" || (prepend && current.kind !== "reader")) {
+    if (
+      current.kind === "tags" ||
+      current.kind === "library" ||
+      current.kind === "sync-settings" ||
+      (prepend && current.kind !== "reader")
+    ) {
       return;
     }
     const chapter = prepend

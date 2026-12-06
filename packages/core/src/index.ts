@@ -56,6 +56,26 @@ export type * from "./types/reading-library";
  */
 export type { SearchCompletionRange } from "./types/search-query";
 /**
+ * 公开搜索历史的持久化接口。
+ */
+export type { SearchHistoryEntry, SearchHistoryRepository } from "./types/search-history";
+/**
+ * 公开本地与同步存储共同实现的接口。
+ */
+export type { StorageAdapter } from "./types/storage-adapter";
+/**
+ * 公开同步记录的来源设备类型。
+ */
+export type { SyncDevice } from "./types/sync-device";
+/**
+ * 公开同步客户端与服务端共用的协议类型。
+ */
+export type * from "./types/sync";
+/**
+ * 公开解密后的同步响应格式。
+ */
+export type * from "./types/sync-crypto";
+/**
  * 公开站点适配器、通用页面和站内导航所用的类型。
  */
 export type { PageCacheGroup, PageLinks, SiteAdapter, SiteDocument, SiteNavigationItem, SitePage } from "./types/site";

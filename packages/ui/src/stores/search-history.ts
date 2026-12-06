@@ -1,39 +1,71 @@
-import { useLocalStorage } from "@vueuse/core";
 import { defineStore } from "pinia";
-import { computed } from "vue";
-
-const historyLimit = 8;
-const storageKey = "better-eh-search-history";
+import { onScopeDispose, shallowRef } from "vue";
+import type { SearchHistoryEntry, SearchHistoryRepository } from "@better-eh/core";
 
 /**
- * 保存近期搜索记录，并将重复关键词移到最前。
+ * 读取和保存近期搜索记录。
  *
  * @return 当前 Pinia 实例中的近期搜索记录及其维护方法。
  */
 export const useSearchHistoryStore = defineStore("search-history", () => {
-  const stored = useLocalStorage<unknown>(storageKey, [], {
-    serializer: { read: JSON.parse, write: JSON.stringify },
-    writeDefaults: false,
-    flush: "sync",
-  });
-  const recent = computed(() => {
-    if (!Array.isArray(stored.value)) {
-      return [];
+  const recent = shallowRef<SearchHistoryEntry[]>([]);
+  const error = shallowRef("");
+  const clearing = shallowRef(false);
+  let repository: SearchHistoryRepository | undefined;
+  let unsubscribe: (() => void) | undefined;
+  function initialize(source: SearchHistoryRepository): void {
+    unsubscribe?.();
+    repository = source;
+    unsubscribe = source.subscribe?.((entries) => {
+      recent.value = entries;
+    });
+    void refresh();
+  }
+
+  async function update(read: () => Promise<SearchHistoryEntry[]>, failure: string): Promise<boolean> {
+    error.value = "";
+    try {
+      recent.value = await read();
+      return true;
+    } catch {
+      error.value = failure;
+      return false;
     }
-    const terms = stored.value.flatMap((query) => (typeof query === "string" && query.trim() ? [query.trim()] : []));
-    return [...new Set(terms)].slice(0, historyLimit);
-  });
+  }
+
+  async function refresh(): Promise<void> {
+    const source = repository;
+    if (source) {
+      await update(() => source.read(), "无法读取搜索历史。");
+    }
+  }
 
   function remember(query: string): void {
     const term = query.trim();
-    if (term) {
-      stored.value = [term, ...recent.value.filter((item) => item !== term)].slice(0, historyLimit);
+    if (!term) {
+      return;
+    }
+    const source = repository;
+    if (source) {
+      const time = Date.now();
+      void update(() => source.remember(term, time), "无法保存搜索历史。");
     }
   }
 
-  function clear(): void {
-    stored.value = [];
+  async function clear(): Promise<boolean> {
+    const source = repository;
+    if (!source || clearing.value) {
+      return false;
+    }
+    clearing.value = true;
+    try {
+      return await update(() => source.clear(), "无法清空搜索历史，请重试。");
+    } finally {
+      clearing.value = false;
+    }
   }
 
-  return { recent, remember, clear };
+  onScopeDispose(() => unsubscribe?.());
+
+  return { recent, error, clearing, initialize, refresh, remember, clear };
 });

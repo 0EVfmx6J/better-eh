@@ -1,9 +1,11 @@
 import { nativePageFlag as nativeFlag, type SiteAdapter, type SitePage } from "@better-eh/core";
 import { ehAdapter } from "@better-eh/site-eh";
 import { nhAdapter } from "@better-eh/site-nh";
+import { createLocalStorageAdapter } from "@better-eh/storage-local";
 import { mount } from "./mount";
 import { createNativePull, prefersReducedMotion } from "./native-pull";
 import { createDocumentLock, createNativeFrame } from "./native-surface";
+import { initializeSyncSettings } from "./sync-settings";
 
 const rootId = "better-eh-root";
 const pullId = "better-eh-native-pull";
@@ -71,6 +73,7 @@ function install(): void {
   const originalTitle = document.title;
   const originalScrollRestoration = history.scrollRestoration;
   const pull = createNativePull(pullId, resume);
+  const syncSettings = adapter ? initializeSyncSettings(initial.hostname).catch(() => undefined) : undefined;
 
   function rememberMode(original: boolean, url?: URL): void {
     const state = { ...history.state };
@@ -133,6 +136,8 @@ function install(): void {
     const previousRoot = root;
     // 原站仍在同一页时复用增强视图，保住滚动位置和已经加载的阅读内容。
     if (!root || enhancedUrl?.href !== url.href) {
+      const sync = await syncSettings;
+      const storage = sync?.storage ?? createLocalStorageAdapter(window);
       mounted?.unmount();
       root?.remove();
       root = document.createElement("div");
@@ -144,7 +149,7 @@ function install(): void {
         history.replaceState({}, "", url.href);
       }
       rememberMode(false, url);
-      mounted = mount(root, site, page, url, nativeLink);
+      mounted = mount(root, site, page, url, storage, nativeLink, sync?.controls);
       enhancedFocus = undefined;
     } else {
       history.replaceState(enhancedState, "", url.href);

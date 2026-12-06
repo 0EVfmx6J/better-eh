@@ -2,9 +2,21 @@ import type { ReadingGallery, SitePage } from "@better-eh/core";
 import type { LibraryPage } from "./reading-library-route";
 
 /**
- * 当前站点的页面，或脚本本地的阅读库页面。
+ * 当前站点的页面，或脚本提供的本地页面。
  */
-export type Page = SitePage | LibraryPage;
+export type Page =
+  | SitePage
+  | LibraryPage
+  | {
+      /**
+       * 标识脚本内的同步设置页面。
+       */
+      kind: "sync-settings";
+      /**
+       * 显示在页面和浏览器标签栏上的标题。
+       */
+      title: string;
+    };
 
 /**
  * 记录阅读队列包含的画廊和当前章节。

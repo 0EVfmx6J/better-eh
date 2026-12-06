@@ -9,8 +9,8 @@
     "lint": "oxlint --deny-warnings && node scripts/lint-markup.mjs",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
-    "typecheck": "pnpm --filter @better-eh/userscript typecheck",
-    "ci": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run build"
+    "typecheck": "pnpm --filter @better-eh/userscript --filter @better-eh/sync-server typecheck",
+    "ci": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm --filter @better-eh/sync-server test && pnpm run build"
   },
   "devDependencies": {
     "oxfmt": "catalog:",

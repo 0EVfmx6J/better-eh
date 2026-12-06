@@ -61,6 +61,7 @@ const rows = computed(() => {
       ...entry.gallery,
       recordedAt: entry.visitedAt,
       progressIndex: entry.progress?.index,
+      sourceDevice: entry.sourceDevice,
     }));
   }
   return library.value.later.map((entry) => {
@@ -70,6 +71,7 @@ const rows = computed(() => {
       pages: history?.gallery.pages || entry.gallery.pages,
       recordedAt: entry.savedAt,
       progressIndex: history?.progress?.index,
+      sourceDevice: entry.sourceDevice,
     };
   });
 });
