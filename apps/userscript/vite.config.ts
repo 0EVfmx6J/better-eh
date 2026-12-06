@@ -5,6 +5,7 @@ import monkey from "vite-plugin-monkey";
 import { ehMatchPatterns } from "@better-eh/site-eh/metadata";
 import { nhMatchPatterns } from "@better-eh/site-nh/metadata";
 import manifest from "./package.json" with { type: "json" };
+import { originImageHosts } from "./src/load-origin-image.ts";
 
 const attribution = `/*
  * Better EH 将以下依赖和授权说明一起放进单文件用户脚本。
@@ -71,7 +72,8 @@ export default defineConfig(({ mode }) => {
           match: [...ehMatchPatterns, ...nhMatchPatterns],
           "run-at": "document-end",
           noframes: true,
-          grant: ["GM.getValue", "GM.setValue"],
+          grant: ["GM.getValue", "GM.setValue", "GM.xmlHttpRequest"],
+          connect: originImageHosts,
         },
         build: {
           fileName,

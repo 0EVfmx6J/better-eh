@@ -64,6 +64,10 @@ export type { SearchHistoryEntry, SearchHistoryRepository } from "./types/search
  */
 export type { StorageAdapter } from "./types/storage-adapter";
 /**
+ * 公开正文、封面和缩略图读取接口。
+ */
+export type { GalleryImageLoader, OriginImageLoader, ReaderImageLoader } from "./types/reader-image-loader";
+/**
  * 公开同步记录的来源设备类型。
  */
 export type { SyncDevice } from "./types/sync-device";

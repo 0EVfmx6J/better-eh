@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
-import type { ReaderFrame, Thumbnail } from "@better-eh/core";
+import type { ReaderFrame, ReaderImageLoader, Thumbnail } from "@better-eh/core";
 import type { ReaderVirtualizerProps } from "../composables/types/reader-virtualizer";
 import { useReaderPreviews } from "../composables/useReaderPreviews";
 import { useReaderVirtualizer } from "../composables/useReaderVirtualizer";
 import { usePreferencesStore } from "../stores/preferences";
 import LoadingSpinner from "./LoadingSpinner.vue";
+import ReaderFrameImage from "./ReaderFrameImage.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<
@@ -26,6 +27,10 @@ const props = defineProps<
      * 生成切到原站显示时要使用的地址。
      */
     nativeLink?: (href: string) => string;
+    /**
+     * 可选的正文图片缓存读取方法。
+     */
+    loadReaderImage?: ReaderImageLoader;
     /**
      * 按章节和页码加载图片预览所需的缩略图。
      */
@@ -174,18 +179,12 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
         :data-reader-index="frame.index"
         @focusin="focusedPage = frame.href"
       >
-        <ThumbnailTile
-          v-if="preview"
-          :thumb="preview"
-          class="reader-frame-preview pointer-events-none absolute inset-0 opacity-70"
-          fill
-          aria-hidden="true"
-        />
-        <img
+        <ReaderFrameImage
           v-if="!broken"
           :key="frame.image"
           class="reader-page-image relative"
-          :src="frame.image"
+          :frame="frame"
+          :load-image="loadReaderImage"
           :width="width"
           :height="height"
           :style="
@@ -204,8 +203,25 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
               emit('imageError', frame);
             }
           "
+        >
+          <template #preview>
+            <ThumbnailTile
+              v-if="preview"
+              :thumb="preview"
+              class="reader-frame-preview pointer-events-none absolute inset-0 opacity-70"
+              fill
+              aria-hidden="true"
+            />
+          </template>
+        </ReaderFrameImage>
+        <ThumbnailTile
+          v-else-if="preview"
+          :thumb="preview"
+          class="reader-frame-preview pointer-events-none absolute inset-0 opacity-70"
+          fill
+          aria-hidden="true"
         />
-        <div v-else-if="!loading" class="empty frame-error relative mx-4 mt-4 self-start">
+        <div v-if="broken && !loading" class="empty frame-error relative mx-4 mt-4 self-start">
           <p role="status">{{ imageRetryErrors.get(frame.href) ?? "图片加载失败。" }}</p>
           <div class="flex flex-wrap gap-x-2">
             <button class="pill" type="button" @click="emit('retryImage', frame)">重试图片</button>

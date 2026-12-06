@@ -1,3 +1,4 @@
+import type { GalleryImageLoader, ReaderImageLoader } from "./reader-image-loader";
 import type { ReadingLibraryRepository } from "./reading-library";
 import type { SearchHistoryRepository } from "./search-history";
 
@@ -13,4 +14,12 @@ export interface StorageAdapter {
    * 负责浏览历史、阅读进度和稍后阅读。
    */
   readonly readingLibrary: ReadingLibraryRepository;
+  /**
+   * 提供可选的缓存正文图片。
+   */
+  readonly loadReaderImage?: ReaderImageLoader;
+  /**
+   * 提供可选的缓存封面和缩略图。
+   */
+  readonly loadGalleryImage?: GalleryImageLoader;
 }

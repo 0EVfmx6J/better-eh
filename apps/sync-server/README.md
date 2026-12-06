@@ -20,6 +20,9 @@
 
 ```sh
 sudo install -d -m 0700 -o 1000 -g 1000 /data/better-eh
+sudo install -d -m 0700 -o 1000 -g 1000 /data/better-eh/image-cache
+sudo cp -n apps/sync-server/config.example.json /data/better-eh/config.json
+sudo chmod 0644 /data/better-eh/config.json
 docker compose -p better-eh -f apps/sync-server/compose.yaml up -d --build --wait
 docker compose -p better-eh -f apps/sync-server/compose.yaml exec -T sync node dist/src/pair.js
 ```
@@ -35,6 +38,14 @@ sync.example.com {
 ```
 
 通过 `GET /health` 检查 HTTPS 入口。测试环境和正式环境分别生成配对材料。
+
+## 图片缓存
+
+宿主机上的 `/data/better-eh/config.json` 以只读方式挂载到容器。修改 `imageCacheMaxBytes` 后重启容器生效，默认 50 GB（50,000,000,000 字节）。图片保存在挂载目录 `/data/better-eh/image-cache`。写入超出限额时从最早写入的图片开始淘汰，读取图片不会改变淘汰顺序。降低容量后，服务启动时清理超出限额的图片。
+
+脚本启用同步后，正文图、封面图和缩略图共用图片缓存及容量。缓存未命中时，脚本从原站获取图片，单张最多缓存 32 MiB。缩略图拼图按整张图片存储，各格保留原有的裁切位置。图片缓存不可用时，界面会直接显示原站图片。缓存读写通过 `POST /v1/image-cache` 使用同一配对码鉴权，元数据与图片字节均经 HPKE 加密传输。
+
+点击「重试图片」或「加载原图」后，成功显示的图片会写回同一阅读页的缓存，已有条目会被替换。之后再次打开该页时，脚本优先读取恢复后的图片。替换图片保留该条目的淘汰顺序。
 
 ## 本地开发
 

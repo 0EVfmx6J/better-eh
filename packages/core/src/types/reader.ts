@@ -21,6 +21,10 @@ export interface ReaderFrame {
    */
   originalHref?: string;
   /**
+   * 用户点了重试图片或加载原图，先使用这次选定的图源。
+   */
+  recovering?: boolean;
+  /**
    * 宽度，单位为像素。
    */
   width?: number;

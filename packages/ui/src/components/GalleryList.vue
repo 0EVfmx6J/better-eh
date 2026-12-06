@@ -19,6 +19,7 @@ import { provideGalleryResizePosition } from "../composables/provideGalleryResiz
 import { usePreferencesStore } from "../stores/preferences";
 import ActionButton from "./ActionButton.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
+import GalleryCover from "./GalleryCover.vue";
 import GalleryRows from "./GalleryRows.vue";
 
 const props = defineProps<{
@@ -226,7 +227,7 @@ function toggleAll(): void {
             @click="!selecting && emit('navigate', $event, item.href)"
           >
             <div class="poster">
-              <img v-if="item.cover" :src="item.cover" alt="" loading="lazy" decoding="async" />
+              <GalleryCover v-if="item.cover" :image="item.cover" lazy />
               <Image v-else :size="24" class="muted" aria-hidden="true" />
               <DeviceSourceIcon v-if="item.sourceDevice" class="card-device-source" :device="item.sourceDevice" />
               <span v-if="item.progressIndex || item.pages" class="page-count">

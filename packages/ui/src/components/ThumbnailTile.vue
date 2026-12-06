@@ -2,6 +2,7 @@
 import { useElementSize } from "@vueuse/core";
 import { computed, useTemplateRef } from "vue";
 import type { Thumbnail } from "@better-eh/core";
+import { useGalleryImage } from "../composables/useGalleryImage";
 
 const props = defineProps<{
   /**
@@ -15,6 +16,11 @@ const props = defineProps<{
 }>();
 const tile = useTemplateRef("tile");
 const { width, height } = useElementSize(tile);
+const { source, loaded, failed } = useGalleryImage(
+  () => props.thumb.image,
+  tile,
+  () => Boolean(props.fill),
+);
 const crop = computed(() => {
   const sprite = props.thumb.sprite;
   if (!sprite) {
@@ -27,8 +33,6 @@ const crop = computed(() => {
     left: (width.value - sprite.width * scale) / 2 + "px",
     top: (height.value - sprite.height * scale) / 2 + "px",
     transform: "scale(" + scale + ")",
-    backgroundImage: `url("${props.thumb.image}")`,
-    backgroundPosition: sprite.x + "px " + sprite.y + "px",
   };
 });
 </script>
@@ -39,14 +43,27 @@ const crop = computed(() => {
     class="thumbnail-image relative overflow-hidden bg-panel"
     :class="fill ? 'size-full' : 'aspect-[4/5]'"
   >
-    <span v-if="crop" class="thumbnail-sprite absolute origin-top-left bg-no-repeat" :style="crop" />
+    <span v-if="crop" class="thumbnail-sprite absolute origin-top-left overflow-hidden" :style="crop">
+      <img
+        v-if="source && thumb.sprite"
+        class="absolute max-w-none"
+        :src="source"
+        :style="{ left: thumb.sprite.x + 'px', top: thumb.sprite.y + 'px' }"
+        alt=""
+        decoding="async"
+        @load="loaded"
+        @error="failed"
+      />
+    </span>
     <img
       class="size-full object-contain"
       v-else-if="thumb.image"
-      :src="thumb.image"
+      :src="source"
       alt=""
       :loading="fill ? 'eager' : 'lazy'"
       decoding="async"
+      @load="loaded"
+      @error="failed"
     />
     <span v-else class="muted grid h-full place-items-center">{{ thumb.index }}</span>
   </div>

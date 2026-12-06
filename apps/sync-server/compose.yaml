@@ -11,11 +11,25 @@ services:
       - '127.0.0.1:${BETTER_EH_HOST_PORT:-8787}:8787'
     volumes:
       - type: bind
+        source: /data/better-eh/config.json
+        target: /etc/better-eh/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/better-eh/image-cache
+        target: /data/image-cache
+        bind:
+          create_host_path: false
+      - type: bind
         source: /data/better-eh
         target: /data
         bind:
           create_host_path: false
     restart: unless-stopped
+    environment:
+      BETTER_EH_CONFIG_FILE: /etc/better-eh/config.json
+      BETTER_EH_IMAGE_CACHE_DIR: /data/image-cache
     healthcheck:
       test:
         [

@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./history": "./src/history.ts",
+    "./image-cache": "./src/image-cache.ts",
     "./sync-crypto": "./src/sync-crypto.ts"
   },
   "dependencies": {

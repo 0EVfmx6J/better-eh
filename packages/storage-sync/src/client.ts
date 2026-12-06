@@ -2,6 +2,7 @@ import type {
   ReadingLibrary,
   ReadingLibraryChange,
   ReadingLibraryRepository,
+  OriginImageLoader,
   SearchHistoryEntry,
   SearchHistoryRepository,
   StorageAdapter,
@@ -9,6 +10,7 @@ import type {
   SyncMutation,
   SyncRecord,
 } from "@better-eh/core";
+import { createImageCacheLoaders } from "./image-cache";
 import { createSyncTransport } from "./transport";
 
 const requestLimit = 100;
@@ -76,9 +78,15 @@ function readSearch(search: Map<string, SyncRecord>): SearchHistoryEntry[] {
  * @param endpoint 同步接口的完整地址。
  * @param pairingCode 部署者分发给设备的配对码。
  * @param site 当前站点的域名。
+ * @param loadOriginImage 从原站读取图片字节的方法。
  * @return 同步存储适配器及用于验证服务连接的方法。
  */
-export function createSyncStorageAdapter(endpoint: string, pairingCode: string, site: string): SyncStorageAdapter {
+export function createSyncStorageAdapter(
+  endpoint: string,
+  pairingCode: string,
+  site: string,
+  loadOriginImage?: OriginImageLoader,
+): SyncStorageAdapter {
   const requestSync = createSyncTransport(endpoint, pairingCode, site);
   const { userAgent, maxTouchPoints } = navigator;
   // 桌面版 User-Agent 的 iPad 仍支持多点触控。
@@ -191,6 +199,7 @@ export function createSyncStorageAdapter(endpoint: string, pairingCode: string, 
   return {
     searchHistory,
     readingLibrary,
+    ...(loadOriginImage && createImageCacheLoaders(endpoint, pairingCode, loadOriginImage)),
     async checkConnection(): Promise<void> {
       await requestSync(0, []);
     },

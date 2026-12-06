@@ -18,7 +18,9 @@ const lockStyles = `
  */
 export function createDocumentLock(interfaceIds: ReadonlySet<string>) {
   const style = document.createElement("style");
-  style.textContent = lockStyles;
+  const interfaces = Array.from(interfaceIds, (id) => "#" + CSS.escape(id)).join(", ");
+  // inert 只禁用交互。暂停原站布局，避免它在增强界面底下继续加载背景图和懒加载图片。
+  style.textContent = `${lockStyles}\nbody > :not(:is(${interfaces})) { display: none !important; }`;
   const originalViewport = document.querySelector<HTMLMetaElement>("meta[name='viewport']");
   const originalContent = originalViewport?.getAttribute("content");
   const viewport = originalViewport ?? document.createElement("meta");

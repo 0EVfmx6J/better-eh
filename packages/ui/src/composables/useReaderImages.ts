@@ -93,7 +93,10 @@ export function useReaderImages<T extends ReaderFrame>(
     const initial = frames.value.find((item) => item.href === frame.href);
     // 替换图成功加载后才写进缓存，避免下一次打开又读到无效图址。
     if (initial && initial.image !== frame.image) {
-      cache.setReaderImage({ ...frame, ...size });
+      cache.setReaderImage({ ...frame, ...size, recovering: undefined });
+    }
+    if (candidate.recovering) {
+      replacements.delete(frame.href);
     }
   }
 
@@ -106,7 +109,7 @@ export function useReaderImages<T extends ReaderFrame>(
     if (!originalHref || !canRetry(href)) {
       return;
     }
-    replacements.set(href, { ...frame, image: originalHref });
+    replacements.set(href, { ...frame, image: originalHref, recovering: true });
     imageRetryErrors.delete(href);
     brokenImages.delete(href);
   }
@@ -118,9 +121,8 @@ export function useReaderImages<T extends ReaderFrame>(
     }
     imageRetryErrors.delete(href);
     if (!frame.reloadHref) {
-      if (frame.image === frame.originalHref) {
-        replacements.delete(href);
-      }
+      const source = frame.image === frame.originalHref ? frames.value.find((item) => item.href === href) : frame;
+      replacements.set(href, { ...(source ?? frame), recovering: true });
       brokenImages.delete(href);
       return;
     }
@@ -132,7 +134,7 @@ export function useReaderImages<T extends ReaderFrame>(
       if (request.signal.aborted) {
         return;
       }
-      replacements.set(href, replacement);
+      replacements.set(href, { ...replacement, recovering: true });
       brokenImages.delete(href);
     } catch (error) {
       if (!request.signal.aborted) {

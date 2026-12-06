@@ -1,0 +1,70 @@
+import type { OriginImageLoader } from "@better-eh/core";
+import { maxCachedImageBytes } from "@better-eh/core/image-cache";
+
+// 原站图片可能由不同的 CDN 提供。
+export const originImageHosts = ["e-hentai.org", "exhentai.org", "ehgt.org", "hath.network", "nhentai.net"];
+
+function canRequestImage(url: URL): boolean {
+  return (
+    url.protocol === "https:" &&
+    originImageHosts.some((host) => url.hostname === host || url.hostname.endsWith("." + host)) &&
+    !url.username &&
+    !url.password
+  );
+}
+
+/**
+ * 获取原站图片，用于给同步缓存回填。
+ *
+ * @param source 需要回填的图片地址与重试信息。
+ * @param signal 当前图片加载的取消信号。
+ * @return 原站图片数据，无法读取时返回空值。
+ */
+export const loadOriginImage: OriginImageLoader = async (source, signal) => {
+  const url = new URL(source.image);
+  if (!canRequestImage(url) || signal.aborted) {
+    return undefined;
+  }
+  const sameOrigin = url.origin === location.origin;
+  // 原图入口需要站点登录状态，也可能跳转到图片 CDN。
+  if (
+    (sameOrigin && source.image !== source.originalHref) ||
+    typeof GM === "undefined" ||
+    typeof GM.xmlHttpRequest !== "function"
+  ) {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      signal,
+      cache: source.recovering ? "reload" : "default",
+    });
+    return response.ok ? response.blob() : undefined;
+  }
+
+  // 复用 ExHentai 页面直接加载封面时的来源，避免 CDN 拒绝无来源的下载。
+  const headers =
+    location.origin === "https://exhentai.org" && url.hostname === "s.exhentai.org"
+      ? { Referer: "https://exhentai.org/" }
+      : undefined;
+  const request = GM.xmlHttpRequest({
+    method: "GET",
+    url: url.href,
+    responseType: "blob",
+    headers,
+    anonymous: !sameOrigin,
+    nocache: source.recovering,
+    timeout: 10_000,
+    onprogress: (event) => {
+      if (event.loaded > maxCachedImageBytes) {
+        request.abort();
+      }
+    },
+  });
+  const abort = () => request.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    const result = await request;
+    return result.status === 200 ? result.response : undefined;
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+};

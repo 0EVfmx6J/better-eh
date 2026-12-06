@@ -26,6 +26,20 @@ function joinBytes(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+function encodePayload(data: object, bytes?: Uint8Array): Uint8Array<ArrayBuffer> {
+  const json = encoder.encode(JSON.stringify(data));
+  return bytes ? joinBytes(json, new Uint8Array(1), bytes) : json;
+}
+
+function decodePayload(plaintext: ArrayBuffer) {
+  const payload = new Uint8Array(plaintext);
+  // JSON 文本中的空字符总是经过转义，原始零字节可用于分隔图片数据。
+  const boundary = payload.indexOf(0);
+  const json = boundary === -1 ? payload : payload.subarray(0, boundary);
+  const data: unknown = JSON.parse(decoder.decode(json));
+  return { data, bytes: boundary === -1 ? undefined : payload.subarray(boundary + 1) };
+}
+
 /**
  * 将部署配对材料写成一行配对码。
  *
@@ -81,25 +95,30 @@ export function importSyncPrivateKey(bytes: Uint8Array): Promise<CryptoKey> {
  *
  * @param pairingCode 包含源站公钥和访问密钥的配对码。
  * @param payload 待同步的业务数据。
+ * @param bytes 可选的加密图片字节。
  * @return 加密后的请求及用于解密对应响应的方法。
  */
-export async function createSyncRequest(pairingCode: string, payload: object) {
+export async function createSyncRequest(pairingCode: string, payload: object, bytes?: Uint8Array) {
   const { publicKey, accessKey } = parsePairingCode(pairingCode);
   const recipientPublicKey = await suite.kem.deserializePublicKey(publicKey);
   const context = await suite.createSenderContext({ recipientPublicKey, info: requestInfo });
   const enc = new Uint8Array(context.enc);
-  const ciphertext = await context.seal(encoder.encode(JSON.stringify({ accessKey, payload })));
+  const ciphertext = await context.seal(encodePayload({ accessKey, payload }, bytes));
+  async function openResponseWithBytes(response: Uint8Array) {
+    if (response.length < keySize + tagSize) {
+      throw new Error("同步响应密文不完整。");
+    }
+    const nonce = response.subarray(0, keySize);
+    const { key, algorithm } = await responseParameters(context, enc, nonce);
+    const plaintext = await crypto.subtle.decrypt(algorithm, key, new Uint8Array(response.subarray(keySize)));
+    return decodePayload(plaintext);
+  }
   return {
     body: joinBytes(header, enc, new Uint8Array(ciphertext)),
     async openResponse(response: Uint8Array): Promise<unknown> {
-      if (response.length < keySize + tagSize) {
-        throw new Error("同步响应密文不完整。");
-      }
-      const nonce = response.subarray(0, keySize);
-      const { key, algorithm } = await responseParameters(context, enc, nonce);
-      const plaintext = await crypto.subtle.decrypt(algorithm, key, new Uint8Array(response.subarray(keySize)));
-      return JSON.parse(decoder.decode(plaintext));
+      return (await openResponseWithBytes(response)).data;
     },
+    openResponseWithBytes,
   };
 }
 
@@ -119,13 +138,12 @@ export async function openSyncRequest(recipientKey: CryptoKey, body: Uint8Array)
   const enc = body.subarray(header.length, endOfEnc);
   const context = await suite.createRecipientContext({ recipientKey, enc, info: requestInfo });
   const plaintext = await context.open(body.subarray(endOfEnc));
-  const data: unknown = JSON.parse(decoder.decode(plaintext));
   return {
-    data,
-    async sealResponse(response: object): Promise<Uint8Array<ArrayBuffer>> {
+    ...decodePayload(plaintext),
+    async sealResponse(response: object, bytes?: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
       const nonce = crypto.getRandomValues(new Uint8Array(keySize));
       const { key, algorithm } = await responseParameters(context, enc, nonce);
-      const ciphertext = await crypto.subtle.encrypt(algorithm, key, encoder.encode(JSON.stringify(response)));
+      const ciphertext = await crypto.subtle.encrypt(algorithm, key, encodePayload(response, bytes));
       return joinBytes(nonce, new Uint8Array(ciphertext));
     },
   };

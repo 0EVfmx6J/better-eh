@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import type { ReaderImageLoader } from "@better-eh/core";
 import type { useAppRouting } from "../composables/useAppRouting";
 import type { useGalleryLibrary } from "../composables/useGalleryLibrary";
 import type { useGallerySearch } from "../composables/useGallerySearch";
@@ -91,6 +92,10 @@ const props = defineProps<{
    * 当前设备提供的同步设置操作。
    */
   syncSettings?: SyncSettingsControls;
+  /**
+   * 可选的正文图片缓存读取方法。
+   */
+  loadReaderImage?: ReaderImageLoader;
   /**
    * 外层滚动组件提供的实际视口。
    */
@@ -253,6 +258,7 @@ const { libraryError, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
     :preserve-edge-position="preserveEdgePosition"
     :active="active"
     :load-thumbnails="navigation.loadReaderThumbnails"
+    :load-reader-image="loadReaderImage"
     :scroll-top="scrollY"
     :track-position="!pending && !restoringReader"
     :returning-to-top="returningToTop"

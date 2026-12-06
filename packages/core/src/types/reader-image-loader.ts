@@ -1,0 +1,52 @@
+import type { ReaderFrame } from "./reader";
+
+/**
+ * 从原站读取图片数据。
+ *
+ * @param source 要请求的图片地址，以及可选的原图和重试信息。
+ * @param signal 图片加载的取消信号。
+ * @return 原站图片字节或空值。
+ */
+export type OriginImageLoader = (
+  source: Pick<ReaderFrame, "image" | "originalHref" | "recovering">,
+  signal: AbortSignal,
+) => Promise<Blob | undefined>;
+
+/**
+ * 可用于显示的正文图片及可选的缓存写入操作。
+ */
+interface CachedImageResult {
+  /**
+   * 下载或从同步缓存读取的图片。
+   */
+  image: Blob;
+  /**
+   * 浏览器成功显示这张图片后写入缓存。
+   *
+   * @return 触发后台写入，无需等待。
+   */
+  cache?: () => void;
+}
+
+/**
+ * 可选的正文图片读取能力。
+ *
+ * @param frame 需要读取的正文帧。
+ * @param signal 图片加载的取消信号。
+ * @param onOrigin 即将请求原站时调用。
+ * @return 图片数据和显示成功后可调用的回填方法，或回退到原站直连的空值。
+ */
+export type ReaderImageLoader = (
+  frame: ReaderFrame,
+  signal: AbortSignal,
+  onOrigin?: () => void,
+) => Promise<CachedImageResult | undefined>;
+
+/**
+ * 按原站资源地址读取封面或缩略图。
+ *
+ * @param url 图片资源地址。
+ * @param signal 图片加载的取消信号。
+ * @return 图片和可选的回填方法，或回退到原站直连的空值。
+ */
+export type GalleryImageLoader = (url: string, signal: AbortSignal) => Promise<CachedImageResult | undefined>;

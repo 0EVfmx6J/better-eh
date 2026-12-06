@@ -33,6 +33,6 @@ export class SyncEncryptionService {
     if (!timingSafeEqual(this.keys.accessKey, supplied)) {
       return undefined;
     }
-    return { payload, sealResponse: request.sealResponse };
+    return { payload, bytes: request.bytes, sealResponse: request.sealResponse };
   }
 }

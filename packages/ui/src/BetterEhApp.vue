@@ -22,6 +22,7 @@ import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
 import { useSearchHistoryStore } from "./stores/search-history";
 import { galleryViewportKey } from "./utils/gallery-scroll";
+import { galleryImageLoaderKey } from "./utils/galleryImageLoaderKey";
 import { isPrimaryClick } from "./utils/is-primary-click";
 
 const props = defineProps<{
@@ -59,6 +60,9 @@ const props = defineProps<{
   syncSettings?: SyncSettingsControls;
 }>();
 const scroll = useTemplateRef("scroll");
+if (props.storage.loadGalleryImage) {
+  provide(galleryImageLoaderKey, props.storage.loadGalleryImage);
+}
 const app = computed(() => scroll.value?.viewport ?? null);
 const header = useTemplateRef("header");
 const navigation = useNavigation(
@@ -241,6 +245,7 @@ function activate(event: MouseEvent, url: string | undefined) {
         :reader-ui="readerUi"
         :gallery-search="gallerySearch"
         :sync-settings="syncSettings"
+        :load-reader-image="storage.loadReaderImage"
         :viewport="viewport"
         :preserve-edge-position="preserveEdgePosition"
         :native-link="nativeLink"

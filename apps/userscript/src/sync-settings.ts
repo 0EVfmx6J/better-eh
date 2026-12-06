@@ -1,5 +1,6 @@
 import { createSyncStorageAdapter } from "@better-eh/storage-sync";
 import type { SyncSettingsControls } from "@better-eh/ui";
+import { loadOriginImage } from "./load-origin-image";
 import type { SyncSettings } from "./types/sync-settings";
 
 const storageKey = "better-eh-sync-pairing";
@@ -41,7 +42,8 @@ export async function initializeSyncSettings(site: string) {
     return undefined;
   }
   const settings = await GM.getValue<SyncSettings | null>(storageKey, null).catch(() => null);
-  const storage = settings && createSyncStorageAdapter(syncEndpoint(settings.server), settings.pairingCode, site);
+  const storage =
+    settings && createSyncStorageAdapter(syncEndpoint(settings.server), settings.pairingCode, site, loadOriginImage);
   async function verify(address: string, code: string): Promise<SyncSettings> {
     const server = serverUrl(address).href;
     const endpoint = syncEndpoint(server);

@@ -13,6 +13,7 @@ import { useTagDirectoryStore } from "../stores/tag-directory";
 import ActionButton from "./ActionButton.vue";
 import BookmarkButton from "./BookmarkButton.vue";
 import GalleryComments from "./GalleryComments.vue";
+import GalleryCover from "./GalleryCover.vue";
 import GalleryFavoriteButton from "./GalleryFavoriteButton.vue";
 import GalleryRows from "./GalleryRows.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
@@ -153,7 +154,7 @@ const galleryTagGroups = computed(() => {
       </dl>
     </div>
     <div class="detail-media">
-      <div v-if="page.cover" class="detail-cover"><img :src="page.cover" alt="" decoding="async" /></div>
+      <div v-if="page.cover" class="detail-cover"><GalleryCover :image="page.cover" /></div>
       <div class="reading-actions detail-actions">
         <ActionButton
           v-if="galleryProgress"

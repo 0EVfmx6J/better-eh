@@ -30,7 +30,7 @@ export class SyncController {
       throw new UnauthorizedException({ error: "invalid_sync_envelope" });
     }
 
-    const result = syncRequestSchema.safeParse(request.payload);
+    const result = syncRequestSchema.safeParse(request.bytes === undefined ? request.payload : undefined);
     const updated = result.success ? this.syncService.synchronize(result.data) : undefined;
     const response = updated ? { status: 200, data: updated } : { status: result.success ? 409 : 400 };
     return new StreamableFile(await request.sealResponse(response), { type: syncContentType });
