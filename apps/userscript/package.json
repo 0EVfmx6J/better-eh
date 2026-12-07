@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --mode userscript && vite build --mode userscript-min",
+    "build": "vite build --mode userscript",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
+    "rolldown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-monkey": "catalog:",

@@ -12,10 +12,10 @@
 
 ## 安装和使用
 
-两个版本功能相同，任选一个安装。
+两个版本都内嵌运行依赖，任选一个文件即可安装。可读版保留项目代码的函数名和排版，第三方库已压缩。
 
 - [压缩版 better-eh.min.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js)
-- [未压缩版 better-eh.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js)
+- [可读版 better-eh.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js)
 
 - 桌面用 Tampermonkey。装好扩展后，打开上面的链接并点安装。
 - iPhone 或 iPad 用 Userscripts。在 Safari 启用扩展并允许它访问站点，再把下载的脚本放进 Userscripts 的脚本目录。

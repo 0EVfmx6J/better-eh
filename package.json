@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "pnpm --filter @better-eh/userscript dev",
-    "build": "pnpm --filter @better-eh/userscript build",
+    "build": "pnpm --filter @better-eh/userscript build && node scripts/check-userscript-size.mjs",
     "lint": "oxlint --deny-warnings && node scripts/lint-markup.mjs",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",

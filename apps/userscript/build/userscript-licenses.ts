@@ -1,0 +1,152 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
+
+interface StyleNotices {
+  // 参与这份样式的依赖目录。
+  directories: Set<string>;
+  // 从样式语法树移出的原文声明。
+  notices: Set<string>;
+}
+
+function isNotice(text: string): boolean {
+  return (
+    (text.startsWith("!") && !/^!\s*[@#]__(?:PURE|NO_SIDE_EFFECTS)__\s*$/.test(text)) ||
+    /@(?:license|preserve)\b|\bcopyright\b/i.test(text)
+  );
+}
+
+function packageDirectory(id: string): string | undefined {
+  if (!id.startsWith("\0")) {
+    return /^(.+\/node_modules\/(?:@[^/]+\/)?[^/?]+)/.exec(normalizePath(id))?.[1];
+  }
+}
+
+function collectPackageFiles(directories: Set<string>): string[] {
+  const groups = new Map<string, Set<string>>();
+  for (const dir of directories) {
+    const { name, version, license, repository } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    const source = typeof repository === "string" ? repository : repository?.url;
+    const url = source?.replace(/^git\+/, "").replace(/\.git$/, "");
+    const label = [`${name}@${version} (${license})`, url].filter(Boolean).join(" — ");
+    const files = readdirSync(dir, { withFileTypes: true })
+      .filter(
+        (file) => file.isFile() && /^(?:licen[cs]e|copying|notice|copyright(?:notice)?)(?:[._-]|$)/i.test(file.name),
+      )
+      .map((file) => file.name)
+      .sort();
+    if (!files.length) {
+      throw new Error(`无法收集 ${label} 的许可文件：${dir}`);
+    }
+    for (const file of files) {
+      const raw = readFileSync(join(dir, file), "utf8").replaceAll("\r\n", "\n").trim();
+      // 部分 CopyrightNotice.txt 把同一份 LICENSE 包在装饰性注释里。
+      const text = raw.replace(/^\/\*+\n([\s\S]*?)\n\*+\s*\*\/$/, "$1").trim();
+      const names = groups.get(text) ?? new Set<string>();
+      names.add(label);
+      groups.set(text, names);
+    }
+  }
+  return [...groups].map(([text, names]) => [...names].sort().join("\n") + "\n" + text).sort();
+}
+
+function extractScriptNotices(code: string, notices: Set<string>): string {
+  const parsed = parseSync("userscript.js", code);
+  if (parsed.errors.length) {
+    throw new Error(parsed.errors.map((error) => error.message).join("\n"));
+  }
+  const parts: string[] = [];
+  let previous = 0;
+  for (const comment of parsed.comments) {
+    if (isNotice(comment.value)) {
+      notices.add(
+        comment.value
+          .replace(/^[!*]/, "")
+          .replace(/^[ \t]*\*(?: |$)/gm, "")
+          .trim(),
+      );
+      // 保留词法分隔及自动分号插入所需的换行，字符串和模板字面量不参与处理。
+      parts.push(code.slice(previous, comment.start), /[\r\n\u2028\u2029]/.test(comment.value) ? "\n" : " ");
+      previous = comment.end;
+    }
+  }
+  return parts.join("") + code.slice(previous);
+}
+
+/**
+ * 收集打入用户脚本的 JS 和 CSS 依赖的许可文件、附带通知与源码横幅。
+ *
+ * @return 样式编译钩子和生成单文件授权说明的方法。
+ */
+export function userscriptLicenses() {
+  const styles = new Map<string, StyleNotices>();
+  const plugin: Plugin = {
+    name: "better-eh-style-licenses",
+    apply: "build",
+    config() {
+      return {
+        css: {
+          postcss: {
+            plugins: [
+              {
+                postcssPlugin: "better-eh-style-licenses",
+                OnceExit(root, { result }) {
+                  const from = result.opts.from;
+                  if (!from) {
+                    return;
+                  }
+                  const notices = new Set<string>();
+                  const directories = new Set<string>();
+                  root.walkComments((comment) => {
+                    if (isNotice(comment.text)) {
+                      notices.add(comment.text.replace(/^!\s*/, "").trim());
+                      const source = comment.source?.input.file;
+                      const dir = source && packageDirectory(source);
+                      if (dir) {
+                        directories.add(dir);
+                      }
+                      // Tailwind 生成的横幅以项目样式表为来源，从同一目录解析实际使用的包。
+                      if (/^!\s*tailwindcss v/.test(comment.text)) {
+                        directories.add(dirname(createRequire(from).resolve("tailwindcss/package.json")));
+                      }
+                      comment.remove();
+                    }
+                  });
+                  styles.set(normalizePath(from), { notices, directories });
+                },
+              },
+            ],
+          },
+        },
+      };
+    },
+  };
+  function collect(chunks: Rolldown.OutputChunk[], script: string, attribution: string) {
+    const directories = new Set<string>();
+    const notices = new Set<string>();
+    for (const chunk of chunks) {
+      for (const [id, module] of Object.entries(chunk.modules)) {
+        if (module.renderedLength > 0) {
+          const dir = packageDirectory(id);
+          if (dir) {
+            directories.add(dir);
+          }
+          const style = styles.get(normalizePath(id));
+          style?.notices.forEach((text) => notices.add(text));
+          style?.directories.forEach((path) => directories.add(path));
+        }
+      }
+    }
+    const code = extractScriptNotices(script, notices);
+    const sections = [attribution, ...collectPackageFiles(directories), ...[...notices].sort()];
+    const body = sections
+      .join("\n\n")
+      .replaceAll("*/", "* /")
+      .split("\n")
+      .map((line) => (line ? " * " + line : " *"))
+      .join("\n");
+    return { code, header: "/*\n" + body + "\n */" };
+  }
+  return { plugin, collect };
+}
