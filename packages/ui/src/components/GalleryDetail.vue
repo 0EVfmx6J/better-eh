@@ -174,7 +174,7 @@ const galleryTagGroups = computed(() => {
         </ActionButton>
         <BookmarkButton :saved="savedForLater" :busy="bookmarksBusy" @toggle="emit('toggleBookmark', $event)" />
         <GalleryFavoriteButton
-          v-if="page.favorite"
+          v-if="page.favorite || page.favoriteNeedsRefresh"
           :key="page.href"
           :page="page"
           :favorite="page.favorite"

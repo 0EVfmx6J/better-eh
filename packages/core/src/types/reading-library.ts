@@ -157,31 +157,56 @@ export type ReadingLibraryChange =
     }
   | ReadingLibraryRemoval;
 
+// 阅读库三类数据可以各自使用浏览器存储或远端同步。
+export type ReadingLibrarySection = "history" | "progress" | "later";
+
+// 单个画廊操作的回执。未收到回执的请求按原操作编号重试。
+export type ReadingLibraryWriteStatus = "applied" | "conflict" | "unknown" | "unsent" | "failed";
+
+// 一次操作的逐项结果和远端快照状态。
+export interface ReadingLibraryWriteResult {
+  // 画廊地址及其操作回执。
+  items: ReadonlyMap<string, ReadingLibraryWriteStatus>;
+  // 本次写入后未能取全远端更新。
+  refreshFailed?: boolean;
+}
+
 /**
  * 读写阅读库的接口，分别负责读取、变更和监听。
  */
 export interface ReadingLibraryRepository {
   /**
-   * 异步读取当前持久化的阅读库。
+   * 读取本地分区及最近一次已同步的远端分区。
    *
-   * @return 当前持久化的阅读库。
-   * @throws 浏览器存储无法访问或数据无法读取时抛出。
+   * @return 当前可读取的分区内容和本地存储状态。
    */
-  read(): Promise<ReadingLibrary>;
+  read(): Promise<{
+    // 目前可以读取的阅读库状态。
+    library: ReadingLibrary;
+    // 浏览器存储中的数据无法读取。
+    localUnavailable: boolean;
+  }>;
+  // 当前从远端读取的数据分区。
+  remoteSections: readonly ReadingLibrarySection[];
   /**
-   * 执行指定变更并返回写入后的阅读库。
+   * 拉取远端变更，当前已可读取的数据由 read 提供。
+   *
+   * @return 拉取完毕的任务。
+   */
+  refresh?(): Promise<void>;
+  /**
+   * 执行指定变更并返回逐项处理结果。
    *
    * @param change 要按顺序写入的阅读库变更。
    * @param changedAt 操作发生的时间戳，单位为毫秒。
-   * @return 完成写入后的阅读库。
-   * @throws 无法读取现有记录或持久化变更时抛出。
+   * @return 每个画廊的写入结果及远端读取状态。
    */
-  apply(change: ReadingLibraryChange, changedAt?: number): Promise<ReadingLibrary>;
+  apply(change: ReadingLibraryChange, changedAt?: number): Promise<ReadingLibraryWriteResult>;
   /**
    * 订阅其他界面发来的存储变更，并返回解除订阅方法。
    *
-   * @param onChange 其他窗口写入记录时运行的回调。
+   * @param onChange 可读取的本地或远端记录发生变化时运行的回调。
    * @return 用于解除订阅的函数。
    */
-  subscribe?(onChange: (library?: ReadingLibrary) => void): () => void;
+  subscribe(onChange: () => void): () => void;
 }

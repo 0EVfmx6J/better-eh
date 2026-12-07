@@ -1,7 +1,7 @@
 import { useTimeoutFn } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
-import type { ReadingGallery, ReadingLibraryRemoval, SiteAdapter } from "@better-eh/core";
+import type { ReadingGallery, ReadingLibraryRemoval, ReadingLibraryWriteResult, SiteAdapter } from "@better-eh/core";
 import type GalleryActionSheet from "../components/GalleryActionSheet.vue";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import { getBookmarkOrigin } from "../utils/flight-geometry";
@@ -86,6 +86,34 @@ const removalMessages = {
 } satisfies Record<ReadingLibraryRemoval["type"], string>;
 
 /**
+ * 从一次操作的逐项回执生成失败或部分完成的提示。
+ *
+ * @param result 当前操作的回执。
+ * @return 方便用户判断哪些操作需要重试的文字。
+ */
+function writeFeedback(result: ReadingLibraryWriteResult | undefined): string {
+  if (!result?.items.size) {
+    return "操作失败，请重试。";
+  }
+  const statuses = [...result.items.values()];
+  const counts = [
+    ["applied", "已完成"],
+    ["conflict", "存在冲突"],
+    ["unknown", "未确认"],
+    ["unsent", "未发送"],
+    ["failed", "本地保存失败"],
+  ] as const;
+  return (
+    counts
+      .flatMap(([status, label]) => {
+        const count = statuses.filter((value) => value === status).length;
+        return count ? [`${count} 项${label}`] : [];
+      })
+      .join("，") + "。"
+  );
+}
+
+/**
  * 把阅读历史、稍后阅读和删除或批量保存的操作接到画廊界面。
  *
  * @param options 阅读库所需的站点、导航和界面选项，字段说明见 GalleryLibraryOptions。
@@ -119,7 +147,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
   );
   const bookmarkFlight = useBookmarkFlight(app, reducedMotion);
   const pendingRemoval = shallowRef<PendingRemoval>();
-  const removalFailed = shallowRef(false);
+  const removalError = shallowRef("");
   const removalDialog = computed(() => {
     const request = pendingRemoval.value;
     if (!request) {
@@ -292,7 +320,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     const trigger = source instanceof HTMLElement ? source : undefined;
     libraryNotice.value = undefined;
     stopLibraryNotice();
-    removalFailed.value = false;
+    removalError.value = "";
     pendingRemoval.value = { change, trigger, title };
   }
 
@@ -313,13 +341,18 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     if (!request || savingLibrary.value) {
       return;
     }
-    removalFailed.value = false;
-    const saved = await changeLibrary(request.change);
+    removalError.value = "";
+    const result = await changeLibrary(request.change);
     if (pendingRemoval.value !== request) {
       return;
     }
-    if (!saved) {
-      removalFailed.value = true;
+    const hrefs = request.change.type === "remove-many" ? request.change.hrefs : [request.change.href];
+    const remaining = hrefs.filter((href) => result?.items.get(href) !== "applied");
+    if (remaining.length) {
+      removalError.value = writeFeedback(result);
+      if (request.change.type === "remove-many" && remaining.length < hrefs.length) {
+        pendingRemoval.value = { ...request, change: { ...request.change, hrefs: remaining } };
+      }
       return;
     }
     const url = currentUrl.value;
@@ -387,9 +420,11 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
        * 此次操作是否真正增加了新的记录。
        */
       added?: boolean;
+      // 保存失败或部分成功时的逐项反馈。
+      message?: string;
     } = {},
   ): Promise<void> {
-    const { batch, added = saved } = options;
+    const { batch, added = saved, message } = options;
     const flewToSidebar = added && bookmarkFlight.fly(start, bookmarkFlight.sidebarDestination());
     if (flewToSidebar && !batch) {
       return;
@@ -397,7 +432,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
 
     libraryNotice.value = saved
       ? { text: batch ? "所选画廊已在稍后阅读" : "已加入稍后阅读", saved: true }
-      : { text: "保存失败，请重试", failed: true };
+      : { text: message ?? "保存失败，请重试", failed: true };
     const notice = libraryNotice.value;
     startLibraryNotice();
     if (!added || flewToSidebar) {
@@ -428,13 +463,17 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     stopLibraryNotice();
     bookmarkFlight.cancel();
     const url = currentUrl.value;
-    const saved = await changeLibrary({ type: "save-for-later", gallery: { href, title, cover, pages } });
+    const result = await changeLibrary({ type: "save-for-later", gallery: { href, title, cover, pages } });
     if (url === currentUrl.value) {
-      await showBookmarkResult(saved, start);
+      await showBookmarkResult(result?.items.get(href) === "applied", start, { message: writeFeedback(result) });
     }
   }
 
-  async function saveSelectedForLater(items: readonly ReadingGallery[], event: MouseEvent): Promise<void> {
+  async function saveSelectedForLater(
+    items: readonly ReadingGallery[],
+    event: MouseEvent,
+    deselect: (hrefs: readonly string[]) => void,
+  ): Promise<void> {
     if (bookmarksBusy.value || !items.length) {
       return;
     }
@@ -445,10 +484,12 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     bookmarkFlight.cancel();
     const galleries = items.map(({ href, title, cover, pages }) => ({ href: galleryKey(href), title, cover, pages }));
     const hasNewGallery = galleries.some(({ href }) => !savedGalleryUrls.value.has(href));
-    const saved = await changeLibrary({ type: "save-many-for-later", galleries });
+    const result = await changeLibrary({ type: "save-many-for-later", galleries });
+    const completed = items.filter(({ href }) => result?.items.get(galleryKey(href)) === "applied");
     if (url !== currentUrl.value) {
       return;
     }
+    const saved = completed.length === items.length;
     if (saved) {
       selectingGalleries.value = false;
       await nextTick();
@@ -457,7 +498,14 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       }
       app.value?.querySelector<HTMLElement>(".catalog-title h1")?.focus({ preventScroll: true });
     }
-    await showBookmarkResult(saved, start, { batch: true, added: saved && hasNewGallery });
+    if (!saved) {
+      deselect(completed.map(({ href }) => href));
+    }
+    await showBookmarkResult(saved, start, {
+      batch: true,
+      added: saved && hasNewGallery,
+      message: writeFeedback(result),
+    });
   }
 
   function readAll(): void {
@@ -476,7 +524,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     return {
       openCardActionSheet,
       removalDialog,
-      removalFailed,
+      removalError,
       requestRemoval,
       closeRemoval,
       confirmRemoval,

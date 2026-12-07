@@ -30,7 +30,7 @@ const props = defineProps<{
     | "restoreCardActionFocus"
     | "submitCardAction"
     | "removalDialog"
-    | "removalFailed"
+    | "removalError"
     | "closeRemoval"
     | "confirmRemoval"
     | "bookmarkFlightElement"
@@ -58,14 +58,14 @@ const {
   restoreCardActionFocus,
   submitCardAction,
   removalDialog,
-  removalFailed,
+  removalError,
   closeRemoval,
   confirmRemoval,
   libraryNotice,
   stopLibraryNotice,
   startLibraryNotice,
 } = props.library;
-const { libraryError, savingLibrary, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
+const { savingLibrary, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
 const tags = useTagDirectoryStore();
 </script>
 
@@ -96,7 +96,7 @@ const tags = useTagDirectoryStore();
     v-if="removalDialog"
     v-bind="removalDialog"
     :busy="savingLibrary"
-    :error="removalFailed ? libraryError : ''"
+    :error="removalError"
     @confirm="confirmRemoval"
     @cancel="closeRemoval"
   />

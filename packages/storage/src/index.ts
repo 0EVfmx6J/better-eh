@@ -66,7 +66,9 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
   const client =
     connection && createSyncClient(connection.endpoint, connection.pairingCode, connection.site, scope, browser);
   const pageSync =
-    connection && features.pageCache ? createSharedPageCache(connection.endpoint, connection.pairingCode) : undefined;
+    connection && features.pageCache && images
+      ? createSharedPageCache(connection.endpoint, connection.pairingCode, images.rules)
+      : undefined;
   const imageSync =
     connection && features.imageCache && images
       ? createImageSync(connection.endpoint, connection.pairingCode, images.rules.imageKey)

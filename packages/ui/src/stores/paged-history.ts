@@ -86,7 +86,7 @@ export const usePagedHistoryStore = defineStore("paged-history", () => {
   function updateGalleryFavorite(matches: (url: string) => boolean, favorite: GalleryFavorite): void {
     for (const snapshot of snapshots.value.gallery.values()) {
       if (snapshot.page.kind === "gallery" && matches(snapshot.url)) {
-        snapshot.page = { ...snapshot.page, favorite };
+        snapshot.page = { ...snapshot.page, favorite, favoriteNeedsRefresh: false };
       }
     }
   }

@@ -14,7 +14,7 @@ const props = defineProps<{
   /**
    * 这个画廊可用的原站收藏操作。
    */
-  favorite: GalleryFavorite;
+  favorite?: GalleryFavorite;
   /**
    * 交给上层提交收藏，并返回站点确认的最新状态。
    */
@@ -35,7 +35,7 @@ async function changeFavorite(event: MouseEvent): Promise<void> {
   message.value = "";
   busy.value = true;
   try {
-    if ("href" in favorite) {
+    if (favorite && "href" in favorite) {
       const popup = window.open(favorite.href, "_blank", "popup,width=675,height=415");
       if (!popup) {
         // 弹窗不可用时保留链接的默认行为，让浏览器仍能尝试在新标签页打开原站。
@@ -54,6 +54,9 @@ async function changeFavorite(event: MouseEvent): Promise<void> {
     }
 
     const updated = await props.updateFavorite(page);
+    if (!favorite) {
+      return;
+    }
     if (updated.saved !== favorite.saved) {
       message.value = updated.saved ? "已加入收藏夹" : "已取消收藏";
     } else if ("submit" in favorite) {
@@ -70,17 +73,17 @@ async function changeFavorite(event: MouseEvent): Promise<void> {
 <template>
   <ActionButton
     class="favorite-button"
-    :href="'href' in favorite ? favorite.href : undefined"
-    :target="'href' in favorite ? '_blank' : undefined"
-    :rel="'href' in favorite ? 'noopener' : undefined"
-    :disabled="'submit' in favorite && busy ? true : undefined"
+    :href="favorite && 'href' in favorite ? favorite.href : undefined"
+    :target="favorite && 'href' in favorite ? '_blank' : undefined"
+    :rel="favorite && 'href' in favorite ? 'noopener' : undefined"
+    :disabled="busy && (!favorite || 'submit' in favorite) ? true : undefined"
     :aria-busy="busy"
-    :title="favorite.saved ? ('href' in favorite ? '管理收藏' : '取消收藏') : undefined"
+    :title="favorite?.saved ? ('href' in favorite ? '管理收藏' : '取消收藏') : undefined"
     @click="changeFavorite"
   >
     <LoadingSpinner v-if="busy" :size="17" aria-hidden="true" />
-    <Heart v-else :size="17" :fill="favorite.saved ? 'currentColor' : 'none'" aria-hidden="true" />
-    {{ favorite.saved ? ("href" in favorite ? "已收藏" : "取消收藏") : "加入收藏" }}
+    <Heart v-else :size="17" :fill="favorite?.saved ? 'currentColor' : 'none'" aria-hidden="true" />
+    {{ !favorite ? "查看收藏状态" : favorite.saved ? ("href" in favorite ? "已收藏" : "取消收藏") : "加入收藏" }}
   </ActionButton>
   <p v-if="message" class="col-span-full basis-full text-[13px] text-muted" role="status">{{ message }}</p>
 </template>

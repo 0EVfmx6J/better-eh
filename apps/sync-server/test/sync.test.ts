@@ -258,6 +258,37 @@ test("分页游标能取回超过一页的变更", async (t) => {
   assert.deepEqual(remainder.records, last.records);
 });
 
+test("同步分页跳过超出订阅范围的记录并推进末页游标", async (t) => {
+  const { app, desktop, phone, sync } = await session();
+  t.after(() => app.close());
+  const searchOnly = { ...historyOnly, readingHistory: false, searchHistory: true };
+  const first = await sync(desktop, 0, [
+    { id: randomUUID(), baseRevision: 0, type: "put-search", term: "示例", searchedAt: 1 },
+    ...Array.from({ length: 99 }, (_, index) => ({
+      id: randomUUID(),
+      baseRevision: 0,
+      type: "put-later" as const,
+      entry: { gallery: { ...gallery, href: `${origin}/g/${index + 1}/example/` }, savedAt: 2 },
+    })),
+  ]);
+  const last = await sync(desktop, first.cursor, [
+    { id: randomUUID(), baseRevision: first.cursor, type: "put-history", entry: { gallery, progress, visitedAt: 5 } },
+    { id: randomUUID(), baseRevision: first.cursor, type: "put-later", entry: { gallery, savedAt: 6 } },
+  ]);
+  const result = await sync(phone, 0, [], site, searchOnly);
+  assert.equal(result.hasMore, false);
+  assert.equal(result.cursor, last.cursor);
+  assert.deepEqual(
+    result.records.map(({ key }) => key),
+    ["示例"],
+  );
+  const legacy = await sync(phone);
+  assert.equal(legacy.hasMore, true);
+  const later = await sync(phone, result.cursor, [], site, searchOnly);
+  assert.equal(later.cursor, result.cursor);
+  assert.deepEqual(later.records, []);
+});
+
 test("搜索取同一词的最近时间并保留当前站点最近八个词", async (t) => {
   const { app, desktop, phone, sync } = await session();
   t.after(() => app.close());

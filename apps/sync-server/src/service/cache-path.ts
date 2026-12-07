@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { pageCacheNames } from "@better-eh/core/cache";
 import type { imageCacheRequestSchema } from "../dto/cache-request.ts";
 import { cacheRules, siteHosts } from "../sites.ts";
 
@@ -41,18 +42,7 @@ export function pageCachePath(href: string) {
   if (!address) {
     return undefined;
   }
-  const gallery = address.site + "/gallery/" + address.galleryId;
-  if (address.page) {
-    return { address, name: gallery + "/reader/" + address.page + "/page.json" };
-  }
-  const batch = gallery + "/thumbnails/" + address.batch;
-  if (address.fullComments) {
-    return { address, name: address.batch === 1 ? gallery + "/gallery-hc1.json" : batch + "/page-hc1.json" };
-  }
-  if (address.batch === 1) {
-    return { address, name: gallery + "/gallery.json", thumbnails: batch + "/page.json" };
-  }
-  return { address, name: batch + "/page.json" };
+  return { address, ...pageCacheNames(address) };
 }
 
 const site = "(?:" + siteHosts.map((part) => part.replaceAll(".", "\\.")).join("|") + ")";

@@ -16,7 +16,13 @@ function newHistoryId(): string {
  */
 export function useNavigationHistory() {
   const pagedHistory = usePagedHistoryStore();
-  const scrollPositions = new Map<string, GalleryScrollPosition>();
+  const scrollPositions = new Map<
+    string,
+    GalleryScrollPosition & {
+      // 用于读取或恢复此位置的页面地址。
+      url: string;
+    }
+  >();
   // 浏览器触发前进或后退时，history.state 已经指向目标。这里仍记住刚离开的条目，供保存位置使用。
   let entryId = readNavigationState()?.entryId ?? newHistoryId();
   if (!readNavigationState()?.entryId) {
@@ -44,7 +50,12 @@ export function useNavigationHistory() {
     if (page.kind === "catalog" || page.kind === "gallery" || page.kind === "rate-limited") {
       pagedHistory.save(entryId, { url, page, ...position });
     } else {
-      scrollPositions.set(url, position);
+      scrollPositions.delete(entryId);
+      scrollPositions.set(entryId, { url, ...position });
+      const oldest = scrollPositions.keys().next();
+      if (scrollPositions.size > 24 && !oldest.done) {
+        scrollPositions.delete(oldest.value);
+      }
     }
   }
 
@@ -78,7 +89,10 @@ export function useNavigationHistory() {
     isCurrentEntry,
     restorePage: pagedHistory.restore,
     restoreReader: pagedHistory.restoreReader,
-    restoreScrollPosition: (url: string) => scrollPositions.get(url),
+    restoreScrollPosition: (url: string) => {
+      const position = scrollPositions.get(entryId);
+      return position?.url === url ? position : undefined;
+    },
     clearCatalogs: pagedHistory.clearCatalogs,
     updateGalleryFavorite: pagedHistory.updateGalleryFavorite,
   };

@@ -226,4 +226,6 @@ export interface GalleryPage extends GallerySummary, PageLinks {
    * 这个画廊可用的原站收藏操作。
    */
   favorite?: GalleryFavorite;
+  // 共享页面的收藏需要由当前原站会话确认。
+  favoriteNeedsRefresh?: boolean;
 }

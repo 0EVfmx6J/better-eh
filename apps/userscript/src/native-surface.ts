@@ -104,7 +104,8 @@ export function createNativeFrame(id: string) {
     frame.inert = !visible;
   }
 
-  async function load(url: URL): Promise<boolean> {
+  async function load(url: URL, signal: AbortSignal): Promise<boolean> {
+    signal.throwIfAborted();
     if (current()?.url.href === url.href) {
       return true;
     }
@@ -121,16 +122,22 @@ export function createNativeFrame(id: string) {
       function finish(success: boolean): void {
         clearTimeout(timer);
         next.removeEventListener("load", onLoad);
+        signal.removeEventListener("abort", cancel);
         resolve(success);
       }
-      function onLoad(): void {
-        const loaded = current();
-        finish(Boolean(loaded));
+      function cancel(): void {
+        finish(false);
       }
+      function onLoad(): void {
+        if (frame === next && current()) {
+          finish(true);
+        }
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+      next.addEventListener("load", onLoad);
       document.body.append(next);
       // 替换空白 iframe 的历史记录，打开原站时就不会多出一步后退。
       next.contentWindow?.location.replace(url.href);
-      next.addEventListener("load", onLoad);
     });
     if (!loaded) {
       next.remove();

@@ -41,6 +41,16 @@ function syncEndpoint(address: string): string {
   return url.href;
 }
 
+function storedEndpoint(address: string | undefined): string | undefined {
+  if (typeof address === "string" && address) {
+    try {
+      return syncEndpoint(address);
+    } catch {
+      return undefined;
+    }
+  }
+}
+
 /**
  * 从脚本管理器读取同步配置，并提供修改配置的入口。
  *
@@ -55,16 +65,16 @@ export async function initializeSyncSettings(site: string, cacheRules: CacheRule
   const settings = await GM.getValue<SyncSettings | null>(storageKey, null).catch(() => null);
   const features = { ...defaults, ...settings?.features };
   const enabled = settings?.enabled ?? Boolean(settings?.server);
+  const endpoint = storedEndpoint(settings?.server);
   const connection =
-    settings?.server && enabled
-      ? { endpoint: syncEndpoint(settings.server), pairingCode: settings.pairingCode, site, features }
+    settings && enabled && endpoint && typeof settings.pairingCode === "string"
+      ? { endpoint, pairingCode: settings.pairingCode, site, features }
       : undefined;
   const storage = createStorage(window, connection, { loadOrigin: loadOriginImage, rules: cacheRules });
 
   function resolveConnection(address: string, code: string): SyncSettings {
     const server = serverUrl(address).href;
-    const endpoint = syncEndpoint(server);
-    const savedCode = settings?.server && endpoint === syncEndpoint(settings.server) ? settings.pairingCode : "";
+    const savedCode = endpoint === syncEndpoint(server) ? settings?.pairingCode : undefined;
     const pairingCode = code.trim() || savedCode;
     if (!pairingCode) {
       throw new Error("请粘贴该服务端导出的配对码。");
@@ -83,7 +93,7 @@ export async function initializeSyncSettings(site: string, cacheRules: CacheRule
     }
   }
   const controls: SyncSettingsControls = {
-    server: settings?.server ?? "",
+    server: typeof settings?.server === "string" ? settings.server : "",
     enabled,
     features,
     async check(address, code) {

@@ -36,7 +36,7 @@ const { layout } = storeToRefs(usePreferencesStore());
 const selecting = defineModel<boolean>("selecting", { required: true });
 const emit = defineEmits<{
   navigate: [event: MouseEvent, href: string];
-  applySelection: [items: Item[], event: MouseEvent];
+  applySelection: [items: Item[], event: MouseEvent, deselect: (hrefs: readonly string[]) => void];
 }>();
 defineSlots<{
   controls?: () => unknown;
@@ -103,6 +103,14 @@ function changeSelection(href: string, event: Event): void {
     next.delete(href);
   }
   selectedHrefs.value = next;
+}
+
+function deselect(hrefs: readonly string[]): void {
+  const remaining = new Set(selectedHrefs.value);
+  for (const href of hrefs) {
+    remaining.delete(href);
+  }
+  selectedHrefs.value = remaining;
 }
 
 function toggleAll(): void {
@@ -175,7 +183,7 @@ function toggleAll(): void {
         :variant="bulkAction === 'delete' ? 'danger-subtle' : 'primary'"
         :disabled="selectionBusy || !selectedItems.length"
         :aria-haspopup="bulkAction === 'delete' ? 'dialog' : undefined"
-        @click="emit('applySelection', selectedItems, $event)"
+        @click="emit('applySelection', selectedItems, $event, deselect)"
       >
         {{ bulkAction === "save" ? "批量加入稍后阅读" : "批量删除" }}
       </ActionButton>

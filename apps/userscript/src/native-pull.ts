@@ -48,7 +48,11 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
   const stowed = "translateY(calc(-100% - 48px - env(safe-area-inset-top)))";
   const resting = "translateY(0)";
 
+  let movement: Animation | undefined;
+  let presentation = 0;
+
   button.addEventListener("click", async () => {
+    const current = presentation;
     button.disabled = true;
     let pull: Animation[] = [];
     if (!prefersReducedMotion()) {
@@ -61,27 +65,39 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
       await Promise.allSettled(pull.map((animation) => animation.finished));
     }
     try {
-      await resume();
+      if (current === presentation && host.isConnected) {
+        await resume();
+      }
     } finally {
       pull.forEach((animation) => animation.cancel());
-      button.disabled = false;
+      if (current === presentation) {
+        button.disabled = false;
+      }
     }
   });
 
   async function show(animate: boolean): Promise<void> {
+    const current = ++presentation;
     button.dataset.theme = pullTheme();
     button.disabled = true;
     document.body.append(host);
     await move(resting, animate, 70);
-    button.disabled = false;
+    if (current === presentation) {
+      button.disabled = false;
+    }
   }
 
   async function hide(animate: boolean): Promise<void> {
+    const current = ++presentation;
+    button.disabled = true;
     await move(stowed, animate);
-    host.remove();
+    if (current === presentation) {
+      host.remove();
+    }
   }
 
   async function move(to: string, animate: boolean, delay = 0): Promise<void> {
+    movement?.cancel();
     const from = to === stowed ? resting : stowed;
     host.style.transform = to;
     if (!animate || prefersReducedMotion()) {
@@ -96,7 +112,11 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
         fill: "backwards",
       },
     );
+    movement = motion;
     await motion.finished.catch(() => undefined);
+    if (movement === motion) {
+      movement = undefined;
+    }
   }
 
   return { show, hide, focus: () => button.focus({ preventScroll: true }) };

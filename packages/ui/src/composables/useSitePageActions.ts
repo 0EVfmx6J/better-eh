@@ -30,12 +30,12 @@ export function useSitePageActions(
     // 同一个画廊的缩略图分页和历史快照都应显示最新收藏状态。
     pageCache.update("gallery", (entry) =>
       entry.page.kind === "gallery" && matchesGallery(entry.url)
-        ? { ...entry, page: { ...entry.page, favorite } }
+        ? { ...entry, page: { ...entry.page, favorite, favoriteNeedsRefresh: false } }
         : entry,
     );
     pageHistory.updateGalleryFavorite(matchesGallery, favorite);
     if (route.page.value.kind === "gallery" && matchesGallery(route.page.value.href)) {
-      route.page.value = { ...route.page.value, favorite };
+      route.page.value = { ...route.page.value, favorite, favoriteNeedsRefresh: false };
     }
 
     const href = adapter.navigation?.(url).find((item) => item.id === "favorites")?.href;

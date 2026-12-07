@@ -95,7 +95,7 @@ const {
 const { theme, desktopNavigation } = storeToRefs(usePreferencesStore());
 const readingLibrary = useReadingLibraryStore();
 readingLibrary.initialize(props.storage.readingLibrary);
-const { loadingLibrary, bookmarksBusy } = storeToRefs(readingLibrary);
+const { bookmarksBusy } = storeToRefs(readingLibrary);
 const { readLibrary } = readingLibrary;
 useSearchHistoryStore().initialize(props.storage.searchHistory);
 onMounted(() => document.addEventListener("visibilitychange", refreshLibraryWhenVisible));
@@ -165,7 +165,9 @@ const routing = useAppRouting(
   () => Boolean(props.syncSettings),
 );
 const { home, navigationItems, refreshFromTop } = routing;
-const libraryRefreshing = computed(() => page.value.kind === "library" && loadingLibrary.value);
+const libraryRefreshing = computed(
+  () => page.value.kind === "library" && readingLibrary.sectionBusy(page.value.section),
+);
 
 function refreshLibraryWhenVisible(): void {
   if (document.visibilityState === "visible" && props.viewActive?.value !== false) {

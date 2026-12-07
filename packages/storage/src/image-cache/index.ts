@@ -1,5 +1,6 @@
 import type { GalleryImageLoader, OriginImageLoader, ReaderImageLoader } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
+import { createCacheWrites } from "../cache-writes";
 import { createLocalImageCache } from "./local";
 import { downloadImage } from "./origin";
 import { shareGalleryImageLoads } from "./share-gallery-image-loads";
@@ -23,24 +24,21 @@ export function createImageCacheLoaders(
   sync?: ReturnType<typeof createImageSync>,
 ) {
   const local = createLocalImageCache();
-  const writes = new Map<string, Promise<void>>();
+  const queue = createCacheWrites();
 
   async function read(key: string, signal: AbortSignal, resource?: ImageResource): Promise<Blob | undefined> {
-    const pending = writes.get(key);
-    if (pending) {
-      await pending;
-      signal.throwIfAborted();
-    }
+    signal.throwIfAborted();
     const found = local.read(key);
     if (found || !sync || !resource) {
       return found;
     }
     const remote = await sync.read(resource, signal);
     signal.throwIfAborted();
-    if (remote) {
+    const current = local.read(key);
+    if (!current && remote) {
       local.write(key, remote);
     }
-    return remote;
+    return current ?? remote;
   }
 
   function backfill(
@@ -50,19 +48,10 @@ export function createImageCacheLoaders(
     resource: ImageResource | undefined,
     replace?: boolean,
   ): void {
-    if (!sync || !resource) {
-      local.write(key, image);
-      return;
+    local.write(key, image);
+    if (sync && resource) {
+      queue(key, image.size, () => sync.write(resource, image, url, replace));
     }
-    const previous = writes.get(key) ?? Promise.resolve();
-    const write = previous.then(async () => {
-      await sync.write(resource, image, url, replace).catch(() => undefined);
-      local.write(key, image);
-      if (writes.get(key) === write) {
-        writes.delete(key);
-      }
-    });
-    writes.set(key, write);
   }
 
   async function download(
@@ -79,7 +68,7 @@ export function createImageCacheLoaders(
     return {
       image: result.image,
       cache() {
-        if (!saved) {
+        if (!saved && !signal.aborted) {
           saved = true;
           backfill(key, result.image, result.url, resource, source.recovering);
         }
@@ -115,16 +104,17 @@ export function createImageCacheLoaders(
     source.hash = "";
     const asset = await rules.imageKey(source.href);
     const address = galleryPageHref && rules.address(galleryPageHref);
-    const resource: ImageResource = galleryPageHref
-      ? { kind: "thumbnail", site, pageHref: galleryPageHref, imageKey: asset }
-      : { kind: "cover", site, imageKey: asset };
-    const key = JSON.stringify([
-      site,
-      address && address.site,
-      address && address.galleryId,
-      address && address.batch,
-      asset,
-    ]);
+    const resource: ImageResource | undefined = !galleryPageHref
+      ? { kind: "cover", site, imageKey: asset }
+      : address && !address.page && address.site === site
+        ? { kind: "thumbnail", site, pageHref: galleryPageHref, imageKey: asset }
+        : undefined;
+    const key =
+      resource?.kind === "cover"
+        ? [site, "cover", asset].join("/")
+        : address && resource
+          ? [site, "gallery", address.galleryId, "thumbnails", address.batch, asset].join("/")
+          : JSON.stringify([galleryPageHref, source.href]);
     const cached = await read(key, signal, resource);
     return cached ? { image: cached } : download({ image: source.href }, key, signal, resource);
   };

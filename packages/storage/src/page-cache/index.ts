@@ -27,18 +27,16 @@ function pageSnapshot({ url, page }: PageEntry): CachedPage | undefined {
     return { url, page };
   }
   if (page.kind === "gallery") {
-    const { favorite } = page;
-    return {
-      url,
-      page: {
-        ...page,
-        favorite: favorite && { saved: favorite.saved, href: "href" in favorite ? favorite.href : undefined },
-      },
-    };
+    return { url, page: { ...page, favorite: undefined, favoriteNeedsRefresh: undefined } };
   }
 }
 
-function restorePage(adapter: SiteAdapter, url: URL, entry: CachedPage): PageEntry | undefined {
+function restorePage(
+  adapter: SiteAdapter,
+  url: URL,
+  entry: CachedPage,
+  favorites: ReadonlyMap<string, GalleryFavorite | undefined>,
+): PageEntry | undefined {
   const finalUrl = resolveHttpUrl(entry.url, url);
   if (!finalUrl || finalUrl.origin !== url.origin) {
     return undefined;
@@ -49,13 +47,10 @@ function restorePage(adapter: SiteAdapter, url: URL, entry: CachedPage): PageEnt
     return undefined;
   }
   if (entry.page.kind === "gallery") {
-    const snapshot = entry.page.favorite;
-    const link = resolveHttpUrl(snapshot?.href, finalUrl);
-    const favorite =
-      snapshot && link?.origin === url.origin
-        ? { href: link.href, saved: snapshot.saved }
-        : snapshot && adapter.restoreGalleryFavorite?.(finalUrl, snapshot.saved);
-    return { url: finalUrl.href, page: { ...entry.page, favorite } };
+    return {
+      url: finalUrl.href,
+      page: { ...entry.page, favorite: favorites.get(group.key), favoriteNeedsRefresh: !favorites.has(group.key) },
+    };
   }
   return { url: finalUrl.href, page: entry.page };
 }
@@ -79,8 +74,13 @@ export function createPageLoader(
   const cache = createLocalPageCache();
   const read = createPageOrigin(initialPage.kind === "rate-limited");
   const initial = pageUrl(initialUrl);
-  let tail: Promise<unknown> =
-    initialPage.kind === "rate-limited" ? Promise.resolve() : remember(initial, { url: initialUrl, page: initialPage });
+  let tail: Promise<unknown> = Promise.resolve();
+  const favorites = new Map<string, GalleryFavorite | undefined>();
+  const refreshing = new Map<string, Promise<unknown>>();
+  let tagWrite: Promise<TagsPage> | undefined;
+  if (initialPage.kind !== "rate-limited") {
+    remember(initial, { url: initialUrl, page: initialPage });
+  }
 
   function enqueue<T>(run: () => Promise<T>): Promise<T> {
     const task = tail.then(run);
@@ -89,22 +89,48 @@ export function createPageLoader(
     return task;
   }
 
-  async function remember(url: URL, entry: PageEntry): Promise<void> {
+  function trackRefresh<T>(key: string, task: Promise<T>): Promise<T> {
+    refreshing.set(key, task);
+    return task.finally(() => {
+      if (refreshing.get(key) === task) {
+        refreshing.delete(key);
+      }
+    });
+  }
+
+  function rememberFavorite(group: string, favorite: GalleryFavorite | undefined): void {
+    favorites.delete(group);
+    favorites.set(group, favorite);
+    const oldest = favorites.keys().next();
+    if (favorites.size > 48 && !oldest.done) {
+      favorites.delete(oldest.value);
+    }
+    cache.update("gallery", (entry) =>
+      entry.page.kind === "gallery" && adapter.pageCacheGroup(new URL(entry.url)).key === group
+        ? { ...entry, page: { ...entry.page, favorite, favoriteNeedsRefresh: false } }
+        : entry,
+    );
+  }
+
+  function remember(url: URL, entry: PageEntry): void {
     const group = adapter.pageCacheGroup(url);
+    if (entry.page.kind === "gallery") {
+      rememberFavorite(group.key, entry.page.favorite);
+    }
+    cache.set(group, url.href, entry);
     if (sharedCache && group.kind === entry.page.kind) {
       const snapshot = pageSnapshot(entry);
       if (snapshot) {
-        await sharedCache.write(url, snapshot).catch(() => undefined);
+        sharedCache.write(url, snapshot);
       }
     }
-    cache.set(group, url.href, entry);
   }
 
   async function readShared(url: URL, kind: SitePage["kind"], signal: AbortSignal) {
     if (sharedCache && (kind === "gallery" || kind === "reader")) {
       const cached = await sharedCache.read(url, signal).catch(() => undefined);
       signal.throwIfAborted();
-      return cached && restorePage(adapter, url, cached);
+      return cached && restorePage(adapter, url, cached, favorites);
     }
   }
 
@@ -113,11 +139,16 @@ export function createPageLoader(
     if (url.origin !== location.origin) {
       return Promise.reject(new Error("此链接需要在原站打开。"));
     }
-    return enqueue(async () => {
-      if (signal.aborted) {
-        throw signal.reason;
+    const group = adapter.pageCacheGroup(url);
+    const groupKey = group.kind + ":" + group.key;
+    if (!refresh && !refreshing.has(groupKey) && !(tagWrite && (group.kind === "catalog" || group.kind === "tags"))) {
+      const cached = cache.get(group, url.href);
+      if (cached && !signal.aborted) {
+        return Promise.resolve(cached);
       }
-      const group = adapter.pageCacheGroup(url);
+    }
+    const task = enqueue(async () => {
+      signal.throwIfAborted();
       const cached = cache.get(group, url.href);
       if (cached && !refresh) {
         return cached;
@@ -143,10 +174,14 @@ export function createPageLoader(
         return { url: finalUrl.href, page };
       });
       // 缓存按请求地址查找，页面里的相对链接则按重定向后的地址解析。
-      await remember(url, entry);
       signal.throwIfAborted();
+      remember(url, entry);
       return entry;
     });
+    if (!refresh) {
+      return task;
+    }
+    return trackRefresh(groupKey, task);
   }
 
   async function loadComments(href: string, signal: AbortSignal, refresh: boolean) {
@@ -188,15 +223,22 @@ export function createPageLoader(
   async function updateGalleryFavorite(gallery: GalleryPage): Promise<GalleryFavorite> {
     const favorite = gallery.favorite;
     if (favorite && "submit" in favorite) {
-      return enqueue(async () => {
-        const saved = await favorite.submit(!favorite.saved);
-        const updated = { ...favorite, saved };
-        if (sharedCache) {
-          const url = pageUrl(gallery.href);
-          await remember(url, { url: url.href, page: { ...gallery, favorite: updated } });
+      const group = adapter.pageCacheGroup(pageUrl(gallery.href)).key;
+      const key = "gallery:" + group;
+      const task = enqueue(async () => {
+        const current = favorites.has(group) ? favorites.get(group) : favorite;
+        if (!current) {
+          throw new Error("当前原站会话无法操作收藏。");
         }
+        if (!("submit" in current)) {
+          return current;
+        }
+        const saved = await current.submit(!current.saved);
+        const updated = { ...current, saved };
+        rememberFavorite(group, updated);
         return updated;
       });
+      return trackRefresh(key, task);
     }
     // EH 在原站弹窗里保存收藏；关闭后重新读取详情页确认结果。
     const { page } = await load(gallery.href, new AbortController().signal, true);
@@ -207,7 +249,7 @@ export function createPageLoader(
   }
 
   function submitTagChange(href: string, page: TagsPage, change: TagChange): Promise<TagsPage> {
-    return enqueue(async () => {
+    const task = enqueue(async () => {
       const updated = await page.submit(change);
       const url = pageUrl(href);
       // 关注或隐藏标签会影响列表结果。移动标签还会让目标分组的缓存过期。
@@ -226,6 +268,12 @@ export function createPageLoader(
       });
       cache.set(adapter.pageCacheGroup(url), url.href, { url: href, page: updated });
       return updated;
+    });
+    tagWrite = task;
+    return task.finally(() => {
+      if (tagWrite === task) {
+        tagWrite = undefined;
+      }
     });
   }
 

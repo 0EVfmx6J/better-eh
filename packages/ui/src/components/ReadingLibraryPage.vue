@@ -51,11 +51,12 @@ const {
   library,
   historyByGalleryHref,
   progressByGalleryHref,
-  loadingLibrary: loading,
+  sectionErrors,
   savingLibrary: saving,
-  libraryError: error,
 } = storeToRefs(readingLibrary);
 const selecting = defineModel<boolean>("selecting", { required: true });
+const loading = computed(() => readingLibrary.sectionBusy(props.section));
+const error = computed(() => sectionErrors.value[props.section] ?? sectionErrors.value.progress);
 const rows = computed(() => {
   if (props.section === "history") {
     return library.value.history.map((entry) => ({

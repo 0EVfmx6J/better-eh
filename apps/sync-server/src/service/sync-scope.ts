@@ -1,4 +1,30 @@
-import type { SyncRecord, SyncScope } from "@better-eh/core";
+import type { SyncCollection, SyncRecord, SyncScope } from "@better-eh/core";
+
+/**
+ * 获取可能向订阅范围提供记录的数据库集合。
+ *
+ * @param scope 当前同步开关，旧客户端不传这个字段。
+ * @return 需要在分页查询中考虑的集合。
+ */
+export function scopedCollections(scope: SyncScope | undefined): SyncCollection[] {
+  if (!scope) {
+    return ["search", "history", "later"];
+  }
+  const collections: SyncCollection[] = [];
+  if (scope.searchHistory) {
+    collections.push("search");
+  }
+  if (scope.readingHistory || scope.readingProgress) {
+    collections.push("history");
+  }
+  if (scope.readingProgress) {
+    collections.push("progress");
+  }
+  if (scope.readLater) {
+    collections.push("later");
+  }
+  return collections;
+}
 
 /**
  * 根据客户端选择返回记录，旧客户端只接收原有集合。

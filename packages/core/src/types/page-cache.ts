@@ -48,7 +48,7 @@ export interface SharedPageCache {
    *
    * @param url 站内页面的请求地址。
    * @param entry 已成功解析的页面。
-   * @return 写入完成的任务。
+   * @return 无返回值，缓存写入由实现后台调度。
    */
-  write(url: URL, entry: CachedPage): Promise<void>;
+  write(url: URL, entry: CachedPage): void;
 }

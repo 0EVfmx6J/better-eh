@@ -1,7 +1,35 @@
-import type { SyncDevice, SyncMutation, SyncRecord, SyncScope } from "@better-eh/core";
+import type {
+  SyncChange,
+  SyncDevice,
+  SyncMutation,
+  SyncOutcome,
+  SyncRecord,
+  SyncResponse,
+  SyncScope,
+} from "@better-eh/core";
 import { createSyncTransport } from "./transport";
 
 const requestLimit = 100;
+
+type MutationResult = SyncOutcome | "unknown" | "unsent";
+
+/**
+ * 同一项显式操作重试时用来找回原始请求。
+ *
+ * @param change 要上传的变更。
+ * @return 可复用的操作键。
+ */
+function retryKey(change: SyncMutation): string | undefined {
+  if (change.type === "put-later") {
+    return "later:" + change.entry.gallery.href;
+  }
+  if (change.type === "delete-later") {
+    return "later:" + change.href;
+  }
+  if (change.type === "delete-history" || change.type === "delete-progress") {
+    return change.type + ":" + change.href;
+  }
+}
 
 /**
  * 让搜索历史和阅读库共用同一个远程连接及当前站点的游标。
@@ -36,6 +64,7 @@ export function createSyncClient(
   let cursor = 0;
   let queue = Promise.resolve();
   let pendingRead: Promise<void> | undefined;
+  const unconfirmed = new Map<string, SyncChange>();
 
   function applyRecords(updates: SyncRecord[]) {
     for (const record of updates.filter(({ collection }) => enabled[collection])) {
@@ -51,43 +80,104 @@ export function createSyncClient(
     listeners.forEach((listen) => listen(updates));
   }
 
-  async function exchange(mutations: SyncMutation[]) {
-    const changes = mutations.map((mutation) => ({ ...mutation, id: crypto.randomUUID(), baseRevision: cursor }));
-    let response = await requestSync(cursor, changes);
-    const conflict = response.outcomes.some(({ status }) => status === "conflict");
+  async function finishRead(response: SyncResponse, keepReceived = false): Promise<void> {
     const updates = [...response.records];
-    while (response.hasMore) {
-      response = await requestSync(response.cursor, []);
-      updates.push(...response.records);
+    try {
+      while (response.hasMore) {
+        response = await requestSync(response.cursor, []);
+        updates.push(...response.records);
+      }
+    } catch (error) {
+      if (keepReceived) {
+        cursor = response.cursor;
+        applyRecords(updates);
+      }
+      throw error;
     }
     cursor = response.cursor;
     applyRecords(updates);
-    if (conflict) {
-      throw new Error("记录已在其他设备修改，请重新操作。");
-    }
   }
 
-  function run(mutations: SyncMutation[] = []): Promise<void> {
-    if (!mutations.length && pendingRead) {
-      return pendingRead;
-    }
-    const result = queue.then(async () => {
-      if (!mutations.length) {
-        await exchange([]);
-        return;
-      }
-      for (let offset = 0; offset < mutations.length; offset += requestLimit) {
-        await exchange(mutations.slice(offset, offset + requestLimit));
-      }
-    });
-    queue = result.catch(() => undefined);
-    if (!mutations.length) {
-      pendingRead = result.finally(() => {
-        pendingRead = undefined;
-      });
-      return pendingRead;
-    }
+  function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = queue.then(task);
+    queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
+  }
+
+  function prepare(mutation: SyncMutation): SyncChange {
+    const key = retryKey(mutation);
+    const previous = key && unconfirmed.get(key);
+    return previous && previous.type === mutation.type
+      ? previous
+      : { ...mutation, id: crypto.randomUUID(), baseRevision: cursor };
+  }
+
+  async function sendBatch(changes: SyncChange[]) {
+    const response = await requestSync(cursor, changes).catch(() => undefined);
+    const receipts = new Map(response?.outcomes.map(({ id, status }) => [id, status]));
+    const results = changes.map((change) => {
+      const status = receipts.get(change.id) ?? "unknown";
+      const key = retryKey(change);
+      if (key) {
+        unconfirmed.delete(key);
+        if (status === "unknown") {
+          unconfirmed.set(key, change);
+        }
+      }
+      return status;
+    });
+    const oldest = unconfirmed.keys();
+    while (unconfirmed.size > 512) {
+      const key = oldest.next();
+      if (key.done) {
+        break;
+      }
+      unconfirmed.delete(key.value);
+    }
+    return { response, results };
+  }
+
+  function write(mutations: SyncMutation[]) {
+    return enqueue(async () => {
+      const results: MutationResult[] = mutations.map(() => "unsent");
+      let refreshFailed = false;
+      for (let offset = 0; offset < mutations.length; offset += requestLimit) {
+        const batch = mutations.slice(offset, offset + requestLimit).map(prepare);
+        const { response, results: received } = await sendBatch(batch);
+        results.splice(offset, batch.length, ...received);
+        if (
+          !response ||
+          !(await finishRead(response, true).then(
+            () => true,
+            () => false,
+          ))
+        ) {
+          refreshFailed = true;
+          break;
+        }
+      }
+      return { results, refreshFailed };
+    });
+  }
+
+  async function run(mutations: SyncMutation[] = []): Promise<void> {
+    if (mutations.length) {
+      const { results, refreshFailed } = await write(mutations);
+      if (results.includes("conflict")) {
+        throw new Error("记录已在其他设备修改，请重新操作。");
+      }
+      if (refreshFailed || results.some((status) => status !== "applied")) {
+        throw new Error("同步未完成，请重试。");
+      }
+      return;
+    }
+    pendingRead ??= enqueue(async () => finishRead(await requestSync(cursor, []))).finally(() => {
+      pendingRead = undefined;
+    });
+    return pendingRead;
   }
 
   const enabled = {
@@ -100,6 +190,7 @@ export function createSyncClient(
     records,
     sourceDevice,
     run,
+    write,
     subscribe(onChange: (changes: SyncRecord[]) => void) {
       listeners.add(onChange);
       return () => listeners.delete(onChange);

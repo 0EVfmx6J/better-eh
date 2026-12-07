@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { computed } from "vue";
 import type { ReaderImageLoader } from "@better-eh/core";
 import type { useAppRouting } from "../composables/useAppRouting";
 import type { useGalleryLibrary } from "../composables/useGalleryLibrary";
@@ -178,7 +179,8 @@ const {
   loadOriginalImage,
 } = props.readerUi;
 const { tagSearch, openTagSearch } = props.gallerySearch;
-const { libraryError, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
+const { sectionErrors, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
+const libraryError = computed(() => sectionErrors.value.progress ?? sectionErrors.value.later);
 </script>
 
 <template>

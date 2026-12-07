@@ -2,6 +2,8 @@ import type {
   ReadingLibrary,
   ReadingLibraryChange,
   ReadingLibraryRepository,
+  ReadingLibrarySection,
+  ReadingLibraryWriteStatus,
   SyncMutation,
   SyncScope,
 } from "@better-eh/core";
@@ -47,6 +49,31 @@ function mutationsFor(
 }
 
 /**
+ * 将同一画廊的本地和远端变更合并为界面可用的回执。
+ *
+ * @param items 已有的逐项结果。
+ * @param changes 与回执顺序一致的请求。
+ * @param statusAt 查询指定请求的回执。
+ */
+function recordResults(
+  items: Map<string, ReadingLibraryWriteStatus>,
+  changes: SyncMutation[],
+  statusAt: (index: number) => ReadingLibraryWriteStatus,
+): void {
+  changes.forEach((change, index) => {
+    const href =
+      "href" in change ? change.href : "entry" in change && "gallery" in change.entry && change.entry.gallery.href;
+    if (!href) {
+      return;
+    }
+    const status = statusAt(index);
+    if (!items.has(href) || status !== "applied") {
+      items.set(href, status);
+    }
+  });
+}
+
+/**
  * 组装浏览历史、进度和稍后阅读，统一处理一次访问和删除。
  *
  * @param browser 当前浏览器窗口。
@@ -59,49 +86,76 @@ export function createReadingLibrary(
   scope: SyncScope,
   client?: ReturnType<typeof createSyncClient>,
 ): ReadingLibraryRepository {
-  const local = createBrowserReadingLibrary(browser, {
+  const localScope = {
     readingHistory: !scope.readingHistory,
     readingProgress: !scope.readingProgress,
     readLater: !scope.readLater,
-  });
-  const syncLibrary = scope.readingHistory || scope.readingProgress || scope.readLater ? client : undefined;
+  };
+  const local = createBrowserReadingLibrary(browser, localScope);
+  const remoteSections: ReadingLibrarySection[] = [];
+  if (scope.readingHistory) {
+    remoteSections.push("history");
+  }
+  if (scope.readingProgress) {
+    remoteSections.push("progress");
+  }
+  if (scope.readLater) {
+    remoteSections.push("later");
+  }
+  const syncLibrary = remoteSections.length ? client : undefined;
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
 
-  async function snapshot(): Promise<ReadingLibrary> {
-    const stored = await local.read();
-    const progress = readProgress(stored, scope.readingProgress ? client : undefined);
-    const history = readReadingHistory(stored, scope.readingHistory ? client : undefined).map((entry) => ({
+  async function snapshot() {
+    const stored = remoteSections.length === 3 ? { history: [], later: [] } : await local.read().catch(() => undefined);
+    const source: ReadingLibrary = stored ?? { history: [], later: [] };
+    const progress = readProgress(source, scope.readingProgress ? client : undefined);
+    const history = readReadingHistory(source, scope.readingHistory ? client : undefined).map((entry) => ({
       ...entry,
       progress: progress[entry.gallery.href],
     }));
-    return { history, progress, later: readLater(stored, scope.readLater ? client : undefined) };
+    const library = { history, progress, later: readLater(source, scope.readLater ? client : undefined) };
+    return { library, localUnavailable: !stored };
   }
+
   return {
-    async read() {
-      await syncLibrary?.run();
-      return snapshot();
-    },
+    read: snapshot,
+    remoteSections,
+    refresh: syncLibrary && (() => syncLibrary.run()),
     async apply(change, time = Date.now()) {
-      const mutations = client ? mutationsFor(change, time, scope, client.sourceDevice) : [];
-      await local.apply(change, time);
-      if (mutations.length) {
-        await syncLibrary?.run(mutations);
+      const items = new Map<string, ReadingLibraryWriteStatus>();
+      const localChanges = mutationsFor(change, time, { ...localScope, searchHistory: false }, "desktop");
+      if (localChanges.length) {
+        const status = await local.apply(change, time).then(
+          () => "applied" as const,
+          () => "failed" as const,
+        );
+        recordResults(items, localChanges, () => status);
+        notify();
       }
-      return snapshot();
+      const mutations = syncLibrary ? mutationsFor(change, time, scope, syncLibrary.sourceDevice) : [];
+      if (!syncLibrary || !mutations.length) {
+        return { items };
+      }
+      const { results, refreshFailed } = await syncLibrary.write(mutations);
+      recordResults(items, mutations, (index) => results[index] ?? "unknown");
+      return { items, refreshFailed };
     },
     subscribe(onChange) {
-      const notify = () => {
-        void snapshot()
-          .then(onChange)
-          .catch(() => undefined);
-      };
-      const offLocal = local.subscribe?.(notify);
+      listeners.add(onChange);
+      const offLocal = local.subscribe(onChange);
       const offSync = syncLibrary?.subscribe((changes) => {
         if (changes.some(({ collection }) => collection !== "search")) {
-          notify();
+          onChange();
         }
       });
       return () => {
-        offLocal?.();
+        listeners.delete(onChange);
+        offLocal();
         offSync?.();
       };
     },

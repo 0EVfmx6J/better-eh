@@ -3,7 +3,7 @@ import type { SyncResponse } from "@better-eh/core";
 import { SyncRepository } from "../repository/sync.repository.ts";
 import type { SyncRequest } from "../types/sync.ts";
 import { identifyChange, mergeEntry } from "./sync-change.ts";
-import { scopeRecord } from "./sync-scope.ts";
+import { scopedCollections, scopeRecord } from "./sync-scope.ts";
 
 const pageSize = 100;
 
@@ -90,7 +90,8 @@ export class SyncService {
         }
       }
 
-      const page = entries.page(cursor, pageSize + 1);
+      const page = entries.page(cursor, pageSize + 1, scopedCollections(scope));
+      const hasMore = page.length > pageSize;
       const entriesInPage = page.slice(0, pageSize);
       const records = entriesInPage.flatMap(({ progressAt, ...record }) =>
         scopeRecord(
@@ -100,7 +101,7 @@ export class SyncService {
           Boolean(scope?.readingProgress && record.collection === "history" && entries.find("progress", record.key)),
         ),
       );
-      return { cursor: entriesInPage.at(-1)?.revision ?? cursor, hasMore: page.length > pageSize, records, outcomes };
+      return { cursor: hasMore ? (entriesInPage.at(-1)?.revision ?? cursor) : revision, hasMore, records, outcomes };
     });
   }
 }

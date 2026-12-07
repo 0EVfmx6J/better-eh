@@ -2,7 +2,6 @@ import type { SiteAdapter } from "@better-eh/core";
 import { parseCatalog } from "./catalog";
 import { galleryCommentsUrl, parseCommentsResponse } from "./comments";
 import { positiveInteger } from "./dom";
-import { galleryFavoriteAction } from "./favorite";
 import { parseGallery } from "./gallery";
 import { nhNavigation, nhPageCacheGroup } from "./navigation";
 import { parseReader } from "./reader";
@@ -26,10 +25,6 @@ export const nhAdapter: SiteAdapter = {
   completeTags,
   parseCommentsResponse,
   galleryCommentsUrl,
-  restoreGalleryFavorite(url, saved) {
-    const id = galleryPath.exec(url.pathname)?.[1];
-    return id ? galleryFavoriteAction(url, id, saved) : undefined;
-  },
   loadTagDirectory,
   parse(doc, url) {
     const reader = readerPath.exec(url.pathname);

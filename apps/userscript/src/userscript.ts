@@ -6,6 +6,7 @@ import { nhAdapter } from "@better-eh/site-nh";
 import { nhCache } from "@better-eh/site-nh/cache";
 import { createStorage } from "@better-eh/storage";
 import { isRateLimited } from "@better-eh/storage/rate-limit";
+import { loadOriginImage } from "./load-origin-image";
 import { mount } from "./mount";
 import { createNativePull, prefersReducedMotion } from "./native-pull";
 import { createDocumentLock, createNativeFrame } from "./native-surface";
@@ -67,7 +68,7 @@ function install(): void {
   let root: HTMLElement | undefined;
   let mounted: ReturnType<typeof mount> | undefined;
   let framed = false;
-  let busy = false;
+  let transition: AbortController | undefined;
   let enhancedUrl: URL | undefined;
   let openedNativeUrl: string | undefined;
   let frameNotice: HTMLElement | undefined;
@@ -80,6 +81,18 @@ function install(): void {
   const syncSettings = adapter
     ? initializeSyncSettings(initial.hostname, cacheRules).catch(() => undefined)
     : undefined;
+
+  function beginTransition(): AbortController {
+    transition?.abort();
+    transition = new AbortController();
+    return transition;
+  }
+
+  function finishTransition(current: AbortController): void {
+    if (transition === current) {
+      transition = undefined;
+    }
+  }
 
   function readInitialPage(doc: Document, url: URL): InitialPage | undefined {
     if (!adapter) {
@@ -155,12 +168,22 @@ function install(): void {
     close.focus({ preventScroll: true });
   }
 
-  async function showEnhanced(site: SiteAdapter, page: InitialPage, url: URL, animate: boolean): Promise<void> {
+  async function showEnhanced(
+    site: SiteAdapter,
+    page: InitialPage,
+    url: URL,
+    animate: boolean,
+    signal: AbortSignal,
+  ): Promise<void> {
     const previousRoot = root;
     // 原站仍在同一页时复用增强视图，保住滚动位置和已经加载的阅读内容。
     if (!root || enhancedUrl?.href !== url.href) {
       const sync = await syncSettings;
-      const storage = sync?.storage ?? createStorage(window);
+      if (signal.aborted) {
+        return;
+      }
+      const storage =
+        sync?.storage ?? createStorage(window, undefined, { loadOrigin: loadOriginImage, rules: cacheRules });
       mounted?.unmount();
       root?.remove();
       root = document.createElement("div");
@@ -186,16 +209,18 @@ function install(): void {
     surface.inert = false;
     lock.set(true, framed);
     focusEnhanced();
-    await Promise.all([animateCurtain(surface, true, animate), pull.hide(animate)]);
-    nativeFrame.setVisible(false);
-    framed = false;
+    await Promise.all([animateCurtain(surface, true, animate, signal), pull.hide(animate)]);
+    if (!signal.aborted) {
+      nativeFrame.setVisible(false);
+      framed = false;
+    }
   }
 
   async function resume(): Promise<void> {
-    if (busy) {
+    if (transition) {
       return;
     }
-    busy = true;
+    const currentTransition = beginTransition();
     try {
       const current = framed ? nativeFrame.current() : { doc: document, url: new URL(location.href) };
       if (current) {
@@ -207,7 +232,7 @@ function install(): void {
           if (!framed) {
             originalUrl = url;
           }
-          await showEnhanced(adapter, page, resumeUrl, true);
+          await showEnhanced(adapter, page, resumeUrl, true, currentTransition.signal);
           return;
         }
       }
@@ -216,9 +241,11 @@ function install(): void {
       home.searchParams.set(revealFlag, "1");
       nativeMode(false);
       await pull.hide(true);
-      location.assign(home.href);
+      if (!currentTransition.signal.aborted) {
+        location.assign(home.href);
+      }
     } finally {
-      busy = false;
+      finishTransition(currentTransition);
     }
   }
 
@@ -242,13 +269,28 @@ function install(): void {
       return;
     }
     event.preventDefault();
-    if (!busy) {
-      void hideEnhanced(cleanUrl(destination)).catch(() => {
-        if (root && !root.hidden) {
-          showFrameNotice(root, cleanUrl(destination));
-        }
-      });
+    if (!transition) {
+      void hideEnhanced(cleanUrl(destination));
     }
+  }
+
+  function revealOriginal(target: URL, surface: HTMLElement, needsFrame: boolean): void {
+    // 将地址栏和标题交还给原站前，留存增强视图的历史状态和焦点。
+    enhancedUrl = cleanUrl(new URL(location.href));
+    enhancedState = history.state;
+    enhancedTitle = document.title;
+    enhancedFocus =
+      surface.shadowRoot?.activeElement instanceof HTMLElement ? surface.shadowRoot.activeElement : undefined;
+    framed = needsFrame;
+    const native = framed ? nativeFrame.current() : undefined;
+    openedNativeUrl = target.href;
+    rememberMode(true, cleanUrl(native?.url ?? target));
+    document.title = native?.doc.title ?? originalTitle;
+    surface.inert = true;
+    mounted?.setActive(false);
+    nativeFrame.setVisible(framed);
+    lock.set(false, framed);
+    history.scrollRestoration = originalScrollRestoration;
   }
 
   async function hideEnhanced(target: URL): Promise<void> {
@@ -258,46 +300,40 @@ function install(): void {
       return;
     }
     frameNotice?.remove();
-    busy = true;
+    const current = beginTransition();
+    const { signal } = current;
     const startingUrl = location.href;
     try {
       // 站内导航只切换了增强视图。目标和首屏不同时，要另外加载对应的原站页面。
       const needsFrame = target.href !== originalUrl.href;
       if (needsFrame) {
         currentApp.setOpeningNative(true);
-        const loaded = await nativeFrame.load(target).finally(() => currentApp.setOpeningNative(false));
+        const loaded = await nativeFrame.load(target, signal);
         if (!loaded) {
-          if (location.href === startingUrl) {
+          if (!signal.aborted && location.href === startingUrl) {
             showFrameNotice(surface, target);
           }
           return;
         }
       }
-      if (location.href !== startingUrl) {
+      if (signal.aborted || location.href !== startingUrl) {
         return;
       }
-      // 将地址栏和标题交还给原站前，留存增强视图的历史状态和焦点。
-      enhancedUrl = cleanUrl(new URL(location.href));
-      enhancedState = history.state;
-      enhancedTitle = document.title;
-      enhancedFocus =
-        surface.shadowRoot?.activeElement instanceof HTMLElement ? surface.shadowRoot.activeElement : undefined;
-      framed = needsFrame;
-      const native = framed ? nativeFrame.current() : undefined;
-      const shownUrl = cleanUrl(native?.url ?? target);
-      openedNativeUrl = target.href;
-      rememberMode(true, shownUrl);
-      document.title = native?.doc.title ?? originalTitle;
-      surface.inert = true;
-      mounted?.setActive(false);
-      nativeFrame.setVisible(framed);
-      lock.set(false, framed);
-      history.scrollRestoration = originalScrollRestoration;
-      await Promise.all([animateCurtain(surface, false, true), pull.show(true)]);
-      surface.hidden = true;
-      pull.focus();
+      revealOriginal(target, surface, needsFrame);
+      await Promise.all([animateCurtain(surface, false, true, signal), pull.show(true)]);
+      if (!signal.aborted) {
+        surface.hidden = true;
+        pull.focus();
+      }
+    } catch {
+      if (!signal.aborted && !surface.hidden) {
+        showFrameNotice(surface, target);
+      }
     } finally {
-      busy = false;
+      if (!signal.aborted) {
+        currentApp.setOpeningNative(false);
+      }
+      finishTransition(current);
     }
   }
 
@@ -311,10 +347,32 @@ function install(): void {
         (!history.state?.entryId && nativeMode()));
     const page = original ? undefined : readInitialPage(document, originalUrl);
     if (adapter && page) {
-      void showEnhanced(adapter, page, originalUrl, reveal);
+      const current = beginTransition();
+      void showEnhanced(adapter, page, originalUrl, reveal, current.signal).finally(() => finishTransition(current));
     } else {
       rememberMode(original, originalUrl);
       void pull.show(false);
+    }
+  }
+
+  async function restoreNative(target: URL, signal: AbortSignal): Promise<void> {
+    if (target.href !== originalUrl.href && nativeFrame.current()?.url.href !== target.href) {
+      const loaded = await nativeFrame.load(target, signal).catch(() => false);
+      if (signal.aborted) {
+        return;
+      }
+      if (!loaded) {
+        location.replace(nativeLink(target.href));
+        return;
+      }
+    }
+    framed = target.href !== originalUrl.href;
+    nativeFrame.setVisible(framed);
+    lock.set(false, framed);
+    document.title = (framed && nativeFrame.current()?.doc.title) || originalTitle;
+    await pull.show(false);
+    if (!signal.aborted) {
+      pull.focus();
     }
   }
 
@@ -323,28 +381,29 @@ function install(): void {
     "popstate",
     () => {
       const native = history.state?.[nativeFlag] === true;
+      const current = beginTransition();
+      const wasNative = framed || root?.inert;
       nativeMode(native);
-      if (native && root && !root.hidden) {
-        enhancedUrl = undefined;
-        mounted?.setActive(false);
-        root.hidden = true;
-        root.inert = true;
-        const target = cleanUrl(new URL(location.href));
-        framed = target.href !== originalUrl.href && nativeFrame.current()?.url.href === target.href;
-        nativeFrame.setVisible(framed);
-        lock.set(false, framed);
+      enhancedUrl = undefined;
+      mounted?.setOpeningNative(false);
+      mounted?.setActive(!native);
+      if (root) {
+        root.hidden = native;
+        root.inert = native;
+      }
+      if (native) {
         history.scrollRestoration = originalScrollRestoration;
-        void pull.show(false);
-      } else if (!native && root?.hidden) {
-        enhancedUrl = undefined;
-        mounted?.setActive(true);
-        root.hidden = false;
-        root.inert = false;
-        lock.set(true);
+        void restoreNative(cleanUrl(new URL(location.href)), current.signal).finally(() => finishTransition(current));
+      } else {
+        lock.set(Boolean(root));
         nativeFrame.setVisible(false);
         framed = false;
         history.scrollRestoration = "manual";
         void pull.hide(false);
+        if (wasNative) {
+          focusEnhanced();
+        }
+        finishTransition(current);
       }
     },
     { capture: true },
@@ -356,7 +415,12 @@ function install(): void {
   });
 }
 
-async function animateCurtain(surface: HTMLElement, reveal: boolean, animate: boolean): Promise<void> {
+async function animateCurtain(
+  surface: HTMLElement,
+  reveal: boolean,
+  animate: boolean,
+  signal: AbortSignal,
+): Promise<void> {
   if (!animate || prefersReducedMotion()) {
     return;
   }
@@ -370,10 +434,10 @@ async function animateCurtain(surface: HTMLElement, reveal: boolean, animate: bo
       fill: "forwards",
     },
   );
+  const cancel = () => motion.cancel();
+  signal.addEventListener("abort", cancel, { once: true });
   await motion.finished.catch(() => undefined);
-  if (!reveal) {
-    surface.hidden = true;
-  }
+  signal.removeEventListener("abort", cancel);
   motion.cancel();
 }
 

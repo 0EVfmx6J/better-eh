@@ -1,5 +1,5 @@
 import type { CatalogPage } from "./catalog";
-import type { GalleryComments, GalleryFavorite, GalleryPage } from "./gallery";
+import type { GalleryComments, GalleryPage } from "./gallery";
 import type { ReaderPage } from "./reader";
 import type { CompleteTags, TagDirectory } from "./tag-completion";
 import type { TagsPage } from "./tags";
@@ -117,14 +117,6 @@ export interface SiteAdapter {
    * @return 独立评论接口的地址，不支持时返回空值。
    */
   galleryCommentsUrl?: (gallery: URL, perPage?: number) => string | undefined;
-  /**
-   * 为从同步缓存打开的画廊恢复直接提交收藏的入口。
-   *
-   * @param gallery 当前详情页地址。
-   * @param saved 缓存的原站收藏状态。
-   * @return 当前站点支持的收藏操作。
-   */
-  restoreGalleryFavorite?: (gallery: URL, saved: boolean) => GalleryFavorite | undefined;
   /**
    * 列出当前站点可以访问的导航入口。
    *

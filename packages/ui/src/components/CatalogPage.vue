@@ -75,7 +75,7 @@ const emit = defineEmits<{
   /**
    * 提交批量选中、需要加入稍后阅读的画廊。
    */
-  saveSelected: [items: GallerySummary[], event: MouseEvent];
+  saveSelected: [items: GallerySummary[], event: MouseEvent, deselect: (hrefs: readonly string[]) => void];
   /**
    * 用户要求加入或移除本地稍后阅读。
    */
@@ -113,7 +113,7 @@ function toggleFilters(event: MouseEvent): void {
     bulk-action="save"
     :selection-busy="busy"
     @navigate="(event, href) => emit('navigate', event, href)"
-    @apply-selection="(items, event) => emit('saveSelected', items, event)"
+    @apply-selection="(items, event, deselect) => emit('saveSelected', items, event, deselect)"
   >
     <template #view-options>
       <button

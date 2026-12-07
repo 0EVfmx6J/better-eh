@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, gt, isNotNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, max, sql } from "drizzle-orm";
 import type { SyncCollection, SyncOutcome, SyncRecord } from "@better-eh/core";
 import { partitionRecent } from "@better-eh/core/history";
 import { DatabaseConnection } from "../config/database.ts";
@@ -32,11 +32,14 @@ function createRecordQueries(db: SyncQueries, site: string) {
         .where(and(scope, eq(records.collection, collection), eq(records.key, key)))
         .get();
     },
-    page(cursor: number, limit: number) {
+    page(cursor: number, limit: number, collections: SyncCollection[]) {
+      if (!collections.length) {
+        return [];
+      }
       return db
         .select({ ...columns, progressAt: records.progressAt })
         .from(records)
-        .where(and(scope, gt(records.revision, cursor)))
+        .where(and(scope, gt(records.revision, cursor), inArray(records.collection, collections)))
         .orderBy(asc(records.revision))
         .limit(limit)
         .all();
