@@ -8,6 +8,7 @@
     "./metadata": "./src/metadata.ts"
   },
   "dependencies": {
-    "@better-eh/core": "workspace:*"
+    "@better-eh/core": "workspace:*",
+    "fflate": "catalog:"
   }
 }

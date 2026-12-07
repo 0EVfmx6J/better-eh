@@ -224,6 +224,9 @@ catalogs:
     fastify:
       specifier: 5.12.8
       version: 5.12.8
+    fflate:
+      specifier: 0.8.3
+      version: 0.8.3
     oxfmt:
       specifier: 0.79.0
       version: 0.79.0
@@ -387,6 +390,9 @@ importers:
       '@better-eh/core':
         specifier: workspace:*
         version: link:../core
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
 
   packages/site-nh:
     dependencies:
@@ -1623,6 +1629,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   file-type@22.3.0:
     resolution: {integrity: sha512-PrPedgnnWl5bWz3JHgar0QSzRvzeyFh7dZ9JpYOgcPZu4KALS9zw4MMa6qXRYyjeBsAlpaWB2boLuG991+0HIQ==}
@@ -3122,6 +3131,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.3: {}
 
   file-type@22.3.0:
     dependencies:

@@ -50,6 +50,12 @@ export interface TagDirectory {
    * @return 可以替换当前输入位置的标签建议。
    */
   complete: (query: string, caret: number) => TagCompletion[];
+  /**
+   * 在进入搜索时加载可选的排序数据。
+   *
+   * @return 带有排序数据的词库，数据不可用时返回空值。
+   */
+  prepareCompletion?: () => Promise<TagDirectory | undefined>;
 }
 
 /**

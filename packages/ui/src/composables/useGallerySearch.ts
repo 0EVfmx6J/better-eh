@@ -85,7 +85,7 @@ export function useGallerySearch(
       () => page.value.kind,
       (kind) => {
         if (kind === "gallery" || kind === "tags") {
-          void loadTags();
+          void tags.load(adapter);
         }
       },
       { immediate: true },
@@ -93,7 +93,7 @@ export function useGallerySearch(
   }
 
   function loadTags(): Promise<void> {
-    return tags.load(adapter);
+    return tags.prepareCompletion(adapter);
   }
 
   function submitSearch(value = search.value) {

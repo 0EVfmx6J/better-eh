@@ -47,11 +47,13 @@ function matchScore(value: ReturnType<typeof searchable>, needle: ReturnType<typ
  *
  * @param entries 用于查找建议的词库条目。
  * @param contexts 按输入片段计算出的补全上下文。
+ * @param frequencies 用于对同类匹配排序的标签频次。
  * @return 排序且去重后可以填写到搜索框的候选。
  */
 export function completeTagEntries(
   entries: readonly ReturnType<typeof tagSearchEntry>[],
   contexts: readonly TagCompletionContext[],
+  frequencies?: ReadonlyMap<string, number>,
 ): TagCompletion[] {
   for (const { namespace, needle, phrase, replace } of contexts) {
     const term = searchable(needle);
@@ -64,9 +66,17 @@ export function completeTagEntries(
        */
       option: TagCompletion;
       /**
-       * 站点提供的评论评分。
+       * 描述文本匹配方式和长度的分值，越小越接近输入。
        */
       score: number;
+      /**
+       * 区分精确、前缀和包含等匹配方式。
+       */
+      tier: number;
+      /**
+       * 上游统计中标签出现的次数。
+       */
+      frequency: number;
     }[] = [];
     for (const entry of entries) {
       if (namespace && entry.namespace !== namespace) {
@@ -77,15 +87,23 @@ export function completeTagEntries(
       if (phrase && score >= 200) {
         continue;
       }
-      if (!Number.isFinite(score) || score >= (best[7]?.score ?? Infinity)) {
+      if (!Number.isFinite(score)) {
+        continue;
+      }
+      // 精确、前缀和包含等匹配方式优先。同类匹配再按频次和文本长度排列。
+      const tier = score < 100 ? score : Math.floor(score / 100) + 1;
+      const frequency = frequencies?.get(entry.key) ?? 0;
+      const rank = best.findIndex(
+        (result) => (tier - result.tier || result.frequency - frequency || score - result.score) < 0,
+      );
+      if (rank < 0 && best.length === 8) {
         continue;
       }
       const option = replace(entry.key, entry.label);
       if (!option) {
         continue;
       }
-      const rank = best.findIndex((result) => result.score > score);
-      best.splice(rank < 0 ? best.length : rank, 0, { option, score });
+      best.splice(rank < 0 ? best.length : rank, 0, { option, score, tier, frequency });
       if (best.length > 8) {
         best.pop();
       }

@@ -7,6 +7,7 @@ import {
   type TagCompletionContext,
   type TagDirectory,
 } from "@better-eh/core";
+import { loadEhTagCounts } from "./load-eh-tag-counts";
 
 // EH 中文标签译名来自 EhTagTranslation Database v7.30120.1，协议为 CC BY-NC-SA 3.0 CN。
 const dictionaryPath = "EhTagTranslation/Database";
@@ -85,23 +86,60 @@ function makeDirectory(raw: unknown): TagDirectory {
     throw new Error("标签词库为空。");
   }
 
+  function translate(key: string) {
+    const value = normalize(key);
+    const colon = value.indexOf(":");
+    if (colon < 0) {
+      return undefined;
+    }
+    const namespace = value.slice(0, colon).trim();
+    return translations.get((namespaceAliases.get(namespace) ?? namespace) + ":" + value.slice(colon + 1).trim());
+  }
+
+  function complete(query: string, caret: number, frequencies?: ReadonlyMap<string, number>) {
+    const contexts = searchCompletionRanges(query, caret).flatMap(
+      (range) => completionContext(query, caret, range) ?? [],
+    );
+    return completeTagEntries(entries, contexts, frequencies);
+  }
+
+  let prepared: Promise<TagDirectory | undefined> | undefined;
   return {
-    translate(key) {
-      const value = normalize(key);
-      const colon = value.indexOf(":");
-      if (colon < 0) {
-        return undefined;
-      }
-      const namespace = value.slice(0, colon).trim();
-      return translations.get((namespaceAliases.get(namespace) ?? namespace) + ":" + value.slice(colon + 1).trim());
-    },
-    complete(query, caret) {
-      const contexts = searchCompletionRanges(query, caret).flatMap(
-        (range) => completionContext(query, caret, range) ?? [],
-      );
-      return completeTagEntries(entries, contexts);
+    translate,
+    complete,
+    prepareCompletion() {
+      prepared ??= loadEhTagCounts()
+        .then((csv) => {
+          const frequencies = csv && readFrequencies(csv, entries);
+          if (frequencies && frequencies.size) {
+            return { translate, complete: (query: string, caret: number) => complete(query, caret, frequencies) };
+          }
+        })
+        .catch(() => undefined);
+      return prepared;
     },
   };
+}
+
+function readFrequencies(csv: string, entries: readonly ReturnType<typeof tagSearchEntry>[]) {
+  const [header, ...rows] = csv.split(/\r?\n/);
+  const counts = new Map<string, number>();
+  if (header !== "tag_name,len") {
+    return counts;
+  }
+  const keys = new Map(entries.map(({ key }) => [normalize(key), key]));
+  for (const row of rows) {
+    const comma = row.indexOf(",");
+    if (comma <= 0) {
+      continue;
+    }
+    const key = keys.get(normalize(row.slice(0, comma)));
+    const count = Number(row.slice(comma + 1));
+    if (key && Number.isSafeInteger(count) && count > (counts.get(key) ?? 0)) {
+      counts.set(key, count);
+    }
+  }
+  return counts;
 }
 
 function completionContext(

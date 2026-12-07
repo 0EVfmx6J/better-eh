@@ -11,23 +11,42 @@ export const useTagDirectoryStore = defineStore("tag-directory", () => {
   const directory = shallowRef<TagDirectory>();
   const loading = shallowRef(false);
   const failed = shallowRef(false);
+  let pending: Promise<void> | undefined;
 
   async function load(adapter: Pick<SiteAdapter, "loadTagDirectory">): Promise<void> {
-    if (!adapter.loadTagDirectory || directory.value || loading.value) {
+    if (!adapter.loadTagDirectory || directory.value) {
       return;
+    }
+    if (pending) {
+      return pending;
     }
     loading.value = true;
     failed.value = false;
-    try {
-      directory.value = await adapter.loadTagDirectory();
-    } catch {
-      failed.value = true;
-    } finally {
-      loading.value = false;
+    pending = adapter
+      .loadTagDirectory()
+      .then((loaded) => {
+        directory.value = loaded;
+      })
+      .catch(() => {
+        failed.value = true;
+      })
+      .finally(() => {
+        loading.value = false;
+        pending = undefined;
+      });
+    return pending;
+  }
+
+  async function prepareCompletion(adapter: Pick<SiteAdapter, "loadTagDirectory">): Promise<void> {
+    await load(adapter);
+    const current = directory.value;
+    const prepared = await current?.prepareCompletion?.().catch(() => undefined);
+    if (prepared && current === directory.value) {
+      directory.value = prepared;
     }
   }
 
   const translate = computed(() => directory.value?.translate);
 
-  return { directory, loading, failed, load, translate };
+  return { directory, loading, failed, load, prepareCompletion, translate };
 });
