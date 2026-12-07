@@ -41,7 +41,7 @@ export function useNavigationHistory() {
       return;
     }
     const position = captureScrollPosition(viewport, source);
-    if (page.kind === "catalog" || page.kind === "gallery") {
+    if (page.kind === "catalog" || page.kind === "gallery" || page.kind === "rate-limited") {
       pagedHistory.save(entryId, { url, page, ...position });
     } else {
       scrollPositions.set(url, position);

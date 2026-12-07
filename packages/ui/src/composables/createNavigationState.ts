@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, type Ref } from "vue";
-import type { SiteAdapter, SitePage } from "@better-eh/core";
+import type { InitialPage, SiteAdapter } from "@better-eh/core";
 import type ReaderPages from "../components/ReaderPages.vue";
 import { readNavigationState } from "../utils/navigation-history";
 import { firstReaderIndex, queuedReaderPage } from "../utils/reader-frames";
@@ -14,11 +14,11 @@ import type { NavigationMode } from "./types/navigation";
  * 保存换页和连续加载共用的当前页面、请求状态与阅读位置。
  *
  * @param adapter 当前站点使用的适配器。
- * @param initialPage 挂载时已解析好的首屏数据。
+ * @param initialPage 挂载时已解析好的首屏数据或限流状态。
  * @param initialUrl 首屏数据对应的地址。
  * @return 共享的路由状态、阅读位置和本地页解析入口。
  */
-export function createNavigationState(adapter: SiteAdapter, initialPage: SitePage, initialUrl: string) {
+export function createNavigationState(adapter: SiteAdapter, initialPage: InitialPage, initialUrl: string) {
   const currentUrl = ref(initialUrl);
   function localPage(url: string): Page | undefined {
     const home = adapter.home(new URL(url));
@@ -68,7 +68,7 @@ export function createNavigationState(adapter: SiteAdapter, initialPage: SitePag
 
 function createReaderState(
   page: Ref<Page>,
-  initialPage: SitePage,
+  initialPage: InitialPage,
   initialUrl: string,
   initialQueue: QueuePosition | undefined,
 ) {

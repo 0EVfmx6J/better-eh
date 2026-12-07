@@ -42,6 +42,7 @@ export function createNavigationPager(
       current.kind === "tags" ||
       current.kind === "library" ||
       current.kind === "sync-settings" ||
+      current.kind === "rate-limited" ||
       (prepend && current.kind !== "reader")
     ) {
       return;

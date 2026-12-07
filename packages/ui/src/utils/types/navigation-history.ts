@@ -1,11 +1,11 @@
-import type { ReadingGallery, SitePage } from "@better-eh/core";
+import type { InitialPage, ReadingGallery } from "@better-eh/core";
 import type { LibraryPage } from "./reading-library-route";
 
 /**
  * 当前站点的页面，或脚本提供的本地页面。
  */
 export type Page =
-  | SitePage
+  | InitialPage
   | LibraryPage
   | {
       /**

@@ -2,7 +2,7 @@
 import { usePreferredReducedMotion } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from "vue";
-import type { SiteAdapter, SitePage, Storage } from "@better-eh/core";
+import type { InitialPage, SiteAdapter, Storage } from "@better-eh/core";
 import AppGalleryOverlays from "./components/AppGalleryOverlays.vue";
 import AppNavigation from "./components/AppNavigation.vue";
 import AppPageContent from "./components/AppPageContent.vue";
@@ -31,9 +31,9 @@ const props = defineProps<{
    */
   adapter: SiteAdapter;
   /**
-   * 挂载时由站点适配器解析出的首屏模型。
+   * 挂载时已解析好的首屏数据或限流状态。
    */
-  initialPage: SitePage;
+  initialPage: InitialPage;
   /**
    * 挂载时与首屏模型对应的站点地址。
    */

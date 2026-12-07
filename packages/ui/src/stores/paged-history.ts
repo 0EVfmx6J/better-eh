@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { shallowRef, triggerRef } from "vue";
-import type { CatalogPage, GalleryFavorite, GalleryPage } from "@better-eh/core";
+import type { CatalogPage, GalleryFavorite, GalleryPage, RateLimitedPage } from "@better-eh/core";
 import type { GalleryScrollPosition } from "../utils/types/gallery-scroll";
 import type { ReaderSnapshot } from "./types/paged-history";
 
@@ -12,7 +12,7 @@ interface PageSnapshot extends GalleryScrollPosition {
   /**
    * 解析后的页面数据。
    */
-  page: CatalogPage | GalleryPage;
+  page: CatalogPage | GalleryPage | RateLimitedPage;
 }
 
 const snapshotLimit = 12;
@@ -26,13 +26,15 @@ export const usePagedHistoryStore = defineStore("paged-history", () => {
   const snapshots = shallowRef({
     catalog: new Map<string, PageSnapshot>(),
     gallery: new Map<string, PageSnapshot>(),
+    "rate-limited": new Map<string, PageSnapshot>(),
     reader: new Map<string, ReaderSnapshot>(),
   });
 
   function remember<T>(id: string, snapshot: T, entries: Map<string, T>): void {
-    const { catalog, gallery, reader } = snapshots.value;
+    const { catalog, gallery, reader, "rate-limited": rateLimited } = snapshots.value;
     catalog.delete(id);
     gallery.delete(id);
+    rateLimited.delete(id);
     reader.delete(id);
     entries.set(id, snapshot);
     if (entries.size > snapshotLimit) {
@@ -53,8 +55,8 @@ export const usePagedHistoryStore = defineStore("paged-history", () => {
   }
 
   function restore(id: string | undefined, url: string): PageSnapshot | undefined {
-    const { catalog, gallery } = snapshots.value;
-    const snapshot = id && (catalog.get(id) ?? gallery.get(id));
+    const { catalog, gallery, "rate-limited": rateLimited } = snapshots.value;
+    const snapshot = id && (catalog.get(id) ?? gallery.get(id) ?? rateLimited.get(id));
     if (snapshot && snapshot.url === url) {
       return snapshot;
     }

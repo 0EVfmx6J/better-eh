@@ -3,6 +3,25 @@ import type { PageCacheGroup, SitePage } from "./site";
 import type { TagChange, TagsPage } from "./tags";
 
 /**
+ * 首屏可从原站解析，也可以在原站限流时只挂载增强界面。
+ */
+export type InitialPage = SitePage | RateLimitedPage;
+
+/**
+ * 原站限流时，在增强界面中保留阅读入口。
+ */
+export interface RateLimitedPage {
+  /**
+   * 表示原站返回了限流响应。
+   */
+  kind: "rate-limited";
+  /**
+   * 用于显示限流状态的标题。
+   */
+  title: string;
+}
+
+/**
  * 一次页面加载的结果，包含最终地址和解析后的内容。
  */
 export interface PageEntry {

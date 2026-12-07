@@ -21,7 +21,9 @@ export function useAppScroll(
     () => page.value.kind === "sync-settings" || Boolean(pending.value || savingTags.value),
   );
   const pullRefreshBlocked = computed(() => refreshBlocked.value || hasPrevious.value || loadingPrevious.value);
-  const virtual = computed(() => page.value.kind !== "tags" && page.value.kind !== "sync-settings");
+  const virtual = computed(
+    () => page.value.kind !== "tags" && page.value.kind !== "sync-settings" && page.value.kind !== "rate-limited",
+  );
   const scrollItemKeys = computed(() => {
     const current = page.value;
     if (current.kind === "catalog") {

@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import type { SiteAdapter, SitePage, Storage } from "@better-eh/core";
+import type { InitialPage, SiteAdapter, Storage } from "@better-eh/core";
 import { readNavigationState } from "../utils/navigation-history";
 import { createNavigationPager } from "./createNavigationPager";
 import { createNavigationState } from "./createNavigationState";
@@ -13,7 +13,7 @@ import { useSitePageActions } from "./useSitePageActions";
  * 组装站内路由、阅读器导航、连续加载和站点操作，供应用根组件使用。
  *
  * @param adapter 当前站点使用的适配器。
- * @param initialPage 挂载时已解析好的首屏数据。
+ * @param initialPage 挂载时已解析好的首屏数据或限流状态。
  * @param initialUrl 首屏数据对应的地址。
  * @param viewport 当前滚动容器或用于换算触点的可视视口。
  * @param pageContent 当前路由内容的根元素，用于播放换页过渡。
@@ -23,7 +23,7 @@ import { useSitePageActions } from "./useSitePageActions";
  */
 export function useNavigation(
   adapter: SiteAdapter,
-  initialPage: SitePage,
+  initialPage: InitialPage,
   initialUrl: string,
   viewport: Readonly<Ref<HTMLElement | null>>,
   pageContent: Readonly<Ref<HTMLElement | null>>,

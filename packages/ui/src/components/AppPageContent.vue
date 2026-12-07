@@ -7,6 +7,7 @@ import type { useGallerySearch } from "../composables/useGallerySearch";
 import type { useNavigation } from "../composables/useNavigation";
 import type { useReader } from "../composables/useReader";
 import { useReadingLibraryStore } from "../stores/reading-library";
+import { librarySections, libraryUrl } from "../utils/reading-library-route";
 import CatalogPage from "./CatalogPage.vue";
 import GalleryDetail from "./GalleryDetail.vue";
 import ReaderPages from "./ReaderPages.vue";
@@ -44,7 +45,10 @@ const props = defineProps<{
   /**
    * 画廊阅读入口及对原站评论链接的处理。
    */
-  routing: Pick<ReturnType<typeof useAppRouting>, "galleryReadHref" | "openCommentLink" | "startGalleryReading">;
+  routing: Pick<
+    ReturnType<typeof useAppRouting>,
+    "home" | "galleryReadHref" | "openCommentLink" | "startGalleryReading"
+  >;
   /**
    * 列表选择和本地阅读记录操作。
    */
@@ -141,7 +145,7 @@ const {
   retryLoadMore,
   commitTagChange,
 } = props.navigation;
-const { galleryReadHref, openCommentLink, startGalleryReading } = props.routing;
+const { home, galleryReadHref, openCommentLink, startGalleryReading } = props.routing;
 const {
   selectingGalleries,
   readingGallery,
@@ -247,6 +251,22 @@ const { libraryError, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
   />
 
   <SyncSettingsPage v-else-if="page.kind === 'sync-settings'" :settings="syncSettings" />
+
+  <section v-else-if="page.kind === 'rate-limited'" class="notice">
+    <h1>{{ page.title }}</h1>
+    <p>你仍可从浏览历史或稍后阅读打开已缓存的画廊和阅读页。</p>
+    <div class="flex flex-wrap gap-2">
+      <a
+        v-for="(label, section) in librarySections"
+        :key="section"
+        class="pill"
+        :href="libraryUrl(home, section)"
+        @click="emit('navigate', $event, libraryUrl(home, section))"
+      >
+        {{ label }}
+      </a>
+    </div>
+  </section>
 
   <ReaderPages
     v-else

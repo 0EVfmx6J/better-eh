@@ -5,6 +5,16 @@ const groupLimit = 12;
 type CachedPages = Map<string, PageEntry>;
 type CacheGroups = Map<string, CachedPages>;
 
+function pageKey(kind: SitePage["kind"], href: string): string {
+  if (kind === "gallery" || kind === "reader") {
+    // 阅读记录通常存规范地址，但直接打开的页面可能保留路径末尾的斜杠。
+    const url = new URL(href);
+    url.pathname = url.pathname.replace(/\/$/, "");
+    return url.href;
+  }
+  return href;
+}
+
 function touch<K, V>(map: Map<K, V>, key: K, value: V): void {
   map.delete(key);
   map.set(key, value);
@@ -30,10 +40,11 @@ export function createLocalPageCache(): PageCache {
   const get: PageCache["get"] = ({ kind, key }, href) => {
     const groups = groupsByKind.get(kind);
     const pages = groups?.get(key);
-    const entry = pages?.get(href);
+    const address = pageKey(kind, href);
+    const entry = pages?.get(address);
     if (groups && pages && entry) {
       touch(groups, key, pages);
-      touch(pages, href, entry);
+      touch(pages, address, entry);
     }
     return entry;
   };
@@ -41,7 +52,7 @@ export function createLocalPageCache(): PageCache {
   const set: PageCache["set"] = ({ kind, key }, href, entry) => {
     const groups = groupsByKind.get(kind) ?? new Map();
     const pages = groups.get(key) ?? new Map();
-    touch(pages, href, entry);
+    touch(pages, pageKey(kind, href), entry);
     trim(pages, pageLimit);
     touch(groups, key, pages);
     trim(groups, groupLimit);

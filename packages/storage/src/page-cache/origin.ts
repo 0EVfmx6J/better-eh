@@ -1,13 +1,17 @@
 import { delay } from "es-toolkit";
+import { isRateLimited } from "./isRateLimited";
+
+const rateLimitDelay = 60_000;
 
 /**
  * 读取同源页面，并按站点限制控制请求间隔。
  *
+ * @param initiallyRateLimited 首屏是否已收到原站限流响应。
  * @return 读取页面或评论的原站请求方法。
  */
-export function createPageOrigin() {
+export function createPageOrigin(initiallyRateLimited: boolean) {
   let availableAt = Date.now() + 900;
-  let blockedUntil = 0;
+  let blockedUntil = initiallyRateLimited ? Date.now() + rateLimitDelay : 0;
 
   return async function read<T>(
     url: URL,
@@ -33,16 +37,13 @@ export function createPageOrigin() {
       const response = await fetch(url, { credentials: "same-origin", signal, cache: refresh ? "reload" : "default" });
       const body = await response.text();
       // 有些限流响应只在正文里说明原因，不能只看 HTTP 状态。
-      if (
-        response.status === 429 ||
-        /(?:temporarily banned|excessive pageloads|too many requests)/i.test(body.slice(0, 1600))
-      ) {
+      if (isRateLimited(response.status, body)) {
         const retryAfter = response.headers.get("Retry-After");
         const milliseconds =
           retryAfter && /^\d+$/.test(retryAfter)
             ? Number(retryAfter) * 1000
             : Date.parse(retryAfter ?? "") - Date.now();
-        blockedUntil = Date.now() + (milliseconds > 0 ? milliseconds : 60_000);
+        blockedUntil = Date.now() + (milliseconds > 0 ? milliseconds : rateLimitDelay);
         throw new Error("站点触发了访问限流，请稍后重试。");
       }
       if (!response.ok) {

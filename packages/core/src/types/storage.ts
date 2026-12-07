@@ -1,8 +1,8 @@
-import type { PageLoader } from "./navigation";
+import type { InitialPage, PageLoader } from "./navigation";
 import type { GalleryImageLoader, ReaderImageLoader } from "./reader-image-loader";
 import type { ReadingLibraryRepository } from "./reading-library";
 import type { SearchHistoryRepository } from "./search-history";
-import type { SiteAdapter, SitePage } from "./site";
+import type { SiteAdapter } from "./site";
 
 /**
  * 为应用提供历史记录、阅读库以及页面和图片缓存。
@@ -29,8 +29,8 @@ export interface Storage {
    *
    * @param adapter 当前站点的页面解析器。
    * @param initialUrl 首屏页面地址。
-   * @param initialPage 已解析的首屏内容。
+   * @param initialPage 已解析的首屏内容或限流状态。
    * @return 供导航使用的页面加载管道。
    */
-  createPageLoader(adapter: SiteAdapter, initialUrl: string, initialPage: SitePage): PageLoader;
+  createPageLoader(adapter: SiteAdapter, initialUrl: string, initialPage: InitialPage): PageLoader;
 }

@@ -1,10 +1,11 @@
-import { nativePageFlag as nativeFlag, type SiteAdapter, type SitePage } from "@better-eh/core";
+import { nativePageFlag as nativeFlag, type InitialPage, type SiteAdapter } from "@better-eh/core";
 import { createCacheRules } from "@better-eh/core/cache";
 import { ehAdapter } from "@better-eh/site-eh";
 import { ehCache } from "@better-eh/site-eh/cache";
 import { nhAdapter } from "@better-eh/site-nh";
 import { nhCache } from "@better-eh/site-nh/cache";
 import { createStorage } from "@better-eh/storage";
+import { isRateLimited } from "@better-eh/storage/rate-limit";
 import { mount } from "./mount";
 import { createNativePull, prefersReducedMotion } from "./native-pull";
 import { createDocumentLock, createNativeFrame } from "./native-surface";
@@ -80,6 +81,23 @@ function install(): void {
     ? initializeSyncSettings(initial.hostname, cacheRules).catch(() => undefined)
     : undefined;
 
+  function readInitialPage(doc: Document, url: URL): InitialPage | undefined {
+    if (!adapter) {
+      return undefined;
+    }
+    const [navigation] = doc.defaultView?.performance.getEntriesByType("navigation") ?? [];
+    const status = (navigation as PerformanceNavigationTiming | undefined)?.responseStatus;
+    if (status !== 429) {
+      const page = adapter.parse(doc, url);
+      if (page) {
+        return page;
+      }
+    }
+    if (isRateLimited(status, doc.body?.textContent ?? "")) {
+      return { kind: "rate-limited", title: "原站访问限流" };
+    }
+  }
+
   function rememberMode(original: boolean, url?: URL): void {
     const state = { ...history.state };
     if (original) {
@@ -137,7 +155,7 @@ function install(): void {
     close.focus({ preventScroll: true });
   }
 
-  async function showEnhanced(site: SiteAdapter, page: SitePage, url: URL, animate: boolean): Promise<void> {
+  async function showEnhanced(site: SiteAdapter, page: InitialPage, url: URL, animate: boolean): Promise<void> {
     const previousRoot = root;
     // 原站仍在同一页时复用增强视图，保住滚动位置和已经加载的阅读内容。
     if (!root || enhancedUrl?.href !== url.href) {
@@ -184,7 +202,7 @@ function install(): void {
         const url = cleanUrl(current.url);
         // 原站没有跳到别处时，回到切出之前的增强视图地址。
         const resumeUrl = url.href === openedNativeUrl ? (enhancedUrl ?? url) : url;
-        const page = adapter?.parse(current.doc, url);
+        const page = readInitialPage(current.doc, url);
         if (adapter && page) {
           if (!framed) {
             originalUrl = url;
@@ -291,7 +309,7 @@ function install(): void {
       (initial.searchParams.has(nativeFlag) ||
         history.state?.[nativeFlag] === true ||
         (!history.state?.entryId && nativeMode()));
-    const page = original ? undefined : adapter?.parse(document, originalUrl);
+    const page = original ? undefined : readInitialPage(document, originalUrl);
     if (adapter && page) {
       void showEnhanced(adapter, page, originalUrl, reveal);
     } else {

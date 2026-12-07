@@ -4,6 +4,7 @@ import {
   type CachedPage,
   type GalleryFavorite,
   type GalleryPage,
+  type InitialPage,
   type PageEntry,
   type PageLoader,
   type SharedPageCache,
@@ -64,7 +65,7 @@ function restorePage(adapter: SiteAdapter, url: URL, entry: CachedPage): PageEnt
  *
  * @param adapter 当前站点使用的适配器。
  * @param initialUrl 首屏数据对应的地址。
- * @param initialPage 挂载时已解析好的首屏数据。
+ * @param initialPage 挂载时已解析好的首屏数据或限流状态。
  * @param sharedCache 可选的跨设备详情和阅读页缓存。
  * @return 可读取同源页面、评论、收藏状态和标签变更的加载器。
  * @throws 首屏地址无法解析为有效 URL 时抛出。
@@ -72,13 +73,14 @@ function restorePage(adapter: SiteAdapter, url: URL, entry: CachedPage): PageEnt
 export function createPageLoader(
   adapter: SiteAdapter,
   initialUrl: string,
-  initialPage: SitePage,
+  initialPage: InitialPage,
   sharedCache?: SharedPageCache,
 ): PageLoader {
   const cache = createLocalPageCache();
-  const read = createPageOrigin();
+  const read = createPageOrigin(initialPage.kind === "rate-limited");
   const initial = pageUrl(initialUrl);
-  let tail: Promise<unknown> = remember(initial, { url: initialUrl, page: initialPage });
+  let tail: Promise<unknown> =
+    initialPage.kind === "rate-limited" ? Promise.resolve() : remember(initial, { url: initialUrl, page: initialPage });
 
   function enqueue<T>(run: () => Promise<T>): Promise<T> {
     const task = tail.then(run);

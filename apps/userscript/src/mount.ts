@@ -1,6 +1,6 @@
 import { createPinia, disposePinia } from "pinia";
 import { createApp, shallowRef } from "vue";
-import type { SiteAdapter, SitePage, Storage } from "@better-eh/core";
+import type { InitialPage, SiteAdapter, Storage } from "@better-eh/core";
 import { BetterEhApp, type SyncSettingsControls } from "@better-eh/ui";
 import styles from "@better-eh/ui/style.css?inline";
 
@@ -9,7 +9,7 @@ import styles from "@better-eh/ui/style.css?inline";
  *
  * @param host 挂载增强界面的宿主元素。
  * @param adapter 当前站点使用的适配器。
- * @param initialPage 挂载时已解析好的首屏数据。
+ * @param initialPage 挂载时已解析好的首屏数据或限流状态。
  * @param url 站点解析、导航或命令对应的页面地址。
  * @param storage 调用方组装的记录与缓存能力。
  * @param nativeLink 将页面地址转换成可以显示原站的链接。
@@ -19,7 +19,7 @@ import styles from "@better-eh/ui/style.css?inline";
 export function mount(
   host: HTMLElement,
   adapter: SiteAdapter,
-  initialPage: SitePage,
+  initialPage: InitialPage,
   url: URL,
   storage: Storage,
   nativeLink?: (href: string) => string,

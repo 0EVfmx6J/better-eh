@@ -42,7 +42,7 @@ export type {
 /**
  * 公开页面加载结果及其缓存接口。
  */
-export type { PageCache, PageEntry, PageLoader } from "./types/navigation";
+export type { InitialPage, PageCache, PageEntry, PageLoader, RateLimitedPage } from "./types/navigation";
 /**
  * 公开同步页面缓存及其数据格式。
  */
