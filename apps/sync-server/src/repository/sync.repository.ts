@@ -32,20 +32,22 @@ function createRecordQueries(db: SyncQueries, site: string) {
         .where(and(scope, eq(records.collection, collection), eq(records.key, key)))
         .get();
     },
-    page(cursor: number, limit: number): SyncRecord[] {
+    page(cursor: number, limit: number) {
       return db
-        .select(columns)
+        .select({ ...columns, progressAt: records.progressAt })
         .from(records)
         .where(and(scope, gt(records.revision, cursor)))
         .orderBy(asc(records.revision))
         .limit(limit)
         .all();
     },
-    overflow(collection: "search" | "history"): string[] {
+    overflow(collection: "search" | "history" | "progress"): string[] {
       const time =
         collection === "search"
           ? sql`json_extract(${records.entry}, '$.searchedAt')`
-          : sql`json_extract(${records.entry}, '$.visitedAt')`;
+          : collection === "progress"
+            ? sql`json_extract(${records.entry}, '$.progressAt')`
+            : sql`json_extract(${records.entry}, '$.visitedAt')`;
       const ordered = db
         .select({ key: records.key })
         .from(records)

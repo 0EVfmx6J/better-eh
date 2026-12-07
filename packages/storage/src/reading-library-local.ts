@@ -6,8 +6,11 @@ import type {
   ReadingLibraryRepository,
   ReadingProgress,
   ReadLaterEntry,
+  SyncScope,
 } from "@better-eh/core";
-import { mergeReadingGallery, mergeReadingHistory, partitionRecent } from "@better-eh/core/history";
+import { saveLocally } from "./read-later/local";
+import { visitLocally } from "./reading-history/local";
+import { localProgress, writeLocalProgress } from "./reading-progress/local";
 
 const storageKey = "better-eh-reading-library-v1";
 
@@ -53,36 +56,49 @@ function isProgress(value: unknown, origin: string): value is ReadingProgress {
   );
 }
 
-function applyChange(library: ReadingLibrary, change: ReadingLibraryChange): ReadingLibrary {
+type LocalScope = Pick<SyncScope, "readingHistory" | "readingProgress" | "readLater">;
+
+function removeHistory(library: ReadingLibrary, hrefs: Set<string>, local: LocalScope): ReadingLibrary {
+  if (!local.readingHistory && !local.readingProgress) {
+    return library;
+  }
+  const history = local.readingHistory
+    ? library.history.filter((entry) => !hrefs.has(entry.gallery.href))
+    : library.history;
+  const progress = local.readingProgress
+    ? Object.fromEntries(Object.entries(library.progress ?? {}).filter(([href]) => !hrefs.has(href)))
+    : library.progress;
+  return { ...library, history, progress };
+}
+
+function applyChange(
+  library: ReadingLibrary,
+  change: ReadingLibraryChange,
+  time: number,
+  local: LocalScope,
+): ReadingLibrary {
   switch (change.type) {
     case "visit": {
-      const href = change.gallery.href;
-      const old = library.history.find((entry) => entry.gallery.href === href);
-      const recent = mergeReadingHistory(
-        { gallery: change.gallery, visitedAt: Date.now(), progress: change.progress },
-        old,
-      );
-      const ordered = [recent, ...library.history.filter((entry) => entry.gallery.href !== href)];
+      if (!local.readingHistory && (!local.readingProgress || !change.progress)) {
+        return library;
+      }
       return {
         ...library,
-        history: partitionRecent("history", ordered).retained,
+        history: local.readingHistory ? visitLocally(library.history, change.gallery, time) : library.history,
+        progress:
+          local.readingProgress && change.progress
+            ? writeLocalProgress(library, change.gallery.href, change.progress)
+            : library.progress,
       };
     }
     case "save-for-later":
     case "save-many-for-later": {
-      const galleries = change.type === "save-for-later" ? [change.gallery] : change.galleries;
-      const savedHrefs = new Set(library.later.map((entry) => entry.gallery.href));
-      const historyByHref = new Map(library.history.map((entry) => [entry.gallery.href, entry.gallery]));
-      const savedAt = Date.now();
-      const added: ReadLaterEntry[] = [];
-      for (const gallery of galleries) {
-        if (savedHrefs.has(gallery.href)) {
-          continue;
-        }
-        savedHrefs.add(gallery.href);
-        added.push({ gallery: mergeReadingGallery(gallery, historyByHref.get(gallery.href)), savedAt });
+      if (!local.readLater) {
+        return library;
       }
-      return added.length ? { ...library, later: added.concat(library.later) } : library;
+      const galleries = change.type === "save-for-later" ? [change.gallery] : change.galleries;
+      const later = saveLocally(library, galleries, time);
+      return later === library.later ? library : { ...library, later };
     }
     case "remove-from-later":
     case "remove-from-history":
@@ -90,7 +106,12 @@ function applyChange(library: ReadingLibrary, change: ReadingLibraryChange): Rea
       const section =
         change.type === "remove-many" ? change.section : change.type === "remove-from-history" ? "history" : "later";
       const hrefs = new Set(change.type === "remove-many" ? change.hrefs : [change.href]);
-      return { ...library, [section]: library[section].filter((entry) => !hrefs.has(entry.gallery.href)) };
+      if (section === "later") {
+        return local.readLater
+          ? { ...library, later: library.later.filter((entry) => !hrefs.has(entry.gallery.href)) }
+          : library;
+      }
+      return removeHistory(library, hrefs, local);
     }
   }
 }
@@ -99,9 +120,10 @@ function applyChange(library: ReadingLibrary, change: ReadingLibraryChange): Rea
  * 使用浏览器提供的存储实现阅读记录和稍后阅读。
  *
  * @param browser 提供存储、跨页通知和 IndexedDB 的窗口。
+ * @param local 每项能力是否写入本机。
  * @return 在当前浏览器上下文中读写记录的接口。
  */
-export function createBrowserReadingLibrary(browser: Window): ReadingLibraryRepository {
+export function createBrowserReadingLibrary(browser: Window, local: LocalScope): ReadingLibraryRepository {
   function read(): ReadingLibrary {
     const stored = browser.localStorage.getItem(storageKey);
     if (stored === null) {
@@ -123,17 +145,29 @@ export function createBrowserReadingLibrary(browser: Window): ReadingLibraryRepo
     const later = (value.later as unknown[]).filter(
       (entry): entry is ReadLaterEntry => isRecord(entry) && isGallery(entry.gallery, origin) && isDate(entry.savedAt),
     );
-    return { history, later };
+    const progress = isRecord(value.progress)
+      ? Object.fromEntries(
+          Object.entries(value.progress).filter(
+            (entry): entry is [string, ReadingProgress] => isUrl(entry[0], origin) && isProgress(entry[1], origin),
+          ),
+        )
+      : undefined;
+    // 已有本地记录的进度在第一次读写时并入独立字段。
+    return {
+      history: history.map((entry) => ({ ...entry, progress: undefined })),
+      later,
+      progress: progress ?? localProgress({ history, later }),
+    };
   }
 
   return {
     async read() {
       return read();
     },
-    async apply(change) {
+    async apply(change, time = Date.now()) {
       function mutate(): ReadingLibrary {
         const library = read();
-        const updated = applyChange(library, change);
+        const updated = applyChange(library, change, time, local);
         if (updated !== library) {
           browser.localStorage.setItem(storageKey, JSON.stringify(updated));
         }

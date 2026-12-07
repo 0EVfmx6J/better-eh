@@ -1,6 +1,6 @@
 import { useEventListener } from "@vueuse/core";
 import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
-import { nativePageFlag, type createPageLoader } from "@better-eh/core";
+import { nativePageFlag, type PageLoader } from "@better-eh/core";
 import { readNavigationState } from "../utils/navigation-history";
 import type { Page, QueuePosition } from "../utils/types/navigation-history";
 import type { createNavigationState } from "./createNavigationState";
@@ -40,7 +40,7 @@ export function useRouteNavigation(
   state: ReturnType<typeof createNavigationState>,
   pagination: Pick<ReturnType<typeof createPaginationState>, "loadMoreFailure" | "loadPreviousFailure">,
   cancelLoadMore: () => void,
-  loader: Pick<ReturnType<typeof createPageLoader>, "load">,
+  loader: Pick<PageLoader, "load">,
   pageHistory: ReturnType<typeof useNavigationHistory>,
   readerNavigation: Pick<
     ReturnType<typeof useReaderNavigation>,

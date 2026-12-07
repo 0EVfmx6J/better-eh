@@ -1,11 +1,4 @@
-import type {
-  createPageLoader,
-  GalleryFavorite,
-  GalleryPage,
-  PageCache,
-  SiteAdapter,
-  TagChange,
-} from "@better-eh/core";
+import type { PageLoader, GalleryFavorite, GalleryPage, PageCache, SiteAdapter, TagChange } from "@better-eh/core";
 import type { createNavigationState } from "./createNavigationState";
 import type { useNavigationHistory } from "./useNavigationHistory";
 
@@ -23,7 +16,7 @@ export function useSitePageActions(
   adapter: SiteAdapter,
   route: ReturnType<typeof createNavigationState>["route"],
   loader: Pick<
-    ReturnType<typeof createPageLoader>,
+    PageLoader,
     "updateGalleryFavorite" | "submitTagChange" | "loadComments" | "refreshGalleryComments" | "loadGalleryCommentTotal"
   >,
   pageCache: Pick<PageCache, "update">,

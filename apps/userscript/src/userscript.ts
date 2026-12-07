@@ -1,7 +1,7 @@
 import { nativePageFlag as nativeFlag, type SiteAdapter, type SitePage } from "@better-eh/core";
 import { ehAdapter } from "@better-eh/site-eh";
 import { nhAdapter } from "@better-eh/site-nh";
-import { createLocalStorageAdapter } from "@better-eh/storage-local";
+import { createStorage } from "@better-eh/storage";
 import { mount } from "./mount";
 import { createNativePull, prefersReducedMotion } from "./native-pull";
 import { createDocumentLock, createNativeFrame } from "./native-surface";
@@ -137,7 +137,7 @@ function install(): void {
     // 原站仍在同一页时复用增强视图，保住滚动位置和已经加载的阅读内容。
     if (!root || enhancedUrl?.href !== url.href) {
       const sync = await syncSettings;
-      const storage = sync?.storage ?? createLocalStorageAdapter(window);
+      const storage = sync?.storage ?? createStorage(window);
       mounted?.unmount();
       root?.remove();
       root = document.createElement("div");

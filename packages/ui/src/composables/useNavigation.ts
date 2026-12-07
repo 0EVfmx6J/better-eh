@@ -1,6 +1,5 @@
 import type { Ref } from "vue";
-import { createPageLoader, type SharedPageCache, type SiteAdapter, type SitePage } from "@better-eh/core";
-import { usePageCacheStore } from "../stores/page-cache";
+import type { SiteAdapter, SitePage, Storage } from "@better-eh/core";
 import { readNavigationState } from "../utils/navigation-history";
 import { createNavigationPager } from "./createNavigationPager";
 import { createNavigationState } from "./createNavigationState";
@@ -19,7 +18,7 @@ import { useSitePageActions } from "./useSitePageActions";
  * @param viewport 当前滚动容器或用于换算触点的可视视口。
  * @param pageContent 当前路由内容的根元素，用于播放换页过渡。
  * @param viewActive 可选的增强界面活动状态，离开界面时可暂停工作。
- * @param sharedCache 可选的跨设备页面缓存。
+ * @param createPageLoader 存储包提供的页面加载管道。
  * @return 当前路由、加载状态和浏览阅读所需的操作。
  */
 export function useNavigation(
@@ -28,19 +27,16 @@ export function useNavigation(
   initialUrl: string,
   viewport: Readonly<Ref<HTMLElement | null>>,
   pageContent: Readonly<Ref<HTMLElement | null>>,
-  viewActive?: Readonly<Ref<boolean>>,
-  sharedCache?: SharedPageCache,
+  viewActive: Readonly<Ref<boolean>> | undefined,
+  createPageLoader: Storage["createPageLoader"],
 ) {
   const state = createNavigationState(adapter, initialPage, initialUrl);
   const { route } = state;
   const pagination = createPaginationState(state, viewActive);
-  const pageCache = usePageCacheStore();
   const loader = createPageLoader(
     adapter,
     state.localPage(initialUrl) ? adapter.home(new URL(initialUrl)) : initialUrl,
     initialPage,
-    pageCache,
-    sharedCache,
   );
   const pageHistory = useNavigationHistory();
   const readerNavigation = useReaderNavigation(state, adapter, loader, pageHistory, viewActive);
@@ -50,7 +46,7 @@ export function useNavigation(
     pageContent,
     viewActive,
   });
-  const siteActions = useSitePageActions(adapter, route, loader, pageCache, pageHistory);
+  const siteActions = useSitePageActions(adapter, route, loader, loader.cache, pageHistory);
   return {
     ...route,
     ...pagination,

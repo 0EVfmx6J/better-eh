@@ -1,4 +1,4 @@
-import type { createPageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
+import type { PageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
 import { firstReaderIndex } from "./reader-frames";
 import type { Page } from "./types/navigation-history";
 
@@ -12,7 +12,7 @@ import type { Page } from "./types/navigation-history";
  */
 export function createReaderPageResolver(
   adapter: SiteAdapter,
-  loader: Pick<ReturnType<typeof createPageLoader>, "load">,
+  loader: Pick<PageLoader, "load">,
   readerGalleryUrl: (current: ReaderPage) => string | undefined,
 ) {
   async function firstReaderPage(

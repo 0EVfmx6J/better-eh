@@ -1,4 +1,4 @@
-import type { SyncChange, SyncEnvelope, SyncResponse } from "@better-eh/core";
+import type { SyncChange, SyncEnvelope, SyncResponse, SyncScope } from "@better-eh/core";
 import { createSyncRequest, syncContentType } from "@better-eh/core/sync-crypto";
 
 async function post(endpoint: string, body: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
@@ -30,11 +30,12 @@ async function post(endpoint: string, body: Uint8Array<ArrayBuffer>): Promise<Ar
  * @param endpoint 同步接口的完整地址。
  * @param pairingCode 包含源站公钥和访问密钥的配对码。
  * @param site 当前站点域名。
+ * @param scope 需要接收的记录范围。
  * @return 发送同步批次并解密服务端响应的方法。
  */
-export function createSyncTransport(endpoint: string, pairingCode: string, site: string) {
+export function createSyncTransport(endpoint: string, pairingCode: string, site: string, scope?: SyncScope) {
   return async (cursor: number, changes: SyncChange[]): Promise<SyncResponse> => {
-    const payload = { site, cursor, changes };
+    const payload = { site, cursor, changes, scope };
     let result: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
       const request = await createSyncRequest(pairingCode, payload);

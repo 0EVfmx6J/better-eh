@@ -1,6 +1,6 @@
 import type { ReadingGallery, ReadingHistoryEntry } from "./types/reading-library";
 
-const capacity = { search: 8, history: 500 } as const;
+const capacity = { search: 8, history: 500, progress: 500 } as const;
 
 /**
  * 按容量划分已经按保留顺序排列的记录。

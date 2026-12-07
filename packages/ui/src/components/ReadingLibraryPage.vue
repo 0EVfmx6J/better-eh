@@ -50,6 +50,7 @@ const readingLibrary = useReadingLibraryStore();
 const {
   library,
   historyByGalleryHref,
+  progressByGalleryHref,
   loadingLibrary: loading,
   savingLibrary: saving,
   libraryError: error,
@@ -70,7 +71,7 @@ const rows = computed(() => {
       ...entry.gallery,
       pages: history?.gallery.pages || entry.gallery.pages,
       recordedAt: entry.savedAt,
-      progressIndex: history?.progress?.index,
+      progressIndex: progressByGalleryHref.value[entry.gallery.href]?.index,
       sourceDevice: entry.sourceDevice,
     };
   });

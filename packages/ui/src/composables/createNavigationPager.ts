@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import type { createPageLoader, ReaderPage } from "@better-eh/core";
+import type { PageLoader, ReaderPage } from "@better-eh/core";
 import { appendUnique } from "../utils/append-unique";
 import { firstReaderIndex, queuedReaderPage, readerHasNext, readerPageFrames } from "../utils/reader-frames";
 import type { createReaderPageResolver } from "../utils/reader-pages";
@@ -21,7 +21,7 @@ type Direction = "next" | "previous";
 export function createNavigationPager(
   { route, reader }: ReturnType<typeof createNavigationState>,
   pagination: ReturnType<typeof createPaginationState>,
-  loader: ReturnType<typeof createPageLoader>,
+  loader: PageLoader,
   { firstReaderPage, lastReaderPage, readerTargetUrl }: ReturnType<typeof createReaderPageResolver>,
   viewActive?: Readonly<Ref<boolean>>,
 ) {

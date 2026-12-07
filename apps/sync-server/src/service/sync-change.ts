@@ -27,6 +27,10 @@ export function identifyChange(change: SyncChange) {
       return target("history", change.entry.gallery.href, change.entry);
     case "delete-history":
       return target("history", change.href, null);
+    case "put-progress":
+      return target("progress", change.href, change.entry);
+    case "delete-progress":
+      return target("progress", change.href, null);
     case "put-later":
       return target("later", change.entry.gallery.href, change.entry);
     case "delete-later":
@@ -50,6 +54,9 @@ export function mergeEntry(
 ) {
   const old = previous?.entry;
   const progressAt = previous?.progressAt ?? null;
+  if (entry && old && "progressAt" in entry && "progressAt" in old && entry.progressAt <= old.progressAt) {
+    return { entry: old, progressAt };
+  }
   if (entry && old && "searchedAt" in entry && "searchedAt" in old && entry.searchedAt <= old.searchedAt) {
     return { entry: old, progressAt };
   }

@@ -1,9 +1,18 @@
-import { createSyncStorageAdapter } from "@better-eh/storage-sync";
+import type { SyncFeatures } from "@better-eh/core";
+import { createStorage } from "@better-eh/storage";
 import type { SyncSettingsControls } from "@better-eh/ui";
 import { loadOriginImage } from "./load-origin-image";
 import type { SyncSettings } from "./types/sync-settings";
 
 const storageKey = "better-eh-sync-pairing";
+const defaults: SyncFeatures = {
+  searchHistory: true,
+  readingHistory: true,
+  readingProgress: true,
+  readLater: true,
+  imageCache: true,
+  pageCache: true,
+};
 
 function serverUrl(address: string): URL {
   let url: URL;
@@ -42,38 +51,52 @@ export async function initializeSyncSettings(site: string) {
     return undefined;
   }
   const settings = await GM.getValue<SyncSettings | null>(storageKey, null).catch(() => null);
-  const storage =
-    settings && createSyncStorageAdapter(syncEndpoint(settings.server), settings.pairingCode, site, loadOriginImage);
-  async function verify(address: string, code: string): Promise<SyncSettings> {
+  const features = { ...defaults, ...settings?.features };
+  const enabled = settings?.enabled ?? Boolean(settings?.server);
+  const connection =
+    settings?.server && enabled
+      ? { endpoint: syncEndpoint(settings.server), pairingCode: settings.pairingCode, site, features }
+      : undefined;
+  const storage = createStorage(window, connection, loadOriginImage);
+
+  function resolveConnection(address: string, code: string): SyncSettings {
     const server = serverUrl(address).href;
     const endpoint = syncEndpoint(server);
-    const savedCode = settings && endpoint === syncEndpoint(settings.server) ? settings.pairingCode : "";
+    const savedCode = settings?.server && endpoint === syncEndpoint(settings.server) ? settings.pairingCode : "";
     const pairingCode = code.trim() || savedCode;
     if (!pairingCode) {
       throw new Error("请粘贴该服务端导出的配对码。");
     }
+    return { server, pairingCode };
+  }
+  async function verify({ server, pairingCode }: SyncSettings): Promise<void> {
     try {
-      await createSyncStorageAdapter(endpoint, pairingCode, site).checkConnection();
+      const endpoint = syncEndpoint(server);
+      await createStorage(window, { endpoint, pairingCode, site, features }).checkConnection();
     } catch (error) {
       if (error instanceof Error && ["TypeError", "AbortError"].includes(error.name)) {
         throw new Error("无法连接同步服务，请检查地址和网络后重试。", { cause: error });
       }
       throw error;
     }
-    return { server, pairingCode };
   }
   const controls: SyncSettingsControls = {
     server: settings?.server ?? "",
+    enabled,
+    features,
     async check(address, code) {
-      await verify(address, code);
+      await verify(resolveConnection(address, code));
     },
-    async save(address, code) {
-      const connection = await verify(address, code);
-      await GM.setValue(storageKey, connection);
+    async save(address, code, active, selected) {
+      const saved = address.trim() || active ? resolveConnection(address, code) : { server: "", pairingCode: "" };
+      if (active && (saved.server !== settings?.server || saved.pairingCode !== settings?.pairingCode)) {
+        await verify(saved);
+      }
+      await GM.setValue(storageKey, { ...saved, enabled: active, features: selected });
       window.location.reload();
     },
     async disconnect() {
-      await GM.setValue(storageKey, null);
+      await GM.setValue(storageKey, { server: "", pairingCode: "", enabled: false, features });
       window.location.reload();
     },
   };

@@ -3,9 +3,9 @@
  */
 export { commentBody, linkifyComment } from "./comment-text";
 /**
- * 提供站内页面加载和缓存分组的方法。
+ * 提供站内导航标记和缓存分组规则。
  */
-export { catalogCacheGroup, createPageLoader, nativePageFlag } from "./navigation";
+export { catalogCacheGroup, nativePageFlag } from "./navigation";
 /**
  * 提供站点解析器共用的文档和地址读取方法。
  */
@@ -42,7 +42,7 @@ export type {
 /**
  * 公开页面加载结果及其缓存接口。
  */
-export type { PageCache, PageEntry } from "./types/navigation";
+export type { PageCache, PageEntry, PageLoader } from "./types/navigation";
 /**
  * 公开同步页面缓存及其数据格式。
  */
@@ -64,9 +64,13 @@ export type { SearchCompletionRange } from "./types/search-query";
  */
 export type { SearchHistoryEntry, SearchHistoryRepository } from "./types/search-history";
 /**
- * 公开本地与同步存储共同实现的接口。
+ * 公开应用使用的存储接口。
  */
-export type { StorageAdapter } from "./types/storage-adapter";
+export type { Storage } from "./types/storage";
+/**
+ * 公开设备的同步开关。
+ */
+export type { SyncFeatures } from "./types/sync-features";
 /**
  * 公开正文、封面和缩略图读取接口。
  */

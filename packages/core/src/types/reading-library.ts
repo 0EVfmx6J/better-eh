@@ -72,6 +72,10 @@ export interface ReadingLibrary {
    * 用户保存的稍后阅读列表。
    */
   later: ReadLaterEntry[];
+  /**
+   * 按画廊地址保存的续读位置，可以独立于浏览历史。
+   */
+  progress?: Record<string, ReadingProgress>;
 }
 
 /**

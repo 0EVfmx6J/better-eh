@@ -17,6 +17,7 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     () => new Map(library.value.history.map((entry) => [entry.gallery.href, entry])),
   );
   const savedGalleryUrls = computed(() => new Set(library.value.later.map((entry) => entry.gallery.href)));
+  const progressByGalleryHref = computed(() => library.value.progress ?? {});
   let repository: ReadingLibraryRepository | undefined;
   let unsubscribe: (() => void) | undefined;
   let queue = Promise.resolve();
@@ -96,6 +97,7 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     savingLibrary,
     bookmarksBusy,
     historyByGalleryHref,
+    progressByGalleryHref,
     savedGalleryUrls,
     initialize,
     readLibrary,

@@ -332,12 +332,9 @@ importers:
       '@better-eh/site-nh':
         specifier: workspace:*
         version: link:../../packages/site-nh
-      '@better-eh/storage-local':
+      '@better-eh/storage':
         specifier: workspace:*
-        version: link:../../packages/storage-local
-      '@better-eh/storage-sync':
-        specifier: workspace:*
-        version: link:../../packages/storage-sync
+        version: link:../../packages/storage
       '@better-eh/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -391,17 +388,14 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/storage-local:
+  packages/storage:
     dependencies:
       '@better-eh/core':
         specifier: workspace:*
         version: link:../core
-
-  packages/storage-sync:
-    dependencies:
-      '@better-eh/core':
-        specifier: workspace:*
-        version: link:../core
+      es-toolkit:
+        specifier: 'catalog:'
+        version: 1.53.2
 
   packages/ui:
     dependencies:

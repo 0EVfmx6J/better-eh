@@ -1,6 +1,6 @@
 import type { SitePage } from "@better-eh/core";
 import { ehAdapter } from "@better-eh/site-eh";
-import { createLocalStorageAdapter } from "@better-eh/storage-local";
+import { createStorage } from "@better-eh/storage";
 import { mount } from "./mount";
 import "@better-eh/ui/style.css";
 
@@ -23,4 +23,4 @@ const preview: SitePage = parsed ?? {
     { href: url.href, title: "A field guide to details", category: "cosplay", pages: 36, posted: "2026-11-15" },
   ],
 };
-mount(document.querySelector("#app") ?? document.body, ehAdapter, preview, url, createLocalStorageAdapter(window));
+mount(document.querySelector("#app") ?? document.body, ehAdapter, preview, url, createStorage(window));

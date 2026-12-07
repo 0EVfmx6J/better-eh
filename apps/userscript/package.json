@@ -12,8 +12,7 @@
     "@better-eh/core": "workspace:*",
     "@better-eh/site-eh": "workspace:*",
     "@better-eh/site-nh": "workspace:*",
-    "@better-eh/storage-local": "workspace:*",
-    "@better-eh/storage-sync": "workspace:*",
+    "@better-eh/storage": "workspace:*",
     "@better-eh/ui": "workspace:*",
     "pinia": "catalog:",
     "vue": "catalog:"

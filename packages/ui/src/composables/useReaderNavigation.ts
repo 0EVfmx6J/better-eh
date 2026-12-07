@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import type { createPageLoader, ReaderFrame, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
+import type { PageLoader, ReaderFrame, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
 import type { ReaderSnapshot } from "../stores/types/paged-history";
 import { readNavigationState } from "../utils/navigation-history";
 import { queuedReaderPage, readerFrame } from "../utils/reader-frames";
@@ -22,7 +22,7 @@ import { type useNavigationHistory } from "./useNavigationHistory";
 export function useReaderNavigation(
   state: ReturnType<typeof createNavigationState>,
   adapter: SiteAdapter,
-  loader: Pick<ReturnType<typeof createPageLoader>, "load">,
+  loader: Pick<PageLoader, "load">,
   pageHistory: Pick<ReturnType<typeof useNavigationHistory>, "isCurrentEntry" | "replaceReadingChapter">,
   viewActive?: Readonly<Ref<boolean>>,
 ) {

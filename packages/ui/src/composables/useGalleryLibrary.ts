@@ -104,7 +104,8 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     startReadingQueue,
   } = navigation;
   const readingLibrary = useReadingLibraryStore();
-  const { library, savingLibrary, bookmarksBusy, historyByGalleryHref, savedGalleryUrls } = storeToRefs(readingLibrary);
+  const { library, savingLibrary, bookmarksBusy, historyByGalleryHref, progressByGalleryHref, savedGalleryUrls } =
+    storeToRefs(readingLibrary);
   const { changeLibrary } = readingLibrary;
   const selectingGalleries = shallowRef(false);
   const cardActionSheet = shallowRef<CardAction>();
@@ -204,7 +205,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       if (page.value.kind !== "gallery" || !readingGallery.value) {
         return undefined;
       }
-      const progress = historyByGalleryHref.value.get(readingGallery.value.href)?.progress;
+      const progress = progressByGalleryHref.value[readingGallery.value.href];
       return progress && progress.index > 1 ? progress : undefined;
     });
 
@@ -222,19 +223,22 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
         return { items: [] };
       }
       const historyByHref = historyByGalleryHref.value;
+      const progressByHref = progressByGalleryHref.value;
+      const hasProgress = Object.keys(progressByHref).length > 0;
       const withProgress = (items: typeof current.items) => {
-        if (!historyByHref.size) {
+        if (!hasProgress) {
           return items;
         }
         return items.map((item) => {
-          const history = historyByHref.get(galleryKey(item.href));
-          if (!history?.progress) {
+          const href = galleryKey(item.href);
+          const progress = progressByHref[href];
+          if (!progress) {
             return item;
           }
           return {
             ...item,
-            pages: item.pages || history.gallery.pages,
-            progressIndex: history.progress.index,
+            pages: item.pages || historyByHref.get(href)?.gallery.pages || 0,
+            progressIndex: progress.index,
           };
         });
       };

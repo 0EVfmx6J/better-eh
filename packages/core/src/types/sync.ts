@@ -1,4 +1,4 @@
-import type { ReadingHistoryEntry, ReadLaterEntry } from "./reading-library";
+import type { ReadingHistoryEntry, ReadLaterEntry, ReadingProgress } from "./reading-library";
 import type { SyncDevice } from "./sync-device";
 
 // 同步接口接受的单条数据操作。
@@ -32,6 +32,22 @@ export type SyncMutation =
       type: "delete-history";
       // 要移除的画廊地址。
       href: string;
+      // 只删除浏览历史，保留服务上已有的进度。
+      keepProgress?: boolean;
+    }
+  | {
+      // 更新续读位置。
+      type: "put-progress";
+      // 续读所属的画廊地址。
+      href: string;
+      // 续读位置及更新时间。
+      entry: SyncProgressEntry;
+    }
+  | {
+      // 删除续读位置。
+      type: "delete-progress";
+      // 续读所属的画廊地址。
+      href: string;
     }
   | {
       // 将画廊加入稍后阅读。
@@ -57,7 +73,27 @@ export type SyncChange = SyncMutation & {
 };
 
 // 同步数据在站点内所属的集合。
-export type SyncCollection = "search" | "history" | "later";
+export type SyncCollection = "search" | "history" | "progress" | "later";
+
+// 同步请求需要读取的个人记录范围。
+export interface SyncScope {
+  // 读取搜索历史。
+  searchHistory: boolean;
+  // 读取浏览历史。
+  readingHistory: boolean;
+  // 读取续读位置。
+  readingProgress: boolean;
+  // 读取稍后阅读。
+  readLater: boolean;
+}
+
+// 单独同步的续读位置及最近更新时间。
+export interface SyncProgressEntry {
+  // 续读位置。
+  progress: ReadingProgress;
+  // 写入续读位置的时间。
+  progressAt: number;
+}
 
 interface SearchEntry {
   // 关键词最后一次搜索的时间。
@@ -67,7 +103,7 @@ interface SearchEntry {
 }
 
 // 同步记录的内容，空值表示删除或清空。
-export type SyncEntry = SearchEntry | ReadingHistoryEntry | ReadLaterEntry | null;
+export type SyncEntry = SearchEntry | ReadingHistoryEntry | ReadLaterEntry | SyncProgressEntry | null;
 
 // 在当前站点内可以按版本重放的一条记录。
 export interface SyncRecord {

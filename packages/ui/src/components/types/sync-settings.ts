@@ -1,3 +1,5 @@
+import type { SyncFeatures } from "@better-eh/core";
+
 /**
  * 用户脚本提供的设备同步设置与连接操作。
  */
@@ -6,6 +8,14 @@ export interface SyncSettingsControls {
    * 当前已保存的同步服务地址。
    */
   server: string;
+  /**
+   * 本机是否启用同步。
+   */
+  enabled: boolean;
+  /**
+   * 本机已保存的独立开关。
+   */
+  features: SyncFeatures;
   /**
    * 验证服务地址和配对码，留空时尝试使用当前地址的已保存配对码。
    *
@@ -19,9 +29,11 @@ export interface SyncSettingsControls {
    *
    * @param server 准备保存的服务地址。
    * @param pairingCode 准备保存的配对码。
+   * @param enabled 是否启用远程存储。
+   * @param features 要保存的各项开关。
    * @return 完成验证和持久化后的任务。
    */
-  save: (server: string, pairingCode: string) => Promise<void>;
+  save: (server: string, pairingCode: string, enabled: boolean, features: SyncFeatures) => Promise<void>;
   /**
    * 移除当前设备的连接配置并切回本地存储。
    *

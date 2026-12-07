@@ -4,6 +4,7 @@
 !pnpm-workspace.yaml
 !apps/
 !apps/sync-server/
+!apps/sync-server/.npmrc
 !apps/sync-server/package.json
 !apps/sync-server/schema.sql
 !apps/sync-server/tsconfig.json

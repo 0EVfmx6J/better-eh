@@ -1,4 +1,6 @@
+import type { GalleryComments, GalleryFavorite, GalleryPage } from "./gallery";
 import type { PageCacheGroup, SitePage } from "./site";
+import type { TagChange, TagsPage } from "./tags";
 
 /**
  * 一次页面加载的结果，包含最终地址和解析后的内容。
@@ -43,4 +45,64 @@ export interface PageCache {
    * @return 不返回值。
    */
   update(kind: SitePage["kind"], update: (entry: PageEntry) => PageEntry | undefined): void;
+}
+
+/**
+ * 页面缓存管道和同源页面操作。
+ */
+export interface PageLoader {
+  /**
+   * 当前界面的页面缓存。
+   */
+  cache: PageCache;
+  /**
+   * 加载站内页面。
+   *
+   * @param href 页面地址。
+   * @param signal 导航的取消信号。
+   * @param refresh 是否直接请求原站。
+   * @return 加载后的页面。
+   */
+  load(href: string, signal: AbortSignal, refresh?: boolean): Promise<PageEntry>;
+  /**
+   * 获取指定地址的评论。
+   *
+   * @param href 评论地址。
+   * @param signal 读取的取消信号。
+   * @param refresh 是否强制刷新。
+   * @return 评论内容及分页信息。
+   */
+  loadComments(href: string, signal: AbortSignal, refresh: boolean): Promise<GalleryComments>;
+  /**
+   * 重新加载画廊评论。
+   *
+   * @param href 画廊地址。
+   * @param signal 读取的取消信号。
+   * @return 最新评论。
+   */
+  refreshGalleryComments(href: string, signal: AbortSignal): Promise<GalleryComments>;
+  /**
+   * 查询画廊的评论总数。
+   *
+   * @param href 画廊地址。
+   * @param signal 读取的取消信号。
+   * @return 评论总数。
+   */
+  loadGalleryCommentTotal(href: string, signal: AbortSignal): Promise<number | undefined>;
+  /**
+   * 确认画廊的原站收藏状态。
+   *
+   * @param gallery 要操作的画廊。
+   * @return 原站确认的收藏状态。
+   */
+  updateGalleryFavorite(gallery: GalleryPage): Promise<GalleryFavorite>;
+  /**
+   * 保存原站标签设置。
+   *
+   * @param href 标签管理地址。
+   * @param page 当前标签管理页。
+   * @param change 用户提交的变更。
+   * @return 原站更新后的标签管理页。
+   */
+  submitTagChange(href: string, page: TagsPage, change: TagChange): Promise<TagsPage>;
 }

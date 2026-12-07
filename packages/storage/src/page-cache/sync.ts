@@ -1,6 +1,6 @@
 import type { SharedPageCache } from "@better-eh/core";
 import { decodeCachedPage, maxCachedPageBytes, pageCacheContentType } from "@better-eh/core/page-cache";
-import { cacheKey, createCacheTransport } from "./cache-transport";
+import { cacheKey, createCacheTransport } from "../cache-transport";
 
 function pageKey(url: URL): Promise<string> {
   const key = new URL(url);

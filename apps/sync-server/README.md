@@ -81,12 +81,12 @@ pnpm --filter @better-eh/sync-server pair
 ## 在脚本中启用同步
 
 1. 在电脑的站点侧栏或手机的站点导航打开「同步设置」。
-2. 在同步设置页填写服务基础地址和配对码。可以先测试连接，点击「连接并启用」后脚本会验证配置并重新加载。
+2. 填写服务地址和配对码，打开「启用同步」，选择这台设备要开启的能力，再点击「保存设置」。
 3. 其他设备填写相同的服务地址和配对码，即可访问当前站点的同一份记录。
 
-同步开启后，脚本在打开页面、重新回到前台、进入阅读库或打开搜索面板时拉取数据，操作直接写入服务端。服务不可达时会显示错误。脚本管理器保存服务地址和配对码。在设置页选择「断开同步」即可切回该浏览器的本地存储。
+同步设置有一个总开关和六个单项开关。关闭总开关会暂停远程读写，并保留配对信息和单项选择。关闭单项时，搜索历史、浏览历史、阅读进度和稍后阅读使用本机存储，图片和页面仍可使用浏览器缓存及原站。选择「断开同步」会移除保存的服务地址和配对码。
 
-服务端保留按实际搜索时间排序的最近 8 个不同搜索词，以及按最后访问时间排序的最近 500 个画廊。续读进度跟随阅读历史。淘汰或删除阅读历史会清除对应进度，独立保存的稍后阅读条目仍然可用。
+服务端保留最近 8 个不同的搜索词、最近 500 条浏览历史和最近 500 条独立续读进度。浏览历史和阅读进度都打开时，主动移除一条浏览历史也会清除该画廊的进度。
 
 ## 加密传输
 
@@ -100,16 +100,20 @@ pnpm --filter @better-eh/sync-server pair
 
 解密后的 `site` 接受 `e-hentai.org`、`exhentai.org`、`nhentai.net`。请求最多提交 100 条变更。每条变更携带一个 UUID 格式的 `id` 和发起操作时设备已应用的 `baseRevision`。操作 ID 按站点去重。重试原操作时复用该 ID 和原始变更。
 
-| `type`           | 额外字段                                   |
-| ---------------- | ------------------------------------------ |
-| `put-search`     | `term`、`searchedAt`                       |
-| `clear-search`   | 无                                         |
-| `put-history`    | `entry: { gallery, visitedAt, progress? }` |
-| `delete-history` | `href`                                     |
-| `put-later`      | `entry: { gallery, savedAt }`              |
-| `delete-later`   | `href`                                     |
+| `type`            | 额外字段                                   |
+| ----------------- | ------------------------------------------ |
+| `put-search`      | `term`、`searchedAt`                       |
+| `clear-search`    | 无                                         |
+| `put-history`     | `entry: { gallery, visitedAt, progress? }` |
+| `delete-history`  | `href`、`keepProgress?`                    |
+| `put-progress`    | `href`、`entry: { progress, progressAt }`  |
+| `delete-progress` | `href`                                     |
+| `put-later`       | `entry: { gallery, savedAt }`              |
+| `delete-later`    | `href`                                     |
 
 `gallery` 包含 `href`、`title`、`pages` 和可选的 `cover`。时间戳以毫秒表示。`progress` 包含续读地址 `href` 和从 1 开始的页码 `index`。仅浏览详情页时可省略 `progress`，服务会保留该条历史已有的进度。
+
+请求可带 `scope`，以 `searchHistory`、`readingHistory`、`readingProgress` 和 `readLater` 四个布尔字段选择返回的记录。游标仍按站点推进，包括本次未返回的集合。
 
 ```json
 {

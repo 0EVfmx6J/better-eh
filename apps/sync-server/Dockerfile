@@ -3,6 +3,8 @@ ARG NODE_RUNTIME_IMAGE=node:24-bookworm-slim
 
 FROM ${NODE_BUILD_IMAGE} AS workspace
 WORKDIR /workspace
+COPY apps/sync-server/.npmrc /etc/better-eh/npmrc
+ENV NPM_CONFIG_USERCONFIG=/etc/better-eh/npmrc
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/sync-server/package.json ./apps/sync-server/
 COPY packages/core/package.json ./packages/core/

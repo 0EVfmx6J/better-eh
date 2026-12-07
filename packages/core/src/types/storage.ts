@@ -1,12 +1,13 @@
-import type { SharedPageCache } from "./page-cache";
+import type { PageLoader } from "./navigation";
 import type { GalleryImageLoader, ReaderImageLoader } from "./reader-image-loader";
 import type { ReadingLibraryRepository } from "./reading-library";
 import type { SearchHistoryRepository } from "./search-history";
+import type { SiteAdapter, SitePage } from "./site";
 
 /**
- * 为应用提供关联的搜索历史与阅读库。
+ * 为应用提供历史记录、阅读库以及页面和图片缓存。
  */
-export interface StorageAdapter {
+export interface Storage {
   /**
    * 负责搜索历史的读写与变更通知。
    */
@@ -24,7 +25,12 @@ export interface StorageAdapter {
    */
   readonly loadGalleryImage?: GalleryImageLoader;
   /**
-   * 共享画廊详情和阅读页的缓存。
+   * 组装当前界面的页面缓存及加载方法。
+   *
+   * @param adapter 当前站点的页面解析器。
+   * @param initialUrl 首屏页面地址。
+   * @param initialPage 已解析的首屏内容。
+   * @return 供导航使用的页面加载管道。
    */
-  readonly pageCache?: SharedPageCache;
+  createPageLoader(adapter: SiteAdapter, initialUrl: string, initialPage: SitePage): PageLoader;
 }

@@ -3,6 +3,7 @@ import type { SyncResponse } from "@better-eh/core";
 import { SyncRepository } from "../repository/sync.repository.ts";
 import type { SyncRequest } from "../types/sync.ts";
 import { identifyChange, mergeEntry } from "./sync-change.ts";
+import { scopeRecord } from "./sync-scope.ts";
 
 const pageSize = 100;
 
@@ -12,14 +13,27 @@ export class SyncService {
   constructor(private readonly repository: SyncRepository) {}
 
   synchronize(request: SyncRequest): SyncResponse | undefined {
-    const { cursor, site, changes } = request;
+    const { cursor, site, changes, scope } = request;
     return this.repository.transaction(site, changes.length > 0, (entries, operations) => {
       const latest = entries.latestRevision();
       if (cursor > latest) {
         return undefined;
       }
       let revision = latest;
-      const checkCapacity = new Set<"search" | "history">();
+      const checkCapacity = new Set<"search" | "history" | "progress">();
+      function preserveOrDeleteProgress(key: string, keep: boolean, history: ReturnType<typeof entries.find>): void {
+        const current = entries.find("progress", key);
+        if (!keep && current?.entry) {
+          entries.save({ collection: "progress", key, entry: null, revision: ++revision }, null, true);
+        }
+        const old = history?.entry;
+        if (keep && !current && old && "visitedAt" in old && old.progress) {
+          const entry = { progress: old.progress, progressAt: history.progressAt ?? old.visitedAt };
+          entries.save({ collection: "progress", key, entry, revision: ++revision });
+          checkCapacity.add("progress");
+        }
+      }
+
       const outcomes = changes.map<SyncResponse["outcomes"][number]>((input) => {
         const stored = operations.find(input.id);
         if (stored) {
@@ -33,7 +47,10 @@ export class SyncService {
         const previousRevision = Math.max(previous?.revision ?? 0, cleared);
         // 同一批内刚写入的记录允许继续修改，其版本必定大于请求开始时的版本。
         const stale = previousRevision > change.baseRevision && previousRevision <= latest;
-        const deletion = collection === "search" ? cleared : (previous?.deletedRevision ?? 0);
+        const history = collection === "progress" ? entries.find("history", key) : undefined;
+        const deletion =
+          collection === "search" ? cleared : (previous?.deletedRevision ?? history?.deletedRevision ?? 0);
+        const inherited = history?.entry;
         const unseenDelete = deletion > change.baseRevision && deletion <= latest;
         const status =
           (change.initial && previousRevision > 0) || (key !== "" && (unseenDelete || (!entry && stale)))
@@ -43,7 +60,19 @@ export class SyncService {
           if (collection === "search" && !key) {
             entries.clearSearch();
           }
-          const merged = mergeEntry(entry, previous);
+          const merged = mergeEntry(
+            entry,
+            previous ??
+              (history && inherited && "visitedAt" in inherited && inherited.progress
+                ? {
+                    ...history,
+                    entry: { progress: inherited.progress, progressAt: history.progressAt ?? inherited.visitedAt },
+                  }
+                : undefined),
+          );
+          if (input.type === "delete-history") {
+            preserveOrDeleteProgress(key, input.keepProgress === true, previous);
+          }
           if (!previous || previous.entry !== merged.entry || (!key && collection === "search")) {
             entries.save({ collection, key, entry: merged.entry, revision: ++revision }, merged.progressAt, !entry);
           }
@@ -62,8 +91,16 @@ export class SyncService {
       }
 
       const page = entries.page(cursor, pageSize + 1);
-      const records = page.slice(0, pageSize);
-      return { cursor: records.at(-1)?.revision ?? cursor, hasMore: page.length > pageSize, records, outcomes };
+      const entriesInPage = page.slice(0, pageSize);
+      const records = entriesInPage.flatMap(({ progressAt, ...record }) =>
+        scopeRecord(
+          record,
+          scope,
+          progressAt,
+          Boolean(scope?.readingProgress && record.collection === "history" && entries.find("progress", record.key)),
+        ),
+      );
+      return { cursor: entriesInPage.at(-1)?.revision ?? cursor, hasMore: page.length > pageSize, records, outcomes };
     });
   }
 }

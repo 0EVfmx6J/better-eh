@@ -2,7 +2,7 @@
 import { usePreferredReducedMotion } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, provide, shallowRef, useTemplateRef, watch, type ShallowRef } from "vue";
-import type { SiteAdapter, SitePage, StorageAdapter } from "@better-eh/core";
+import type { SiteAdapter, SitePage, Storage } from "@better-eh/core";
 import AppGalleryOverlays from "./components/AppGalleryOverlays.vue";
 import AppNavigation from "./components/AppNavigation.vue";
 import AppPageContent from "./components/AppPageContent.vue";
@@ -53,7 +53,7 @@ const props = defineProps<{
   /**
    * 提供搜索历史和阅读库的存储适配器。
    */
-  storage: StorageAdapter;
+  storage: Storage;
   /**
    * 当前设备提供的同步设置操作。
    */
@@ -72,7 +72,7 @@ const navigation = useNavigation(
   app,
   computed(() => scroll.value?.content ?? null),
   props.viewActive,
-  props.storage.pageCache,
+  props.storage.createPageLoader,
 );
 const {
   page,

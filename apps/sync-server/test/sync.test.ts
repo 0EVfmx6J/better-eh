@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { SyncChange, SyncEnvelope, SyncResponse } from "@better-eh/core";
+import type { SyncChange, SyncEnvelope, SyncResponse, SyncScope } from "@better-eh/core";
 import { createSyncRequest, syncContentType } from "@better-eh/core/sync-crypto";
 import { createServer } from "../src/server.ts";
 import { SyncEncryptionService } from "../src/service/sync-encryption.service.ts";
@@ -20,8 +20,14 @@ async function session(path = ":memory:") {
   const desktop = { pairingCode };
   const phone = { pairingCode };
 
-  async function request(connection: typeof desktop, cursor: number, changes: SyncChange[], hostname = site) {
-    const packet = await createSyncRequest(connection.pairingCode, { site: hostname, cursor, changes });
+  async function request(
+    connection: typeof desktop,
+    cursor: number,
+    changes: SyncChange[],
+    hostname = site,
+    scope?: SyncScope,
+  ) {
+    const packet = await createSyncRequest(connection.pairingCode, { site: hostname, cursor, changes, scope });
     const response = await app.inject({
       method: "POST",
       url: "/v1/sync",
@@ -31,8 +37,14 @@ async function session(path = ":memory:") {
     return { response, packet };
   }
 
-  async function sync(connection: typeof desktop, cursor = 0, changes: SyncChange[] = [], hostname = site) {
-    const { response, packet } = await request(connection, cursor, changes, hostname);
+  async function sync(
+    connection: typeof desktop,
+    cursor = 0,
+    changes: SyncChange[] = [],
+    hostname = site,
+    scope?: SyncScope,
+  ) {
+    const { response, packet } = await request(connection, cursor, changes, hostname, scope);
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers["content-type"], syncContentType);
     const envelope = (await packet.openResponse(response.rawPayload)) as SyncEnvelope<SyncResponse>;
@@ -43,6 +55,70 @@ async function session(path = ":memory:") {
 
   return { app, pairingCode, desktop, phone, request, sync };
 }
+
+const historyOnly = { searchHistory: false, readingHistory: true, readingProgress: false, readLater: false };
+const progressOnly = { ...historyOnly, readingHistory: false, readingProgress: true };
+
+test("浏览历史和旧续读记录可按开关分别读取", async (t) => {
+  const { app, desktop, phone, sync } = await session();
+  t.after(() => app.close());
+  const old = await sync(desktop, 0, [
+    { id: randomUUID(), baseRevision: 0, type: "put-history", entry: { gallery, progress, visitedAt: 5 } },
+    { id: randomUUID(), baseRevision: 0, type: "put-later", entry: { gallery, savedAt: 6 } },
+  ]);
+  const filtered = await sync(phone, 0, [], site, historyOnly);
+  assert.deepEqual(
+    filtered.records.map(({ collection, entry }) => ({ collection, entry })),
+    [{ collection: "history", entry: { gallery, visitedAt: 5 } }],
+  );
+  assert.equal(filtered.cursor, old.cursor);
+  const restored = await sync(phone, 0, [], site, progressOnly);
+  assert.deepEqual(
+    restored.records.map(({ collection, entry }) => ({ collection, entry })),
+    [{ collection: "progress", entry: { progress, progressAt: 5 } }],
+  );
+});
+
+test("单独上传的续读位置不会写入浏览历史，关闭进度时删除历史也可保留续读", async (t) => {
+  const { app, desktop, phone, sync } = await session();
+  t.after(() => app.close());
+  const next = { ...progress, index: 13 };
+  const update: SyncChange = {
+    id: randomUUID(),
+    baseRevision: 0,
+    type: "put-progress",
+    href: gallery.href,
+    entry: { progress: next, progressAt: 7 },
+  };
+  const updated = await sync(phone, 0, [update], site, progressOnly);
+  const hidden = await sync(desktop, 0, [], site, historyOnly);
+  assert.deepEqual(hidden.records, []);
+  assert.equal(hidden.cursor, updated.cursor);
+  assert.deepEqual(
+    (await sync(desktop, 0, [], site, progressOnly)).records.map(({ entry }) => entry),
+    [{ progress: next, progressAt: 7 }],
+  );
+  const removed = await sync(
+    desktop,
+    hidden.cursor,
+    [
+      {
+        id: randomUUID(),
+        baseRevision: hidden.cursor,
+        type: "delete-history",
+        href: gallery.href,
+        keepProgress: true,
+      },
+    ],
+    site,
+    historyOnly,
+  );
+  assert.equal(removed.records[0]?.entry, null);
+  assert.deepEqual(
+    (await sync(phone, 0, [], site, progressOnly)).records.map(({ entry }) => entry),
+    [{ progress: next, progressAt: 7 }],
+  );
+});
 
 test("两台设备用同一配对码独立加密请求，并按站点同步数据", async (t) => {
   const { app, desktop, phone, request, sync } = await session();

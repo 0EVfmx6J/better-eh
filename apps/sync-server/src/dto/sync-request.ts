@@ -25,11 +25,12 @@ const gallery = z.object({
   pages: z.number().int().nonnegative(),
 });
 
+const progress = z.object({ href: webUrl, index: z.number().int().positive() });
 const historyEntry = z.object({
   gallery,
   visitedAt: timestamp,
   sourceDevice,
-  progress: z.object({ href: webUrl, index: z.number().int().positive() }).optional(),
+  progress: progress.optional(),
 }) satisfies z.ZodType<ReadingHistoryEntry>;
 
 const laterEntry = z.object({ gallery, savedAt: timestamp, sourceDevice }) satisfies z.ZodType<ReadLaterEntry>;
@@ -40,7 +41,13 @@ const changes = z.discriminatedUnion("type", [
   put.extend({ type: z.literal("put-search"), term, searchedAt: timestamp, sourceDevice }),
   change.extend({ type: z.literal("clear-search") }),
   put.extend({ type: z.literal("put-history"), entry: historyEntry }),
-  change.extend({ type: z.literal("delete-history"), href: webUrl }),
+  change.extend({ type: z.literal("delete-history"), href: webUrl, keepProgress: z.boolean().optional() }),
+  change.extend({
+    type: z.literal("put-progress"),
+    href: webUrl,
+    entry: z.object({ progress, progressAt: timestamp }),
+  }),
+  change.extend({ type: z.literal("delete-progress"), href: webUrl }),
   put.extend({ type: z.literal("put-later"), entry: laterEntry }),
   change.extend({ type: z.literal("delete-later"), href: webUrl }),
 ]) satisfies z.ZodType<SyncChange>;
@@ -53,7 +60,10 @@ function getSiteLinks(change: z.infer<typeof changes>): string[] {
         : [change.entry.gallery.href];
     case "put-later":
       return [change.entry.gallery.href];
+    case "put-progress":
+      return [change.href, change.entry.progress.href];
     case "delete-history":
+    case "delete-progress":
     case "delete-later":
       return [change.href];
     default:
@@ -67,6 +77,14 @@ export const syncRequestSchema = z
     site: z.enum(sites),
     cursor: revision,
     changes: z.array(changes).max(100),
+    scope: z
+      .object({
+        searchHistory: z.boolean(),
+        readingHistory: z.boolean(),
+        readingProgress: z.boolean(),
+        readLater: z.boolean(),
+      })
+      .optional(),
   })
   .superRefine(({ site, cursor, changes }, context) => {
     const ids = new Set<string>();
