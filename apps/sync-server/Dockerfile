@@ -8,12 +8,16 @@ ENV NPM_CONFIG_USERCONFIG=/etc/better-eh/npmrc
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/sync-server/package.json ./apps/sync-server/
 COPY packages/core/package.json ./packages/core/
+COPY packages/site-eh/package.json ./packages/site-eh/
+COPY packages/site-nh/package.json ./packages/site-nh/
 RUN npm install --global pnpm@12.21.0
 
 FROM workspace AS build
 RUN pnpm --filter @better-eh/sync-server... install --frozen-lockfile --allow-build=better-sqlite3
 COPY apps/sync-server ./apps/sync-server
 COPY packages/core ./packages/core
+COPY packages/site-eh/src/cache.ts ./packages/site-eh/src/
+COPY packages/site-nh/src/cache.ts ./packages/site-nh/src/
 RUN pnpm --filter @better-eh/sync-server build
 
 FROM workspace AS dependencies
@@ -29,6 +33,8 @@ COPY --from=dependencies /workspace /workspace
 COPY --from=build /workspace/apps/sync-server/dist ./dist
 COPY --from=build /workspace/apps/sync-server/schema.sql ./
 COPY --from=build /workspace/packages/core/src /workspace/packages/core/src
+COPY --from=build /workspace/packages/site-eh/src /workspace/packages/site-eh/src
+COPY --from=build /workspace/packages/site-nh/src /workspace/packages/site-nh/src
 USER node
 EXPOSE 8787
 CMD ["node", "dist/src/main.js"]

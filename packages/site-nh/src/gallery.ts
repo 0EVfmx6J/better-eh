@@ -46,6 +46,7 @@ function parseThumbnails(doc: SiteDocument, base: URL, id: string): Thumbnail[] 
         href: readerUrl(base, id, index),
         index,
         image: imageUrl(anchor.querySelector("img"), base),
+        galleryPageHref: base.href,
       });
     }
   }

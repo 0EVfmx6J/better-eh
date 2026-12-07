@@ -20,7 +20,7 @@
 
 ```sh
 sudo install -d -m 0700 -o 1000 -g 1000 /data/better-eh
-sudo install -d -m 0700 -o 1000 -g 1000 /data/better-eh/image-cache
+sudo install -d -m 0700 -o 1000 -g 1000 /data/better-eh/cache
 sudo cp -n apps/sync-server/config.example.json /data/better-eh/config.json
 sudo chmod 0644 /data/better-eh/config.json
 docker compose -p better-eh -f apps/sync-server/compose.yaml up -d --build --wait
@@ -39,9 +39,27 @@ sync.example.com {
 
 通过 `GET /health` 检查 HTTPS 入口。测试环境和正式环境分别生成配对材料。
 
-## 图片缓存
+## 图片和页面缓存
 
-宿主机上的 `/data/better-eh/config.json` 以只读方式挂载到容器。修改 `imageCacheMaxBytes` 后重启容器生效，默认 50 GB（50,000,000,000 字节）。图片保存在挂载目录 `/data/better-eh/image-cache`。写入超出限额时从最早写入的图片开始淘汰，读取图片不会改变淘汰顺序。降低容量后，服务启动时清理超出限额的图片。
+宿主机上的 `/data/better-eh/config.json` 以只读方式挂载到容器。修改 `imageCacheMaxBytes` 后重启生效，默认 50 GB（50,000,000,000 字节）。图片和页面共用 `/data/better-eh/cache`，写入超额时从最早写入的文件开始淘汰。读取和替换保留原有淘汰顺序。
+
+```text
+cache/<site>/
+├── cover/<图片键>.<格式>
+└── gallery/<gallery-id>/
+    ├── gallery.json
+    ├── gallery-hc1.json
+    ├── thumbnails/<批次>/
+    │   ├── page.json
+    │   └── <图片键>.<格式>
+    └── reader/<页码>/
+        ├── page.json
+        └── <图片键>.<格式>
+```
+
+封面按实际图片 URL 生成键。缩略图批次从 1 开始，E-Hentai 的 `?p=1` 对应第 2 批，同一批内多格共用的拼图存一份。正文图片按画廊和页码查找，用下载后的图片资源键命名，关闭页面缓存时也能独立命中。
+
+升级时同时更新服务端和用户脚本，新目录会从空缓存重新回填。旧的 `/data/better-eh/image-cache` 可在升级后删除。
 
 脚本启用同步后，正文图、封面图和缩略图共用图片缓存及容量。缓存未命中时，脚本从原站获取图片，单张最多缓存 32 MiB。缩略图拼图按整张图片存储，各格保留原有的裁切位置。图片缓存不可用时，界面会直接显示原站图片。缓存读写通过 `POST /v1/image-cache` 使用同一配对码鉴权，元数据与图片字节均经 HPKE 加密传输。
 
@@ -49,7 +67,7 @@ sync.example.com {
 
 ## 页面缓存
 
-画廊详情和阅读页的解析结果通过加密的 `POST /v1/page-cache` 在配对设备间共用。每份快照最多 1 MiB，以 JSON 保存在 `/data/better-eh/image-cache`，和图片共用容量及按最早写入顺序淘汰的规则。
+画廊详情和阅读页的解析结果通过加密的 `POST /v1/page-cache` 在配对设备间共用。每份快照最多 1 MiB，以 JSON 保存。
 
 增强界面内导航时，依次查内存与同步缓存。缓存未命中或服务不可用时向原站读取，手动刷新和重试图片也会读取原站。直接打开或刷新浏览器标签页时，浏览器会先向原站请求首屏 HTML，再由脚本解析并写入缓存。
 

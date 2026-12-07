@@ -1,13 +1,8 @@
 import { Body, Controller, Header, HttpCode, Post, StreamableFile, UnauthorizedException } from "@nestjs/common";
-import { z } from "zod";
 import { pageCacheContentType } from "@better-eh/core/page-cache";
+import { pageCacheRequestSchema } from "../dto/cache-request.ts";
 import { CacheService } from "../service/cache.service.ts";
 import { SyncEncryptionService } from "../service/sync-encryption.service.ts";
-
-const pageCacheRequestSchema = z.strictObject({
-  action: z.enum(["get", "put"]),
-  key: z.string().regex(/^[a-f0-9]{64}$/),
-});
 
 @Controller("v1")
 // 使用配对密钥读写共享的画廊详情和阅读页。
@@ -32,14 +27,14 @@ export class PageCacheController {
     if (!decoded.success) {
       return response(400);
     }
-    const { action, key } = decoded.data;
+    const { action, pageHref } = decoded.data;
     if (action === "put") {
-      return response(request.bytes ? await this.cache.putPage(key, request.bytes) : 400);
+      return response(request.bytes ? await this.cache.putPage(pageHref, request.bytes) : 400);
     }
     if (request.bytes !== undefined) {
       return response(400);
     }
-    const page = await this.cache.getPage(key);
+    const page = await this.cache.getPage(pageHref);
     return page ? response(200, page) : response(404);
   }
 }

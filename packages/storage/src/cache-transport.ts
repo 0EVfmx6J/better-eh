@@ -1,17 +1,6 @@
 import { createSyncRequest } from "@better-eh/core/sync-crypto";
 
 /**
- * 将原站资源标识转换成同步服务可用的缓存键。
- *
- * @param value 客户端生成的资源标识。
- * @return SHA-256 十六进制摘要。
- */
-export async function cacheKey(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/**
  * 创建对单个缓存接口的加密连接。
  *
  * @param url 读写缓存的完整接口地址。

@@ -13,12 +13,12 @@ export async function downloadImage(
   load: OriginImageLoader,
   source: Parameters<OriginImageLoader>[0],
   signal: AbortSignal,
-): Promise<Blob | undefined> {
+) {
   signal.throwIfAborted();
-  const image = await load(source, signal);
-  if (!image || image.size > maxCachedImageBytes || signal.aborted) {
+  const result = await load(source, signal);
+  if (!result || result.image.size > maxCachedImageBytes || signal.aborted) {
     return undefined;
   }
-  const extension = cachedImageExtension(new Uint8Array(await image.slice(0, 16).arrayBuffer()));
-  return extension ? new Blob([image], { type: cachedImageType(extension) }) : undefined;
+  const extension = cachedImageExtension(new Uint8Array(await result.image.slice(0, 16).arrayBuffer()));
+  return extension ? { ...result, image: new Blob([result.image], { type: cachedImageType(extension) }) } : undefined;
 }

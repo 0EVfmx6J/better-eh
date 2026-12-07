@@ -10,7 +10,18 @@ import type { ReaderFrame } from "./reader";
 export type OriginImageLoader = (
   source: Pick<ReaderFrame, "image" | "originalHref" | "recovering">,
   signal: AbortSignal,
-) => Promise<Blob | undefined>;
+) => Promise<OriginImage | undefined>;
+
+interface OriginImage {
+  /**
+   * 原站返回的图片。
+   */
+  image: Blob;
+  /**
+   * 跟随重定向后的图片地址。
+   */
+  url: string;
+}
 
 /**
  * 可用于显示的正文图片及可选的缓存写入操作。
@@ -47,6 +58,11 @@ export type ReaderImageLoader = (
  *
  * @param url 图片资源地址。
  * @param signal 图片加载的取消信号。
+ * @param galleryPageHref 缩略图所属批次的详情地址，封面可省略。
  * @return 图片和可选的回填方法，或回退到原站直连的空值。
  */
-export type GalleryImageLoader = (url: string, signal: AbortSignal) => Promise<CachedImageResult | undefined>;
+export type GalleryImageLoader = (
+  url: string,
+  signal: AbortSignal,
+  galleryPageHref?: string,
+) => Promise<CachedImageResult | undefined>;

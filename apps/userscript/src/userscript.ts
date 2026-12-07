@@ -1,6 +1,9 @@
 import { nativePageFlag as nativeFlag, type SiteAdapter, type SitePage } from "@better-eh/core";
+import { createCacheRules } from "@better-eh/core/cache";
 import { ehAdapter } from "@better-eh/site-eh";
+import { ehCache } from "@better-eh/site-eh/cache";
 import { nhAdapter } from "@better-eh/site-nh";
+import { nhCache } from "@better-eh/site-nh/cache";
 import { createStorage } from "@better-eh/storage";
 import { mount } from "./mount";
 import { createNativePull, prefersReducedMotion } from "./native-pull";
@@ -11,11 +14,11 @@ const rootId = "better-eh-root";
 const pullId = "better-eh-native-pull";
 const frameId = "better-eh-native-frame";
 const revealFlag = "better-eh-reveal";
-const adapters = new Map([
-  ["e-hentai.org", ehAdapter],
-  ["exhentai.org", ehAdapter],
-  ["nhentai.net", nhAdapter],
+const adapters = new Map<string, SiteAdapter>([
+  ...ehCache.hosts.map((host) => [host, ehAdapter] as const),
+  ...nhCache.hosts.map((host) => [host, nhAdapter] as const),
 ]);
+const cacheRules = createCacheRules([ehCache, nhCache]);
 
 function nativeLink(href: string): string {
   const url = new URL(href);
@@ -73,7 +76,9 @@ function install(): void {
   const originalTitle = document.title;
   const originalScrollRestoration = history.scrollRestoration;
   const pull = createNativePull(pullId, resume);
-  const syncSettings = adapter ? initializeSyncSettings(initial.hostname).catch(() => undefined) : undefined;
+  const syncSettings = adapter
+    ? initializeSyncSettings(initial.hostname, cacheRules).catch(() => undefined)
+    : undefined;
 
   function rememberMode(original: boolean, url?: URL): void {
     const state = { ...history.state };

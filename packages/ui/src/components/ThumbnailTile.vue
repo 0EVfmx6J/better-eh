@@ -20,6 +20,7 @@ const { source, loaded, failed } = useGalleryImage(
   () => props.thumb.image,
   tile,
   () => Boolean(props.fill),
+  () => props.thumb.galleryPageHref,
 );
 const crop = computed(() => {
   const sprite = props.thumb.sprite;

@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { imageCacheContentType } from "@better-eh/core/image-cache";
-import { imageCacheRequestSchema } from "../dto/image-cache-request.ts";
+import { imageCacheRequestSchema } from "../dto/cache-request.ts";
 import { CacheService } from "../service/cache.service.ts";
 import { SyncEncryptionService } from "../service/sync-encryption.service.ts";
 
@@ -36,14 +36,14 @@ export class ImageCacheController {
     if (!decoded.success) {
       return response(400);
     }
-    const { action, key } = decoded.data;
-    if (action === "put") {
-      return response(request.bytes ? await this.cache.put(key, request.bytes, decoded.data.replace) : 400);
+    if (decoded.data.action === "put") {
+      const { resource, replace } = decoded.data;
+      return response(request.bytes ? await this.cache.put(resource, request.bytes, replace) : 400);
     }
     if (request.bytes !== undefined) {
       return response(400);
     }
-    const image = await this.cache.get(key);
+    const image = await this.cache.get(decoded.data.resource);
     return image ? response(200, image.type, image.bytes) : response(404);
   }
 }

@@ -1,4 +1,5 @@
 import type { SyncFeatures } from "@better-eh/core";
+import type { CacheRules } from "@better-eh/core/cache";
 import { createStorage } from "@better-eh/storage";
 import type { SyncSettingsControls } from "@better-eh/ui";
 import { loadOriginImage } from "./load-origin-image";
@@ -44,9 +45,10 @@ function syncEndpoint(address: string): string {
  * 从脚本管理器读取同步配置，并提供修改配置的入口。
  *
  * @param site 当前站点域名。
+ * @param cacheRules 脚本注册的页面地址及图片键规则。
  * @return 当前远程存储及可以配置同步的操作。
  */
-export async function initializeSyncSettings(site: string) {
+export async function initializeSyncSettings(site: string, cacheRules: CacheRules) {
   if (typeof GM === "undefined" || typeof GM.getValue !== "function" || typeof GM.setValue !== "function") {
     return undefined;
   }
@@ -57,7 +59,7 @@ export async function initializeSyncSettings(site: string) {
     settings?.server && enabled
       ? { endpoint: syncEndpoint(settings.server), pairingCode: settings.pairingCode, site, features }
       : undefined;
-  const storage = createStorage(window, connection, loadOriginImage);
+  const storage = createStorage(window, connection, { loadOrigin: loadOriginImage, rules: cacheRules });
 
   function resolveConnection(address: string, code: string): SyncSettings {
     const server = serverUrl(address).href;

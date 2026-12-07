@@ -23,13 +23,14 @@ function thumbnail(anchor: HTMLAnchorElement, base: URL): Thumbnail | undefined 
   const width = numeric(tile?.style.width ?? "");
   const height = numeric(tile?.style.height ?? "");
   if (!sprite || !width || !height) {
-    return { href, index, image: image(anchor, base) };
+    return { href, index, image: image(anchor, base), galleryPageHref: base.href };
   }
   const [x = "0", y = "0"] = (tile?.style.backgroundPosition || "0 0").split(" ");
   return {
     href,
     index,
     image: sprite,
+    galleryPageHref: base.href,
     sprite: { width, height, x: Number.parseFloat(x) || 0, y: Number.parseFloat(y) || 0 },
   };
 }

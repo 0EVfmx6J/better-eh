@@ -18,8 +18,11 @@ export const imageCacheConfigToken = Symbol("IMAGE_CACHE_CONFIG");
 export function resolveImageCacheConfig(databasePath: string) {
   const configPath = process.env.BETTER_EH_CONFIG_FILE;
   const { imageCacheMaxBytes } = configSchema.parse(configPath ? JSON.parse(readFileSync(configPath, "utf8")) : {});
-  const directory =
-    process.env.BETTER_EH_IMAGE_CACHE_DIR ??
-    (databasePath === ":memory:" ? undefined : resolve(dirname(databasePath), "image-cache"));
+  const explicit = process.env.BETTER_EH_CACHE_DIR;
+  const directory = explicit
+    ? resolve(explicit)
+    : databasePath === ":memory:"
+      ? undefined
+      : resolve(dirname(databasePath), "cache");
   return { directory, maxBytes: imageCacheMaxBytes };
 }

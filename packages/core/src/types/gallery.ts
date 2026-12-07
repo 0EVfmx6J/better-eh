@@ -35,6 +35,10 @@ export interface GallerySummary {
  */
 export interface Thumbnail {
   /**
+   * 原站提供这批缩略图的详情地址。
+   */
+  galleryPageHref?: string;
+  /**
    * 指向这条记录对应的站内地址。
    */
   href: string;

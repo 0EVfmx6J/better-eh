@@ -17,8 +17,8 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /data/better-eh/image-cache
-        target: /data/image-cache
+        source: /data/better-eh/cache
+        target: /data/cache
         bind:
           create_host_path: false
       - type: bind
@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
     environment:
       BETTER_EH_CONFIG_FILE: /etc/better-eh/config.json
-      BETTER_EH_IMAGE_CACHE_DIR: /data/image-cache
+      BETTER_EH_CACHE_DIR: /data/cache
     healthcheck:
       test:
         [

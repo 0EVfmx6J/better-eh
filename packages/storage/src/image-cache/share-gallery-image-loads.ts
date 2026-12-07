@@ -24,25 +24,26 @@ interface PendingImage {
 export function shareGalleryImageLoads(load: GalleryImageLoader): GalleryImageLoader {
   const pending = new Map<string, PendingImage>();
 
-  return async (url, signal) => {
+  return async (url, signal, galleryPageHref) => {
     signal.throwIfAborted();
-    let entry = pending.get(url);
+    const key = JSON.stringify([url, galleryPageHref]);
+    let entry = pending.get(key);
     if (!entry) {
       const controller = new AbortController();
-      const result = load(url, controller.signal).finally(() => {
-        if (pending.get(url)?.controller === controller) {
-          pending.delete(url);
+      const result = load(url, controller.signal, galleryPageHref).finally(() => {
+        if (pending.get(key)?.controller === controller) {
+          pending.delete(key);
         }
       });
       entry = { readers: 0, controller, result };
-      pending.set(url, entry);
+      pending.set(key, entry);
     }
 
     const request = entry;
     request.readers++;
     const detach = () => {
-      if (--request.readers === 0 && pending.get(url) === request) {
-        pending.delete(url);
+      if (--request.readers === 0 && pending.get(key) === request) {
+        pending.delete(key);
         request.controller.abort();
       }
     };

@@ -1,10 +1,9 @@
 import { z } from "zod";
 import type { ReadingHistoryEntry, ReadLaterEntry, SyncChange } from "@better-eh/core";
-
-const sites = ["e-hentai.org", "exhentai.org", "nhentai.net"] as const;
+import { siteHosts } from "../sites.ts";
 
 // 允许使用浏览器跨域请求的 Better EH 站点。
-export const siteOrigins = sites.map((site) => `https://${site}`);
+export const siteOrigins = siteHosts.map((site) => `https://${site}`);
 
 const revision = z.number().int().nonnegative();
 const timestamp = z.number().int().nonnegative().max(8_640_000_000_000_000);
@@ -74,7 +73,7 @@ function getSiteLinks(change: z.infer<typeof changes>): string[] {
 // 校验同步请求、游标与站内地址。
 export const syncRequestSchema = z
   .object({
-    site: z.enum(sites),
+    site: z.enum(siteHosts),
     cursor: revision,
     changes: z.array(changes).max(100),
     scope: z

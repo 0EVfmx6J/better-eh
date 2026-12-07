@@ -9,12 +9,14 @@ import { retainGalleryImageUrl } from "../utils/retainGalleryImageUrl";
  * @param image 原站图片地址。
  * @param target 用于判断图片何时可见的元素。
  * @param eager 是否立即读取图片。
+ * @param galleryPage 缩略图所属批次的详情地址。
  * @return 当前图源及处理加载结果的方法。
  */
 export function useGalleryImage(
   image: () => string | undefined,
   target: Readonly<Ref<HTMLElement | null>>,
   eager: () => boolean,
+  galleryPage?: () => string | undefined,
 ) {
   const loadImage = inject(galleryImageLoaderKey, undefined);
   const source = shallowRef<string>();
@@ -36,8 +38,8 @@ export function useGalleryImage(
   }
 
   watch(
-    [image, () => !loadImage || eager() || visible.value],
-    ([url, ready], _, onCleanup) => {
+    [image, () => !loadImage || eager() || visible.value, () => galleryPage?.()],
+    ([url, ready, galleryPageHref], _, onCleanup) => {
       cacheImage = undefined;
       source.value = undefined;
       if (!loadImage) {
@@ -54,7 +56,7 @@ export function useGalleryImage(
         request.abort();
         objectUrl?.release();
       });
-      void loadImage(url, request.signal)
+      void loadImage(url, request.signal, galleryPageHref)
         .catch(() => undefined)
         .then((result) => {
           if (!request.signal.aborted) {

@@ -17,3 +17,11 @@
 !packages/core/package.json
 !packages/core/src/
 !packages/core/src/**
+!packages/site-eh/
+!packages/site-eh/package.json
+!packages/site-eh/src/
+!packages/site-eh/src/cache.ts
+!packages/site-nh/
+!packages/site-nh/package.json
+!packages/site-nh/src/
+!packages/site-nh/src/cache.ts

@@ -37,7 +37,7 @@ export const loadOriginImage: OriginImageLoader = async (source, signal) => {
       signal,
       cache: source.recovering ? "reload" : "default",
     });
-    return response.ok ? response.blob() : undefined;
+    return response.ok ? { image: await response.blob(), url: response.url || url.href } : undefined;
   }
 
   // 复用 ExHentai 页面直接加载封面时的来源，避免 CDN 拒绝无来源的下载。
@@ -63,7 +63,7 @@ export const loadOriginImage: OriginImageLoader = async (source, signal) => {
   signal.addEventListener("abort", abort, { once: true });
   try {
     const result = await request;
-    return result.status === 200 ? result.response : undefined;
+    return result.status === 200 ? { image: result.response, url: result.finalUrl || url.href } : undefined;
   } finally {
     signal.removeEventListener("abort", abort);
   }

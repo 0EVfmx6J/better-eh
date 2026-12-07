@@ -283,6 +283,12 @@ importers:
       '@better-eh/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@better-eh/site-eh':
+        specifier: workspace:*
+        version: link:../../packages/site-eh
+      '@better-eh/site-nh':
+        specifier: workspace:*
+        version: link:../../packages/site-nh
       '@nestjs/common':
         specifier: 'catalog:'
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
