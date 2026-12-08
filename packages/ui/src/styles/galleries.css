@@ -10,6 +10,9 @@
 .query {
   @apply mt-[7px] wrap-anywhere text-muted;
 }
+.catalog-result-summary {
+  @apply mt-2 text-sm wrap-anywhere text-muted;
+}
 .count,
 .muted {
   @apply text-muted;

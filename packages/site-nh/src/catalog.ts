@@ -99,10 +99,12 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
   }
 
   const query = base.searchParams.get("q") ?? "";
+  const resultSummary = text(doc.querySelector(".header-row h1")).match(/^\d[\d,]* results?$/i)?.[0];
   return {
     kind: "catalog",
     title,
     query,
+    resultSummary,
     emptyMessage: favorites && !query ? "收藏夹暂无画廊。" : undefined,
     featured: featured.size ? { title: "当前热门", items: [...featured.values()] } : undefined,
     itemsTitle: home ? "最新上传" : undefined,

@@ -102,6 +102,7 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
     }
   }
   const query = base.searchParams.get("f_search") ?? "";
+  const resultSummary = text(doc.querySelector(".searchtext")).replace(/\s*\[Disable Filters\]$/, "");
   const section = ehNavigation(base).find(
     (item) => item.id !== "home" && new URL(item.href).pathname === base.pathname,
   );
@@ -109,6 +110,7 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
     kind: "catalog",
     title: base.pathname === "/favorites.php" ? "收藏夹" : query ? "搜索结果" : (section?.label ?? "画廊索引"),
     query,
+    resultSummary: resultSummary || undefined,
     items: [...entries.values()],
     categories: categories(doc, base),
     defaultFilters: defaultFilters(base),

@@ -25,6 +25,7 @@ import GalleryRows from "./GalleryRows.vue";
 const props = defineProps<{
   title: string;
   query?: string;
+  resultSummary?: string;
   items: readonly Item[];
   itemsTitle?: string;
   featured?: { title: string; items: readonly Item[] };
@@ -124,6 +125,7 @@ function toggleAll(): void {
       <div>
         <h1 :id="headingId" tabindex="-1">{{ title }}</h1>
         <p v-if="query" class="query">{{ query }}</p>
+        <p v-if="resultSummary" class="catalog-result-summary" lang="en">{{ resultSummary }}</p>
       </div>
       <div class="catalog-controls">
         <span class="count">{{ allItems.length }} 个画廊</span>

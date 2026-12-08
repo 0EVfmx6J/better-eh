@@ -106,6 +106,7 @@ function toggleFilters(event: MouseEvent): void {
     v-model:selecting="selecting"
     :title="page.title"
     :query="page.query"
+    :result-summary="page.resultSummary"
     :items="items"
     :items-title="page.itemsTitle"
     :featured="featured"

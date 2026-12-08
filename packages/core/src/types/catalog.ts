@@ -36,6 +36,10 @@ export interface CatalogPage extends PageLinks {
    */
   query: string;
   /**
+   * 原站给出的结果统计，可能包含本页过滤数量。
+   */
+  resultSummary?: string;
+  /**
    * 该列表无结果时单独使用的提示。
    */
   emptyMessage?: string;
