@@ -322,7 +322,6 @@ function install(): void {
       revealOriginal(target, surface, needsFrame);
       await Promise.all([animateCurtain(surface, false, true, signal), pull.show(true)]);
       if (!signal.aborted) {
-        surface.hidden = true;
         pull.focus();
       }
     } catch {
@@ -421,24 +420,30 @@ async function animateCurtain(
   animate: boolean,
   signal: AbortSignal,
 ): Promise<void> {
-  if (!animate || prefersReducedMotion()) {
-    return;
-  }
   const closed = "inset(0 0 100% 0)";
   const open = "inset(0 0 0 0)";
-  const motion = surface.animate(
-    { clipPath: reveal ? [closed, open] : [open, closed] },
-    {
-      duration: reveal ? 360 : 300,
-      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-      fill: "forwards",
-    },
-  );
-  const cancel = () => motion.cancel();
-  signal.addEventListener("abort", cancel, { once: true });
-  await motion.finished.catch(() => undefined);
-  signal.removeEventListener("abort", cancel);
-  motion.cancel();
+  const motion =
+    animate && !prefersReducedMotion()
+      ? surface.animate(
+          { clipPath: reveal ? [closed, open] : [open, closed] },
+          {
+            duration: reveal ? 360 : 300,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            fill: "forwards",
+          },
+        )
+      : undefined;
+  const cancel = () => motion?.cancel();
+  if (motion) {
+    signal.addEventListener("abort", cancel, { once: true });
+    await motion.finished.catch(() => undefined);
+    signal.removeEventListener("abort", cancel);
+  }
+  // 先隐藏增强界面再移除裁剪，拉环可以继续播放自己的动画。
+  if (!reveal && !signal.aborted) {
+    surface.hidden = true;
+  }
+  cancel();
 }
 
 if (document.readyState === "loading") {
