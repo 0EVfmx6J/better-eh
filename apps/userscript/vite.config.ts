@@ -1,7 +1,9 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 import monkey, { type MonkeyUserScript } from "vite-plugin-monkey";
+import vueRouter from "vue-router/vite";
 import { ehMatchPatterns, ehTagCountHosts } from "@better-eh/site-eh/metadata";
 import { nhMatchPatterns } from "@better-eh/site-nh/metadata";
 import { singleFileUserscript } from "./build/single-file-userscript.ts";
@@ -61,6 +63,12 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      vueRouter({
+        routesFolder: fileURLToPath(new URL("../../packages/ui/src/pages", import.meta.url)),
+        importMode: "sync",
+        caseSensitive: true,
+        dts: false,
+      }),
       vue(),
       tailwindcss(),
       command === "serve"

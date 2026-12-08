@@ -1,6 +1,8 @@
 import { useEventListener } from "@vueuse/core";
 import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
+import { useRouter } from "vue-router";
 import { nativePageFlag, type PageLoader } from "@better-eh/core";
+import { pagePath } from "../routing/pagePath";
 import { readNavigationState } from "../utils/navigation-history";
 import type { Page, QueuePosition } from "../utils/types/navigation-history";
 import type { createNavigationState } from "./createNavigationState";
@@ -49,6 +51,7 @@ export function useRouteNavigation(
   view: NavigationView,
 ) {
   const { route, reader, localPage } = state;
+  const router = useRouter();
   const { viewport, pageContent, viewActive } = view;
   const { syncReaderOnNavigation, captureSnapshot, restoreReaderPosition, scrollToReaderFrame, resolver } =
     readerNavigation;
@@ -227,6 +230,10 @@ export function useRouteNavigation(
     route.currentUrl.value = entry.url;
     route.page.value = syncReaderOnNavigation(entry, readerQueue, readerSnapshot);
     document.title = entry.page.title + " · Better EH";
+    const path = pagePath(entry.page);
+    if (router.currentRoute.value.path !== path) {
+      await router.replace(path);
+    }
     await nextTick();
     if (signal.aborted) {
       return;

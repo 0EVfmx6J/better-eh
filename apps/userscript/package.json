@@ -24,6 +24,7 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-monkey": "catalog:",
+    "vue-router": "catalog:",
     "vue-tsc": "catalog:"
   }
 }

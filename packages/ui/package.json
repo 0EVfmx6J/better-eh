@@ -14,7 +14,8 @@
     "@vueuse/motion": "catalog:",
     "@lucide/vue": "catalog:",
     "pinia": "catalog:",
-    "vue": "catalog:"
+    "vue": "catalog:",
+    "vue-router": "catalog:"
   },
   "devDependencies": {
     "tailwindcss": "catalog:"

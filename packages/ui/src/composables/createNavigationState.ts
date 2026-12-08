@@ -1,10 +1,9 @@
 import { computed, ref, shallowRef, type Ref } from "vue";
 import type { InitialPage, SiteAdapter } from "@better-eh/core";
 import type ReaderPages from "../components/ReaderPages.vue";
+import { resolveLocalPage } from "../routing/resolveLocalPage";
 import { readNavigationState } from "../utils/navigation-history";
 import { firstReaderIndex, queuedReaderPage } from "../utils/reader-frames";
-import { libraryPage } from "../utils/reading-library-route";
-import { syncSettingsUrl } from "../utils/sync-settings-route";
 import type { GalleryScrollAnchor } from "../utils/types/gallery-scroll";
 import type { Page, QueuePosition } from "../utils/types/navigation-history";
 import type { ReaderSection } from "../utils/types/reader-frames";
@@ -21,8 +20,7 @@ import type { NavigationMode } from "./types/navigation";
 export function createNavigationState(adapter: SiteAdapter, initialPage: InitialPage, initialUrl: string) {
   const currentUrl = ref(initialUrl);
   function localPage(url: string): Page | undefined {
-    const home = adapter.home(new URL(url));
-    return url === syncSettingsUrl(home) ? { kind: "sync-settings", title: "同步设置" } : libraryPage(url, home);
+    return resolveLocalPage(adapter, url);
   }
   const initialQueue = initialPage.kind === "reader" ? readNavigationState()?.readingQueue : undefined;
   const initialChapter = initialQueue?.chapters[initialQueue.chapter];

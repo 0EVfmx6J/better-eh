@@ -3,6 +3,10 @@
  */
 export { default as BetterEhApp } from "./BetterEhApp.vue";
 /**
+ * 创建用户脚本挂载时使用的页面路由。
+ */
+export { createPageRouter } from "./routing/createPageRouter";
+/**
  * 公开脚本和界面共享的主题存储键。
  */
 export { themeStorageKey } from "./stores/preferences";
