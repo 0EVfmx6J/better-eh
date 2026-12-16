@@ -1,9 +1,11 @@
-import type { ReadingGallery, SyncDevice } from "@better-eh/core";
+import type { GallerySummary, ReadingGallery, SyncDevice } from "@better-eh/core";
 
 /**
  * 画廊目录和阅读库卡片展示的公共字段。
  */
 export type GalleryCardItem = ReadingGallery & {
+  // 原站提供的卡片语言标记。
+  languageFlag?: GallerySummary["languageFlag"];
   // 原站分类。
   category?: string;
   // 原站发布日期。

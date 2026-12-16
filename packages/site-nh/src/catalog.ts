@@ -28,6 +28,22 @@ function catalogTitle(doc: SiteDocument, url: URL): string | undefined {
   }
 }
 
+// 优先使用 NH 卡片上的国旗标记，缺少标记时按完整的语言标签编号匹配。
+const languages = [
+  { code: "cn", tag: "29963", label: "中文" },
+  { code: "jp", tag: "6346", label: "日文" },
+  { code: "gb", tag: "12227", label: "英文" },
+];
+
+function languageFlag(card: Element, base: URL): GallerySummary["languageFlag"] {
+  const language =
+    languages.find(({ code }) => card.classList.contains("lang-" + code)) ??
+    languages.find(({ tag }) => card.matches(`[data-tags~="${tag}"]`));
+  if (language) {
+    return { src: new URL(`/flags/${language.code}.svg`, base).href, label: language.label };
+  }
+}
+
 function parseCard(card: Element, base: URL): GallerySummary | undefined {
   const anchor = card.querySelector("a.cover[href]") ?? card.querySelector("a[href^='/g/']");
   const target = localLink(anchor, base);
@@ -45,6 +61,7 @@ function parseCard(card: Element, base: URL): GallerySummary | undefined {
     href: galleryUrl(base, id),
     title,
     cover: imageUrl(image, base),
+    languageFlag: languageFlag(card, base),
     category: text(card.querySelector(".category")),
     pages: positiveInteger(card.getAttribute("data-num-pages")) || positiveInteger(pageCount),
     posted: time?.getAttribute("datetime") || text(time),

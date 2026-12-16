@@ -17,6 +17,15 @@ export interface GallerySummary {
    */
   cover?: string;
   /**
+   * 列表卡片上的语言图标，由提供此标记的站点解析。
+   */
+  languageFlag?: {
+    // 原站的国旗图标地址。
+    src: string;
+    // 界面显示的语言名称。
+    label: string;
+  };
+  /**
    * 原站给画廊标注的分类名。
    */
   category: string;

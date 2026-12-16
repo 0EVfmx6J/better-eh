@@ -253,6 +253,17 @@
   line-height: 1.3;
   @apply wrap-anywhere;
 }
+.card-language {
+  @apply inline-flex items-center justify-center overflow-hidden rounded-[2px] bg-panel text-[11px] leading-none;
+  width: 18px;
+  height: 14px;
+  margin-inline-end: 5px;
+  vertical-align: -2px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.card-language img {
+  @apply h-full w-full object-cover;
+}
 .posted {
   @apply block tabular-nums;
 }

@@ -4,7 +4,7 @@ const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeS
 
 <script setup lang="ts">
 import { Image } from "@lucide/vue";
-import { computed } from "vue";
+import { computed, shallowRef } from "vue";
 import BookCacheButton from "./BookCacheButton.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 import GalleryCover from "./GalleryCover.vue";
@@ -35,6 +35,7 @@ const emit = defineEmits<{
   // 用户改变复选框状态。
   select: [event: Event];
 }>();
+const failedFlag = shallowRef<string>();
 const pageCount = computed(() => {
   const { progressIndex, pages } = props.item;
   if (progressIndex) {
@@ -74,7 +75,24 @@ const pageCount = computed(() => {
       </div>
       <div class="card-meta">
         <p v-if="item.category" class="category">{{ item.category }}</p>
-        <component :is="grouped ? 'h3' : 'h2'" class="card-title">{{ item.title }}</component>
+        <component :is="grouped ? 'h3' : 'h2'" class="card-title">
+          <span
+            v-if="item.languageFlag"
+            class="card-language"
+            role="img"
+            :aria-label="item.languageFlag.label"
+            :title="item.languageFlag.label"
+          >
+            <img
+              v-if="failedFlag !== item.languageFlag.src"
+              :src="item.languageFlag.src"
+              alt=""
+              @error="failedFlag = item.languageFlag.src"
+            />
+            <span v-else>{{ item.languageFlag.label[0] }}</span>
+          </span>
+          {{ item.title }}
+        </component>
         <time v-if="item.recordedAt !== undefined" class="posted" :datetime="new Date(item.recordedAt).toISOString()">
           {{ dateFormat.format(item.recordedAt) }}
         </time>
