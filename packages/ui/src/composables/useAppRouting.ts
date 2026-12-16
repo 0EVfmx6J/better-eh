@@ -71,19 +71,14 @@ export function useAppRouting(
       );
     });
     const back = computed(() => {
-      const current = page.value;
-      if (current.kind === "sync-settings" || current.kind === "books") {
-        const previous = readNavigationState()?.previousUrl;
-        return { href: previous ?? home.value, label: "返回", useHistory: Boolean(previous) };
-      }
-      if (current.kind !== "reader" && current.kind !== "gallery") {
+      // 首页是导航起点。直接打开其他页面时，用首页兜底，避免退出当前站点。
+      if (currentUrl.value === home.value) {
         return undefined;
       }
-
       const state = readNavigationState();
-      const previous = state?.previousUrl;
-      if (current.kind === "gallery") {
-        return { href: previous ?? home.value, label: "返回", useHistory: Boolean(state?.betterEh) };
+      const previous = state?.betterEh ? state.previousUrl : undefined;
+      if (page.value.kind !== "reader") {
+        return { href: previous ?? home.value, label: "返回", useHistory: Boolean(previous) };
       }
 
       if (readingQueue.value) {
