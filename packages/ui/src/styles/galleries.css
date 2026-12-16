@@ -147,7 +147,7 @@
   border-width: 0 2px 2px 0;
 }
 .card-quick-action {
-  @apply absolute;
+  @apply absolute grid gap-1;
   inset-block-start: 5px;
   inset-inline-end: 5px;
   @apply pointer-events-none;
@@ -164,15 +164,19 @@
   outline-offset: -4px;
 }
 .card-quick-action > button:active {
-  background: #333;
+  background-color: #333;
 }
 .card-quick-action > button[aria-disabled="true"] {
   cursor: wait;
 }
 .card-quick-action > .card-more {
-  @apply pointer-events-auto;
+  /* 只缩小可见底色，保留 44px 的触控范围。 */
+  @apply pointer-events-auto rounded-full;
+  border: 6px solid transparent;
+  background-color: #101010cf;
+  background-clip: padding-box;
 }
-.card-hover-action {
+.card-quick-action > .card-hover-action {
   @apply opacity-0;
   transition: opacity 140ms ease-out;
 }

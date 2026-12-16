@@ -139,13 +139,7 @@ const pageCount = computed(() => {
         <slot />
         <BookCacheButton :gallery="item" placement="card" />
       </template>
-      <GalleryMoreButton
-        v-else
-        :href="item.href"
-        :title="item.title"
-        :expanded="expanded"
-        @click="emit('openActions', $event)"
-      />
+      <GalleryMoreButton v-else :title="item.title" :expanded="expanded" @click="emit('openActions', $event)" />
     </div>
   </article>
 </template>

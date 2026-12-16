@@ -28,7 +28,6 @@ const card = computed(() => props.placement === "card");
     :class="{
       'card-hover-action': card,
       'card-action-sheet-button': placement === 'sheet',
-      'has-cache': task,
     }"
     :data-status="task?.status"
     :label="card ? action.label + '：' + gallery.title : undefined"

@@ -1,14 +1,4 @@
-.card-quick-action {
-  @apply grid gap-1;
-}
-.card-cache-state {
-  @apply absolute inset-x-0 top-full mt-1 grid min-h-6 place-items-center rounded-md;
-  background: inherit;
-}
-.card-quick-action .book-cache-button.has-cache {
-  @apply pointer-events-auto opacity-100;
-}
-.book-cache-button[data-status="complete"]:disabled {
+.book-cache-button[data-status="complete"]:disabled:not(.card-hover-action) {
   @apply cursor-default opacity-100;
 }
 .book-cache-button[data-status="failed"] {
