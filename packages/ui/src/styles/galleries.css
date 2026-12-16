@@ -364,6 +364,10 @@
 .details-grid dd {
   @apply mt-[3px] wrap-anywhere;
 }
+.details-grid a {
+  @apply -my-2 inline-block max-w-full touch-manipulation py-2 align-top underline underline-offset-2;
+  color: var(--link-text);
+}
 .detail-tag-groups {
   grid-area: tags;
   @apply mt-[16px] grid gap-[10px];
@@ -400,6 +404,17 @@
 .tag-search-popover p {
   margin: 0 2px 8px;
   @apply font-[650] wrap-anywhere;
+}
+.tag-search-add {
+  --add-hover: #d4e6ff;
+  @apply border-[#7393bd] bg-[#e4efff] text-(--link-text) transition-colors duration-150 ease-out;
+}
+[data-theme="dark"] .tag-search-add {
+  --add-hover: #2b4d78;
+  @apply border-[#567fb1] bg-[#233e62] text-[#c5dfff];
+}
+.tag-search-popover .tag-search-add:is(:hover, :active) {
+  @apply border-(--link-text) bg-(--add-hover);
 }
 .section-title {
   border-top: 1px solid var(--line);

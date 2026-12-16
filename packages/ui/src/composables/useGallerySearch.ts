@@ -33,6 +33,10 @@ export function useGallerySearch(
   const tagFlight = useIconFlight(tagFlightElement, reducedMotion);
 
   const search = shallowRef(page.value.kind === "catalog" ? page.value.query : "");
+  const uploader = computed(() => (page.value.kind === "gallery" ? page.value.uploader : ""));
+  const uploaderTag = computed(() =>
+    uploader.value ? adapter.uploaderSearch?.(new URL(currentUrl.value), uploader.value) : undefined,
+  );
   const tagSearch = shallowRef<{
     /**
      * 当前选中或正在编辑的站点标签。
@@ -178,6 +182,7 @@ export function useGallerySearch(
     search,
     searchOpen,
     tagSearch,
+    uploaderTag,
     tagFlightElement,
     tagInSearch,
     loadTags,

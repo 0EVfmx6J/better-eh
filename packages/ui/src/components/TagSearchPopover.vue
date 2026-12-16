@@ -95,6 +95,7 @@ useResizeObserver(panel, place);
     <div class="tag-search-popover-actions flex flex-wrap gap-2" @mousedown.prevent>
       <Button
         ref="toggleButton"
+        :class="{ 'tag-search-add': !inSearch }"
         :variant="inSearch ? 'danger-subtle' : 'secondary'"
         @click="emit('toggle')"
         :text="inSearch ? '从搜索框移除' : '添加到搜索框'"

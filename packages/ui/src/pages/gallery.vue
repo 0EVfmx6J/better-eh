@@ -9,7 +9,7 @@ const { page, updateGalleryFavorite, loadGalleryComments, refreshGalleryComments
   props.navigation;
 const { galleryReadHref, openCommentLink, startGalleryReading } = props.routing;
 const { readingGallery, galleryProgress, savedForLater, toggleReadLater } = props.library;
-const { tagSearch, openTagSearch } = props.gallerySearch;
+const { tagSearch, uploaderTag, openTagSearch } = props.gallerySearch;
 const { bookmarksBusy } = storeToRefs(useReadingLibraryStore());
 </script>
 
@@ -22,6 +22,7 @@ const { bookmarksBusy } = storeToRefs(useReadingLibraryStore());
     :saved-for-later="savedForLater"
     :bookmarks-busy="bookmarksBusy"
     :active-tag="tagSearch?.tag"
+    :uploader-tag="uploaderTag"
     :active="props.active"
     :update-favorite="updateGalleryFavorite"
     :load-comments="loadGalleryComments"

@@ -19,6 +19,13 @@ export const ehAdapter: SiteAdapter = {
   navigation: ehNavigation,
   loadTagDirectory,
   search: searchUrl,
+  uploaderSearch(url, uploader) {
+    if (/"/.test(uploader)) {
+      return undefined;
+    }
+    const searchTerm = /\s/.test(uploader) ? `uploader:"${uploader}"` : `uploader:${uploader}`;
+    return { label: uploader, searchTerm, href: searchUrl(url, searchTerm) };
+  },
   parse(doc, url) {
     if (url.pathname.replace(/\/$/, "") === "/mytags") {
       return parseTags(doc, url);

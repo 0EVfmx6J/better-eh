@@ -44,6 +44,8 @@ const props = defineProps<{
    * 当前用于打开快捷搜索的画廊标签。
    */
   activeTag?: GalleryTag;
+  // 当前站点支持按上传者搜索时，复用标签的快捷菜单。
+  uploaderTag?: GalleryTag;
   /**
    * 组件目前可见，可以加载或响应操作。
    */
@@ -95,11 +97,24 @@ const metadata = computed(() => {
   const gallery = props.page;
   return [
     { label: "语言", value: gallery.language },
-    { label: "上传者", value: gallery.uploader },
+    { label: "上传者", value: gallery.uploader, tag: props.uploaderTag },
     { label: "评分", value: gallery.rating },
     { label: "发布日期", value: gallery.posted },
   ].filter((item) => item.value);
 });
+
+function tagLink(tag: GalleryTag) {
+  const hasMenu = tag.href && tag.searchTerm;
+  return {
+    href: tag.href,
+    title: tag.key ?? tag.searchTerm ?? tag.label,
+    "aria-haspopup": hasMenu ? "dialog" : undefined,
+    "aria-expanded": hasMenu ? props.activeTag === tag : undefined,
+    "aria-controls": props.activeTag === tag ? "gallery-tag-search" : undefined,
+    onClick: (event: MouseEvent) => emit("tag", event, tag),
+  } as const;
+}
+
 const tagGroupLabels = new Map([
   ["language", "语言"],
   ["parody", "原作"],
@@ -147,7 +162,10 @@ const galleryTagGroups = computed(() => {
       <dl v-if="metadata.length" class="details-grid">
         <div v-for="item in metadata" :key="item.label">
           <dt>{{ item.label }}</dt>
-          <dd>{{ item.value }}</dd>
+          <dd>
+            <Button v-if="item.tag" appearance="plain" v-bind="tagLink(item.tag)" :text="item.value" />
+            <template v-else>{{ item.value }}</template>
+          </dd>
         </div>
       </dl>
     </div>
@@ -196,12 +214,7 @@ const galleryTagGroups = computed(() => {
             v-for="tag in group.tags"
             :key="tag.key ?? tag.href ?? tag.label"
             :class="{ pill: !tag.href }"
-            :href="tag.href"
-            :title="tag.key ?? tag.label"
-            :aria-haspopup="tag.href && tag.searchTerm ? 'dialog' : undefined"
-            :aria-expanded="tag.href && tag.searchTerm ? activeTag === tag : undefined"
-            :aria-controls="activeTag === tag ? 'gallery-tag-search' : undefined"
-            @click="emit('tag', $event, tag)"
+            v-bind="tagLink(tag)"
           >
             {{ (tag.key && tags.translate?.(tag.key)) || tag.label }}
           </component>

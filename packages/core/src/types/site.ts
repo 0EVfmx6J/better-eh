@@ -1,5 +1,5 @@
 import type { CatalogPage } from "./catalog";
-import type { GalleryComments, GalleryPage } from "./gallery";
+import type { GalleryComments, GalleryPage, GalleryTag } from "./gallery";
 import type { ReaderPage } from "./reader";
 import type { CompleteTags, TagDirectory } from "./tag-completion";
 import type { TagsPage } from "./tags";
@@ -132,6 +132,14 @@ export interface SiteAdapter {
    * @return 可以打开的搜索结果页地址。
    */
   search: (url: URL, query: string) => string;
+  /**
+   * 根据详情页记录的上传者名称生成快捷搜索入口。
+   *
+   * @param url 当前画廊的详情地址。
+   * @param uploader 上传者在站点显示的名称。
+   * @return 能加入搜索框的条件和站内链接，无法表示时返回空值。
+   */
+  uploaderSearch?: (url: URL, uploader: string) => GalleryTag | undefined;
   /**
    * 加载站点使用的标签翻译词库。
    *
