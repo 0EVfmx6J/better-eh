@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { BookmarkPlus, ListChecks, Trash2, X } from "@lucide/vue";
-import { computed, onMounted, useTemplateRef } from "vue";
+import { BookmarkPlus, ListChecks, Trash2 } from "@lucide/vue";
+import { computed } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
+import FloatingSelectionBar from "./FloatingSelectionBar.vue";
 import GalleryCover from "./GalleryCover.vue";
 
 const props = defineProps<{
+  // 列表是否处于多选模式。
+  open: boolean;
   // 当前列表中去重后选中的画廊，按列表顺序取前两本预览。
   items: readonly ReadingGallery[];
   // 列表是否存在可选项。
@@ -27,17 +30,16 @@ const emit = defineEmits<{
   apply: [event: MouseEvent];
 }>();
 const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) => (cover ? [{ href, cover }] : [])));
-const exit = useTemplateRef("exit");
-onMounted(() => exit.value?.focus({ preventScroll: true }));
 </script>
 
 <template>
-  <div
-    class="gallery-selection-bar"
+  <FloatingSelectionBar
+    :open="open"
+    :busy="busy"
     role="group"
     aria-label="批量操作"
-    :aria-busy="busy"
-    @keydown.esc.prevent="emit('exit')"
+    exit-label="退出多选"
+    @exit="emit('exit')"
   >
     <Message as="span" class="selection-summary" aria-atomic="true">
       <span class="selection-covers" aria-hidden="true">
@@ -66,16 +68,5 @@ onMounted(() => exit.value?.focus({ preventScroll: true }));
       :disabled="busy || !items.length"
       @click="emit('apply', $event)"
     />
-    <Button
-      ref="exit"
-      appearance="icon"
-      class="selection-exit"
-      :icon="X"
-      :icon-size="19"
-      label="退出多选"
-      tooltip
-      :disabled="busy"
-      @click="emit('exit')"
-    />
-  </div>
+  </FloatingSelectionBar>
 </template>

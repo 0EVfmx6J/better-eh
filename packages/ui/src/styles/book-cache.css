@@ -171,29 +171,8 @@
 .thumbnail-sources button[aria-pressed="true"] {
   @apply text-ink;
 }
-.thumbnail-selection {
-  @apply sticky z-3 mb-3 flex flex-wrap items-center gap-2 rounded-ui bg-surface p-2 text-[13px];
-  top: calc(var(--masthead-height, 71px) + 8px);
-  border: 1px solid var(--line);
-}
-.thumbnail-selection .action-button {
-  @apply ms-auto;
-}
-.thumbnail-selection .icon-button {
-  @apply size-11;
-}
-.thumbnail-input {
-  @apply flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap;
-}
-.thumbnail-input input {
-  @apply h-11 w-full min-w-0 rounded-lg bg-paper px-2 text-base text-ink tabular-nums;
-  border: 1px solid var(--line);
-}
-.thumbnail-input input[aria-invalid="true"] {
-  border-color: var(--danger-subtle-text);
-}
-.thumbnail-selection [role="status"] {
-  color: var(--danger-subtle-text);
+.thumbnail-sources[inert] {
+  @apply opacity-55;
 }
 .thumbnail {
   @apply relative;
@@ -276,12 +255,6 @@ button.thumbnail-caption:is(:hover, :active) {
   }
   .thumbnail-toolbar:has(.thumbnail-retry) .thumbnail-actions .pill:not(.thumbnail-retry) svg {
     @apply hidden;
-  }
-  .thumbnail-input {
-    @apply basis-full;
-  }
-  .thumbnail-selection .action-button {
-    @apply order-2 flex-1;
   }
 }
 @media (max-width: 365px) {

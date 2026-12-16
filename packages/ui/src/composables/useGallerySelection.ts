@@ -31,7 +31,9 @@ export function useGallerySelection<Item extends ReadingGallery>(
     }
     return [...unique.values()];
   });
-  const selectedItems = computed(() => allItems.value.filter((item) => selectedHrefs.has(item.href)));
+  const selectedItems = computed(() =>
+    selectedHrefs.size ? allItems.value.filter((item) => selectedHrefs.has(item.href)) : [],
+  );
   const allSelected = computed(() => allItems.value.length > 0 && selectedItems.value.length === allItems.value.length);
 
   watch(selecting, (active) => {

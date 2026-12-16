@@ -61,12 +61,8 @@ const pageCount = computed(() => {
         @change="emit('select', $event)"
       />
     </label>
-    <component
-      :is="selecting ? 'div' : 'a'"
-      class="card-link"
-      :href="selecting ? undefined : item.href"
-      @click="!selecting && emit('navigate', $event)"
-    >
+    <!-- 切换多选时只移除链接目标，复用已解码的封面。 -->
+    <a class="card-link" :href="selecting ? undefined : item.href" @click="!selecting && emit('navigate', $event)">
       <div class="poster">
         <GalleryCover v-if="item.cover" :image="item.cover" lazy />
         <Image v-else :size="24" class="muted" aria-hidden="true" />
@@ -133,8 +129,8 @@ const pageCount = computed(() => {
         </time>
         <p v-else-if="item.posted" class="posted">{{ item.posted }}</p>
       </div>
-    </component>
-    <div v-if="!selecting && $slots.default" class="card-quick-action">
+    </a>
+    <div v-if="$slots.default" v-show="!selecting" class="card-quick-action">
       <template v-if="desktop">
         <slot />
         <BookCacheButton :gallery="item" placement="card" />

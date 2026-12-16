@@ -2,7 +2,7 @@
   --bar-gap: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
   @apply fixed z-11 mx-auto flex items-center;
   inset-inline: var(--sidebar-width, 0px) 0;
-  bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));
+  bottom: var(--selection-bottom);
   width: min(410px, calc(100% - 2 * var(--bar-gap)));
   padding: 8px 5px 8px 16px;
   border: 1px solid #ffffff24;
@@ -89,6 +89,28 @@
 .gallery-selection-bar .selection-apply:focus-visible {
   outline-color: currentColor;
 }
+.thumbnail-selection {
+  @apply flex-wrap;
+}
+.thumbnail-input {
+  @apply me-2 flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap;
+}
+.thumbnail-input input {
+  @apply h-11 min-w-0 flex-1 rounded-[9px] px-2.5 text-[16px] tabular-nums;
+  border: 1px solid #ffffff30;
+  background: #ffffff0f;
+  color: #fff;
+}
+.thumbnail-input input::placeholder {
+  color: #bcbcc4;
+}
+.thumbnail-input input[aria-invalid="true"] {
+  border-color: #ffb6af;
+}
+.selection-error {
+  @apply mb-1.5 basis-full text-xs leading-[18px];
+  color: #ffb6af;
+}
 .gallery-selection-enter-active,
 .gallery-selection-leave-active {
   transition:
@@ -104,9 +126,16 @@
   @apply pointer-events-none;
 }
 
-/* 保证列表末行能滚到操作条上方，并为同一视口中的其他悬浮控件让位。 */
+/* 视口和回顶按钮是兄弟节点，共用悬浮栏底距、62px 栏高和 14px 间隔。 */
+:host > div:has(> .eh-app > .gallery-selection-bar) {
+  --selection-bottom: max(18px, env(safe-area-inset-bottom) + 10px, var(--selection-keyboard, 0px) + 8px);
+  --selection-offset: calc(var(--selection-bottom) + 76px + var(--selection-extra, 0px));
+}
+:host > div:has(> .eh-app > .thumbnail-selection .selection-error) {
+  --selection-extra: 24px;
+}
 .eh-app:has(> .gallery-selection-bar) {
-  --selection-clearance: max(94px, calc(env(safe-area-inset-bottom) + 84px));
+  --selection-clearance: var(--selection-offset);
   scroll-padding-bottom: var(--selection-clearance);
 }
 .eh-app:has(> .gallery-selection-bar) .main {
@@ -116,11 +145,11 @@
   bottom: var(--selection-clearance);
 }
 @media (max-width: 560px) {
-  .eh-app:has(> .gallery-selection-bar) ~ .back-to-top {
-    bottom: max(94px, calc(env(safe-area-inset-bottom) + 84px));
+  :host > div:has(> .eh-app > .gallery-selection-bar) > .back-to-top {
+    bottom: var(--selection-offset);
   }
   .eh-app:has(> .gallery-selection-bar) {
-    --selection-clearance: max(150px, calc(env(safe-area-inset-bottom) + 140px));
+    --selection-clearance: calc(var(--selection-offset) + 56px);
   }
 }
 @media (max-width: 419px) {

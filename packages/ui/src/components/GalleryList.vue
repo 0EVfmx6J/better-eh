@@ -1,11 +1,10 @@
 <script setup lang="ts" generic="Item extends GalleryCardItem">
 import { Grid2X2, List } from "@lucide/vue";
 import { storeToRefs } from "pinia";
-import { computed, inject, nextTick, useId, useTemplateRef } from "vue";
+import { computed, nextTick, useId, useTemplateRef } from "vue";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
 import { useGallerySelection } from "../composables/useGallerySelection";
 import { usePreferencesStore } from "../stores/preferences";
-import { galleryViewportKey } from "../utils/gallery-scroll";
 import Button from "./base/Button.vue";
 import GalleryCard from "./GalleryCard.vue";
 import GalleryRows from "./GalleryRows.vue";
@@ -75,7 +74,6 @@ defineSlots<{
 }>();
 const headingId = useId();
 const selectionStart = useTemplateRef("selectionStart");
-const viewport = inject(galleryViewportKey)?.viewport;
 const { allItems, selectedItems, selectedHrefs, allSelected, changeSelection, toggleAll, deselect } =
   useGallerySelection<Item>(props, selecting);
 provideGalleryResizePosition();
@@ -121,11 +119,14 @@ async function exitSelection() {
         <span class="count">{{ allItems.length }} 个画廊</span>
         <slot name="controls" />
         <Button
-          v-if="allItems.length && !selecting"
+          v-if="allItems.length"
           ref="selectionStart"
           :disabled="selectionBusy"
-          @click="selecting = true"
-          text="多选"
+          :aria-expanded="selecting"
+          :variant="selecting ? 'primary' : 'secondary'"
+          @click="selecting = !selecting"
+          :label="selecting ? '取消多选' : undefined"
+          :text="selecting ? '取消' : '多选'"
         />
         <div class="flex min-w-0 items-center gap-2">
           <slot name="view-options" />
@@ -141,22 +142,17 @@ async function exitSelection() {
     </div>
     <slot name="filters" />
     <slot name="notice" />
-    <!-- 挂在滚动视口内，避免正文的下拉回弹变换改变悬浮条的定位基准。 -->
-    <Teleport v-if="viewport" :to="viewport">
-      <Transition name="gallery-selection">
-        <GallerySelectionBar
-          v-if="selecting"
-          :items="selectedItems"
-          :empty="!allItems.length"
-          :all-selected="allSelected"
-          :action="bulkAction"
-          :busy="selectionBusy"
-          @exit="exitSelection"
-          @toggle-all="toggleAll"
-          @apply="emit('applySelection', selectedItems, $event, deselect)"
-        />
-      </Transition>
-    </Teleport>
+    <GallerySelectionBar
+      :open="selecting"
+      :items="selectedItems"
+      :empty="!allItems.length"
+      :all-selected="allSelected"
+      :action="bulkAction"
+      :busy="selectionBusy"
+      @exit="exitSelection"
+      @toggle-all="toggleAll"
+      @apply="emit('applySelection', selectedItems, $event, deselect)"
+    />
 
     <template v-for="group in groups" :key="group.id">
       <h2

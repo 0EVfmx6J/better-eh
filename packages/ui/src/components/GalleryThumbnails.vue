@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Cloud, Download, HardDrive, ListChecks, RotateCw, X } from "@lucide/vue";
+import { Cloud, CloudUpload, Download, HardDrive, ListChecks, RotateCw, X } from "@lucide/vue";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
 import type { GalleryPage } from "@better-eh/core";
 import { useThumbnailCache } from "../composables/useThumbnailCache";
@@ -7,6 +7,7 @@ import { useBookCacheStore } from "../stores/book-cache";
 import { formatPageRanges, parsePageRanges } from "../utils/page-ranges";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
+import FloatingSelectionBar from "./FloatingSelectionBar.vue";
 import GalleryRows from "./GalleryRows.vue";
 import GalleryThumbnail from "./GalleryThumbnail.vue";
 import ViewSwitch from "./ViewSwitch.vue";
@@ -30,7 +31,6 @@ const { remote, scope, failedThumbs, pageState, busy, failures, task } = useThum
 const selecting = shallowRef(false);
 const input = shallowRef("");
 const start = useTemplateRef("start");
-const cancel = useTemplateRef("cancel");
 const errorId = useId();
 const total = computed(() => props.page.pages || task.value?.gallery.pages || props.page.thumbnails.at(-1)?.index || 0);
 const selected = computed(() => parsePageRanges(input.value, total.value));
@@ -39,7 +39,7 @@ const targets = computed(() =>
 );
 const error = computed(() => {
   if (!selected.value) {
-    return `请输入 1 至 ${total.value} 之间的页码，连续页用短横线连接。`;
+    return `请输入 1 至 ${total.value} 之间的页码。`;
   }
   if (selected.value.size && !targets.value.length) {
     return "所选页已缓存或正在处理。";
@@ -55,9 +55,10 @@ function estimateThumbnailRowSize(_items: readonly unknown[], width: number): nu
 async function setSelecting(value: boolean) {
   selecting.value = value;
   input.value = "";
-  await nextTick();
-  const control = value ? cancel.value : start.value;
-  control?.focus({ preventScroll: true });
+  if (!value) {
+    await nextTick();
+    start.value?.focus({ preventScroll: true });
+  }
 }
 
 watch(busy, (value) => {
@@ -82,7 +83,7 @@ function choose(index: number) {
 }
 
 function submit() {
-  if (targets.value.length && !busy.value) {
+  if (selecting.value && targets.value.length && !busy.value) {
     cache.savePages(props.page, targets.value);
     void setSelecting(false);
   }
@@ -90,10 +91,11 @@ function submit() {
 </script>
 
 <template>
-  <div v-if="cache.available && !selecting" class="thumbnail-toolbar">
+  <div v-if="cache.available" class="thumbnail-toolbar">
     <ViewSwitch
       v-if="cache.serverScope"
       v-model="remote"
+      :inert="selecting"
       :options="sources"
       aria-label="逐页缓存来源"
       class="thumbnail-sources"
@@ -106,6 +108,7 @@ function submit() {
         :icon-size="14"
         v-if="failures.length && !busy"
         class="thumbnail-retry"
+        :disabled="selecting"
         :label="`重试全部失败页，共 ${failures.length} 页`"
         @click="cache.savePages(page, failures)"
         :text="`重试 ${failures.length} 页`"
@@ -113,45 +116,48 @@ function submit() {
       <span v-if="busy" class="muted">{{ task?.status === "queued" ? "整本已排队" : "整本任务进行中" }}</span>
       <Button
         appearance="compact"
-        :icon="ListChecks"
+        :icon="selecting ? X : ListChecks"
         :icon-size="16"
         v-else
         ref="start"
-        @click="setSelecting(true)"
-        :text="remote ? '选页同步' : '选页缓存'"
+        :aria-expanded="selecting"
+        @click="setSelecting(!selecting)"
+        :text="selecting ? '退出选页' : remote ? '选页同步' : '选页缓存'"
       />
     </div>
   </div>
-  <form
-    v-if="selecting"
+  <FloatingSelectionBar
+    :open="selecting"
+    as="form"
     class="thumbnail-selection"
-    aria-label="选页缓存"
+    :aria-label="remote ? '选页同步' : '选页缓存'"
+    exit-label="取消选页"
+    @exit="setSelecting(false)"
     @submit.prevent="submit"
-    @keydown.esc.prevent="setSelecting(false)"
   >
+    <Message v-if="error" :id="errorId" type="error" as="span" class="selection-error" :text="error" />
     <label class="thumbnail-input">
-      <span>{{ remote ? "同步页码" : "页码" }}</span>
+      <span>页码</span>
       <input
         v-model="input"
         type="text"
         :aria-invalid="!selected"
         :aria-describedby="error ? errorId : undefined"
-        placeholder="勾选或输入 1,3-5"
+        placeholder="1, 3-5"
         autocomplete="off"
         spellcheck="false"
       />
     </label>
     <Button
+      class="selection-apply"
       variant="primary"
-      :icon="Download"
-      :icon-size="15"
+      :icon="remote ? CloudUpload : Download"
+      :icon-size="17"
       type="submit"
-      :disabled="!targets.length"
+      :disabled="!targets.length || busy"
       :text="`${remote ? '同步' : '缓存'} ${targets.length} 页`"
     />
-    <Button appearance="icon" ref="cancel" label="取消选页" @click="setSelecting(false)" :icon="X" :icon-size="18" />
-    <Message as="span" v-if="error" :id="errorId" class="basis-full" :text="error" />
-  </form>
+  </FloatingSelectionBar>
   <GalleryRows
     v-slot="{ item: thumb, position }"
     class="thumbnails"

@@ -101,9 +101,9 @@ function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): vo
   >
     <template #controls>
       <Button
-        v-if="section === 'later' && rows.length && !selecting"
+        v-if="section === 'later' && rows.length"
         variant="primary"
-        :disabled="loading || saving || startingReading"
+        :disabled="selecting || loading || saving || startingReading"
         @click="emit('readAll')"
         :text="startingReading ? '正在打开…' : '全部阅读'"
       />
