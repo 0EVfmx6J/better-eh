@@ -1,0 +1,306 @@
+.card-quick-action {
+  @apply grid gap-1;
+}
+.card-cache-state {
+  @apply absolute inset-x-0 top-full mt-1 grid min-h-6 place-items-center rounded-md;
+  background: inherit;
+}
+.card-quick-action .book-cache-button.has-cache {
+  @apply pointer-events-auto opacity-100;
+}
+.book-cache-button[data-status="complete"]:disabled {
+  @apply cursor-default opacity-100;
+}
+.book-cache-button[data-status="failed"] {
+  border-color: var(--danger-subtle-text);
+}
+.book-progress {
+  @apply col-span-full min-w-0 basis-full text-[13px] tabular-nums;
+  container-type: inline-size;
+}
+.book-progress-summary {
+  @apply flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2.5 py-1.5;
+  border: 1px solid var(--line);
+}
+.book-progress-summary::-webkit-details-marker {
+  @apply hidden;
+}
+.book-progress-summary:is(:hover, :active) {
+  @apply bg-panel;
+}
+.book-progress-brief {
+  @apply flex flex-wrap items-center gap-x-2 gap-y-1;
+}
+.book-progress-brief .book-progress-heading {
+  @apply gap-1;
+}
+.book-cache-details:not([open]) .book-progress-title {
+  @apply sr-only;
+}
+.book-cache-details[open] .book-progress-brief {
+  @apply hidden;
+}
+.book-cache-details[open] .book-progress-title {
+  @apply block font-medium;
+}
+.book-cache-details[open] .book-progress-summary {
+  @apply mb-2;
+}
+.book-progress-warning {
+  color: var(--danger-subtle-text);
+}
+.book-progress-chevron {
+  @apply shrink-0 text-muted transition-transform;
+}
+.book-cache-details[open] .book-progress-chevron {
+  @apply rotate-180;
+}
+.book-progress progress {
+  @apply my-2 block h-1 w-full overflow-hidden rounded-full bg-line;
+  appearance: none;
+  border: 0;
+  color: var(--ink);
+}
+.book-progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.book-progress progress::-webkit-progress-value {
+  background: var(--ink);
+  border-radius: inherit;
+}
+.book-progress progress::-moz-progress-bar {
+  background: var(--ink);
+}
+.book-progress-counts {
+  @apply grid grid-cols-2 gap-x-3 gap-y-1;
+}
+.book-progress-counts > div {
+  @apply flex min-w-0 flex-wrap items-baseline gap-x-2;
+}
+.book-progress-counts dt {
+  @apply text-muted;
+}
+.book-progress-counts dd {
+  @apply font-medium wrap-anywhere;
+}
+@container (width < 235px) {
+  .book-progress-counts {
+    @apply grid-cols-1;
+  }
+}
+@container (width >= 490px) {
+  .book-progress-counts {
+    @apply grid-cols-4 gap-x-5;
+  }
+}
+.detail-actions .book-progress,
+.card-action-sheet .book-progress {
+  @apply mt-1;
+}
+.book-row h2 {
+  @apply mb-2;
+}
+.book-row {
+  @apply grid items-center gap-5 border-t border-line py-5;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+}
+.book-row-cover {
+  @apply grid aspect-[4/5] place-items-center overflow-hidden rounded-lg bg-panel text-muted;
+}
+.book-row-cover img {
+  @apply h-full w-full object-cover;
+}
+.book-row-actions {
+  @apply flex flex-wrap items-center justify-end gap-2;
+}
+@media (max-width: 800px) {
+  .book-row {
+    @apply items-start gap-3;
+    grid-template-columns: minmax(56px, 17%) minmax(0, 1fr);
+  }
+  .book-row-actions {
+    @apply col-span-full;
+  }
+}
+.book-progress-heading {
+  @apply flex flex-wrap items-center gap-x-1.5;
+}
+.book-check-table {
+  @apply mt-2 w-full table-fixed border-collapse text-right;
+}
+.book-check-table th,
+.book-check-table td {
+  @apply py-0.5 font-normal wrap-anywhere;
+}
+.book-check-table th {
+  @apply text-muted;
+}
+.book-check-table th:first-child {
+  @apply text-left;
+}
+.book-check-table thead {
+  @apply border-b border-line;
+}
+.book-row:has(.book-check-table) .book-row-actions {
+  @apply max-w-[155px] flex-col items-center;
+}
+@media (max-width: 800px) {
+  .book-row:has(.book-check-table) .book-row-actions {
+    @apply max-w-none flex-row items-center;
+  }
+}
+
+@container (width >= 580px) {
+  .book-check-table {
+    @apply max-w-[460px];
+  }
+}
+/* 最后一排的页码和状态可以滚动到悬浮回顶按钮上方。 */
+.main:has(.thumbnails) {
+  padding-bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+}
+.thumbnail-toolbar,
+.thumbnail-actions {
+  @apply flex flex-wrap items-center gap-2 text-[12px];
+}
+.thumbnail-toolbar {
+  @apply mb-3;
+}
+.thumbnail-toolbar:has(.thumbnail-sources) .thumbnail-actions {
+  @apply ms-auto;
+}
+.thumbnail-actions .pill {
+  @apply min-h-11 px-3 font-medium;
+}
+.thumbnail-retry {
+  color: var(--danger-subtle-text);
+}
+.thumbnail-sources button {
+  @apply flex min-h-11 items-center gap-1 rounded-[7px] px-2.5 text-muted;
+}
+.thumbnail-sources button[aria-pressed="true"] {
+  @apply text-ink;
+}
+.thumbnail-selection {
+  @apply sticky z-3 mb-3 flex flex-wrap items-center gap-2 rounded-ui bg-surface p-2 text-[13px];
+  top: calc(var(--masthead-height, 71px) + 8px);
+  border: 1px solid var(--line);
+}
+.thumbnail-selection .action-button {
+  @apply ms-auto;
+}
+.thumbnail-selection .icon-button {
+  @apply size-11;
+}
+.thumbnail-input {
+  @apply flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap;
+}
+.thumbnail-input input {
+  @apply h-11 w-full min-w-0 rounded-lg bg-paper px-2 text-base text-ink tabular-nums;
+  border: 1px solid var(--line);
+}
+.thumbnail-input input[aria-invalid="true"] {
+  border-color: var(--danger-subtle-text);
+}
+.thumbnail-selection [role="status"] {
+  color: var(--danger-subtle-text);
+}
+.thumbnail {
+  @apply relative;
+  container-type: inline-size;
+}
+.thumbnail-link {
+  @apply block;
+}
+.thumbnail-caption {
+  @apply relative flex h-11 w-full items-center justify-between gap-1 px-1.5 text-[12px] whitespace-nowrap tabular-nums;
+}
+button.thumbnail-caption {
+  @apply bg-paper;
+}
+button.thumbnail-caption:is(:hover, :active) {
+  @apply bg-panel;
+}
+.thumbnail :focus-visible {
+  outline-offset: -2px;
+}
+.thumbnail-number {
+  @apply font-medium;
+}
+.thumbnail-number:only-child {
+  @apply mx-auto;
+}
+.thumbnail-status {
+  @apply flex items-center gap-0.5 text-muted;
+}
+.thumbnail[data-cache="complete"] .thumbnail-status {
+  color: var(--success-text);
+}
+.thumbnail[data-cache="failed"] button.thumbnail-caption {
+  background: var(--danger-subtle-bg);
+}
+.thumbnail[data-cache="failed"] button.thumbnail-caption:is(:hover, :active) {
+  background: var(--danger-subtle-hover);
+}
+.thumbnail[data-cache="failed"] .thumbnail-status {
+  color: var(--danger-subtle-text);
+}
+.thumbnail:is([data-cache="saving"], [data-cache="partial"]) .thumbnail-status {
+  color: var(--link-text);
+}
+.thumbnail-progress {
+  @apply absolute inset-x-0 bottom-0 h-0.5 bg-line;
+}
+.thumbnail-progress > span {
+  @apply block h-full;
+  background: var(--link-text);
+}
+.thumbnail-select {
+  @apply absolute inset-0 flex items-start p-1;
+}
+.thumbnail-select > span {
+  @apply grid size-5 place-items-center rounded-md bg-surface;
+  border: 1px solid var(--muted);
+}
+.thumbnail.is-selected {
+  @apply border-ink;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.thumbnail.is-selected .thumbnail-select > span {
+  @apply border-ink bg-ink text-surface;
+}
+@container (width < 110px) {
+  .thumbnail-caption {
+    @apply flex-col justify-center gap-0 px-0;
+  }
+}
+@container (width < 66px) {
+  .thumbnail[data-cache="failed"] .thumbnail-status svg {
+    @apply hidden;
+  }
+}
+@media (max-width: 520px) {
+  .thumbnail-actions .pill,
+  .thumbnail-sources button {
+    @apply gap-1 px-2 text-[12px];
+  }
+  .thumbnail-toolbar:has(.thumbnail-retry) .thumbnail-actions .pill:not(.thumbnail-retry) svg {
+    @apply hidden;
+  }
+  .thumbnail-input {
+    @apply basis-full;
+  }
+  .thumbnail-selection .action-button {
+    @apply order-2 flex-1;
+  }
+}
+@media (max-width: 365px) {
+  .thumbnail-toolbar:has(.thumbnail-retry) .thumbnail-sources svg {
+    @apply hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumbnail-status .animate-spin {
+    animation: none;
+  }
+}

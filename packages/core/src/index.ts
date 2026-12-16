@@ -1,4 +1,20 @@
 /**
+ * 公开整本缓存的资源类型与范围计算。
+ */
+export { bookResources, bookTargets } from "./book-targets";
+/**
+ * 公开整本缓存的进度及读写接口。
+ */
+export type {
+  BookCache,
+  BookCounts,
+  BookInventory,
+  BookPageIndex,
+  BookProgress,
+  BookScope,
+  ServerBookProgress,
+} from "./types/book-cache";
+/**
  * 提供评论正文和链接的提取方法。
  */
 export { commentBody, linkifyComment } from "./comment-text";

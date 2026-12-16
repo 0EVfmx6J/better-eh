@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bookmark } from "@lucide/vue";
-import ActionButton from "./ActionButton.vue";
+import Button from "./base/Button.vue";
 import GalleryCardAction from "./GalleryCardAction.vue";
 
 defineProps<{
@@ -41,28 +41,33 @@ const emit = defineEmits<{
   >
     {{ saved ? "从稍后阅读移除" : "添加到稍后阅读" }}
   </GalleryCardAction>
-  <button
+  <Button
+    appearance="icon"
     v-else-if="compact"
-    type="button"
-    class="icon-button"
-    :class="{ 'action-button-danger-subtle': saved }"
-    :aria-label="saved ? '从稍后阅读移除' : '稍后阅读'"
-    :title="saved ? '从稍后阅读移除' : '稍后阅读'"
+    :variant="saved ? 'danger-subtle' : 'secondary'"
+    :label="saved ? '从稍后阅读移除' : '稍后阅读'"
+    tooltip
     :aria-pressed="saved"
     :aria-haspopup="saved ? 'dialog' : undefined"
     :disabled="busy"
     @click="emit('toggle', $event)"
-  >
-    <Bookmark :size="18" aria-hidden="true" />
-  </button>
-  <ActionButton
+    :icon="Bookmark"
+    :icon-size="18"
+  />
+  <Button
+    :icon="Bookmark"
+    :icon-size="17"
     v-else
     :variant="saved ? 'danger-subtle' : 'secondary'"
+    :label="saved ? '从稍后阅读移除' : undefined"
     :aria-pressed="saved"
     :aria-haspopup="saved ? 'dialog' : undefined"
     :disabled="busy"
     @click="emit('toggle', $event)"
-  >
-    <Bookmark :size="17" aria-hidden="true" /> {{ saved ? "从稍后阅读移除" : "稍后阅读" }}
-  </ActionButton>
+    ><template v-if="saved">
+      <span class="max-[650px]:hidden">从稍后阅读移除</span>
+      <span class="hidden max-[650px]:inline">移出稍后阅读</span>
+    </template>
+    <template v-else>稍后阅读</template>
+  </Button>
 </template>

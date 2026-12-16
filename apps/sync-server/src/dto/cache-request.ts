@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bookCheckBatchSize } from "@better-eh/core/page-cache";
 import { siteHosts } from "../sites.ts";
 
 const site = z.enum(siteHosts);
@@ -23,3 +24,32 @@ export const pageCacheRequestSchema = z.strictObject({
   action: z.enum(["get", "put"]),
   pageHref,
 });
+
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const page = z.strictObject({ kind: z.literal("page"), pageHref });
+const bookItem = z.strictObject({
+  resource: z.union([
+    page,
+    cover.extend({ galleryHref: pageHref.optional() }),
+    thumbnail.extend({ indexes: z.array(z.int().min(1).max(999_999_999)).min(1).max(4096).optional() }),
+    reader,
+  ]),
+  digest,
+  manifest: digest.optional(),
+});
+
+// 核对接口只接受资源描述与摘要，文件路径由服务器根据站点规则推导。
+export const bookCheckSchema = z.strictObject({
+  action: z.literal("check"),
+  items: z.array(bookItem).min(1).max(bookCheckBatchSize),
+});
+
+// 查询同一配对服务中所有设备已缓存的画廊资源。
+export const bookInventorySchema = z.strictObject({
+  action: z.literal("inventory"),
+  galleryHref: pageHref,
+  scope: z.enum(["all", "pages", "images"]),
+});
+
+// 保留现有客户端的逐项摘要核对协议。
+export const bookRequestSchema = z.discriminatedUnion("action", [bookCheckSchema, bookInventorySchema]);

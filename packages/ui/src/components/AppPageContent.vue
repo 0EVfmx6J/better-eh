@@ -5,6 +5,8 @@ import { RouterView } from "vue-router";
 import { pageContentKey } from "../routing/pageContentKey";
 import type { PageContentProps } from "../routing/types/page-content";
 import { useReadingLibraryStore } from "../stores/reading-library";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 
 const props = defineProps<PageContentProps>();
 const emit = defineEmits<{
@@ -23,13 +25,17 @@ provide(pageContentKey, { props, openLink: (event, href) => emit("navigate", eve
 </script>
 
 <template>
-  <div v-if="failure && !readerSeekFailure" class="notice flex flex-wrap items-center gap-3" role="alert">
+  <Message
+    as="div"
+    type="error"
+    v-if="failure && !readerSeekFailure"
+    variant="notice"
+    class="flex flex-wrap items-center gap-3"
+  >
     <span class="grow">{{ failure.message }}</span>
-    <button type="button" class="pill" @click="retryNavigation">重试</button>
-    <a v-if="nativeLink" class="pill" :href="nativeLink(failure.url)">打开原站</a>
-  </div>
-  <p v-if="(page.kind === 'catalog' || readingGallery) && libraryError" class="notice" role="status">
-    {{ libraryError }}
-  </p>
+    <Button appearance="compact" @click="retryNavigation" text="重试" />
+    <Button appearance="compact" v-if="nativeLink" :href="nativeLink(failure.url)" text="打开原站" />
+  </Message>
+  <Message v-if="(page.kind === 'catalog' || readingGallery) && libraryError" variant="notice" :text="libraryError" />
   <RouterView />
 </template>

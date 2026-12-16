@@ -126,10 +126,9 @@
   @apply grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@media (max-width: 650px) {
-  .detail-with-cover .detail-actions {
-    @apply flex;
-  }
+.detail-reading,
+.detail-tools {
+  @apply contents;
 }
 .detail-actions .action-button {
   min-inline-size: min(112px, 100%);
@@ -141,6 +140,51 @@
 }
 .detail-actions svg {
   @apply flex-none;
+}
+@media (max-width: 650px) {
+  .detail-actions {
+    @apply grid grid-cols-1 items-stretch;
+    container-type: inline-size;
+  }
+  .detail-reading,
+  .detail-tools {
+    @apply flex gap-2;
+  }
+  .detail-actions .action-button {
+    @apply flex-1 px-1.5;
+    min-inline-size: 0;
+  }
+  .detail-reading .action-button {
+    @apply min-h-12 text-[14px];
+  }
+  .detail-reading .action-button-primary {
+    flex-grow: 1.6;
+  }
+  .detail-reading .action-button:not(.action-button-primary) svg {
+    @apply hidden;
+  }
+  .detail-tools {
+    @apply flex-wrap;
+  }
+  .detail-tools .action-button {
+    @apply gap-1 font-medium;
+  }
+  .detail-tools [role="status"] {
+    @apply min-w-0 wrap-anywhere;
+  }
+  @container (width < 420px) {
+    .detail-tools:has(.favorite-button):has(.book-cache-button) .action-button {
+      @apply min-h-14 flex-col gap-1 px-0 py-1.5 text-[12px];
+    }
+  }
+  @container (width < 320px) {
+    .detail-reading .action-button {
+      @apply px-1 text-[13px];
+    }
+    .detail-reading .action-button-primary:not(:only-child) svg {
+      @apply hidden;
+    }
+  }
 }
 .reading-actions [aria-pressed="true"] {
   @apply bg-panel;

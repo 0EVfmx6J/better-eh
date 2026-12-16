@@ -18,29 +18,6 @@
 .confirmation-content p {
   @apply mt-[8px] text-muted;
 }
-.action-button-danger {
-  --delete-bg: var(--danger-bg);
-  --delete-text: var(--danger-text);
-  --delete-hover: var(--danger-hover);
-}
-.action-button-danger-subtle {
-  --delete-bg: var(--danger-subtle-bg);
-  --delete-text: var(--danger-subtle-text);
-  --delete-hover: var(--danger-subtle-hover);
-}
-.eh-app :is(button, a):is(.action-button-danger, .action-button-danger-subtle) {
-  border-color: var(--delete-bg);
-  background: var(--delete-bg);
-  color: var(--delete-text);
-}
-.eh-app
-  :is(button, a):is(.action-button-danger, .action-button-danger-subtle):is(:hover, :active):not(
-    :disabled,
-    [aria-disabled="true"]
-  ) {
-  border-color: var(--delete-hover);
-  background: var(--delete-hover);
-}
 .card-quick-action > .action-button-danger-subtle:focus-visible {
   outline-color: var(--delete-text);
 }

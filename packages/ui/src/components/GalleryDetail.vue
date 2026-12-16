@@ -10,13 +10,14 @@ import type {
 } from "@better-eh/core";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
 import { useTagDirectoryStore } from "../stores/tag-directory";
-import ActionButton from "./ActionButton.vue";
+import Button from "./base/Button.vue";
+import BookCacheButton from "./BookCacheButton.vue";
+import BookCacheProgress from "./BookCacheProgress.vue";
 import BookmarkButton from "./BookmarkButton.vue";
 import GalleryComments from "./GalleryComments.vue";
 import GalleryCover from "./GalleryCover.vue";
 import GalleryFavoriteButton from "./GalleryFavoriteButton.vue";
-import GalleryRows from "./GalleryRows.vue";
-import ThumbnailTile from "./ThumbnailTile.vue";
+import GalleryThumbnails from "./GalleryThumbnails.vue";
 
 const props = defineProps<{
   /**
@@ -67,11 +68,6 @@ const props = defineProps<{
 const tags = useTagDirectoryStore();
 const thumbnailsHeading = useId();
 provideGalleryResizePosition();
-
-function estimateThumbnailRowSize(_items: readonly unknown[], width: number): number {
-  // 缩略图按 4:5 排版，行高还要计入边框、页码和底部留白。
-  return Math.max(0, width - 2) * 1.25 + 28;
-}
 
 const emit = defineEmits<{
   /**
@@ -143,7 +139,9 @@ const galleryTagGroups = computed(() => {
 <template>
   <section class="detail" :class="{ 'detail-with-cover': page.cover }">
     <div class="detail-copy">
-      <p class="category">{{ page.category }}<span v-if="page.pages"> / {{ page.pages }} 页</span></p>
+      <p class="category">
+        {{ page.category }}<span v-if="page.pages">{{ page.category ? " / " : "" }}{{ page.pages }} 页</span>
+      </p>
       <h1>{{ page.title }}</h1>
       <p v-if="page.subtitle && page.subtitle !== page.title" class="subtitle">{{ page.subtitle }}</p>
       <dl v-if="metadata.length" class="details-grid">
@@ -154,32 +152,38 @@ const galleryTagGroups = computed(() => {
       </dl>
     </div>
     <div class="detail-media">
-      <div v-if="page.cover" class="detail-cover"><GalleryCover :image="page.cover" /></div>
+      <div v-if="page.cover" class="detail-cover"><GalleryCover :image="page.cover" :gallery-href="page.href" /></div>
       <div class="reading-actions detail-actions">
-        <ActionButton
-          v-if="galleryProgress"
-          variant="primary"
-          :href="galleryProgress.href"
-          @click="emit('navigate', $event, galleryProgress.href)"
-        >
-          从第 {{ galleryProgress.index }} 页开始阅读 <ArrowRight :size="17" aria-hidden="true" />
-        </ActionButton>
-        <ActionButton
-          v-if="galleryReadHref || galleryProgress"
-          :variant="galleryProgress ? 'secondary' : 'primary'"
-          :href="galleryReadHref"
-          @click="emit('startReading', $event)"
-        >
-          {{ galleryProgress ? "从头开始阅读" : "进入阅读" }} <ArrowRight :size="17" aria-hidden="true" />
-        </ActionButton>
-        <BookmarkButton :saved="savedForLater" :busy="bookmarksBusy" @toggle="emit('toggleBookmark', $event)" />
-        <GalleryFavoriteButton
-          v-if="page.favorite || page.favoriteNeedsRefresh"
-          :key="page.href"
-          :page="page"
-          :favorite="page.favorite"
-          :update-favorite="updateFavorite"
-        />
+        <div v-if="galleryReadHref || galleryProgress" class="detail-reading">
+          <Button
+            v-if="galleryProgress"
+            variant="primary"
+            :href="galleryProgress.href"
+            @click="emit('navigate', $event, galleryProgress.href)"
+          >
+            从第 {{ galleryProgress.index }} 页开始阅读 <ArrowRight :size="17" aria-hidden="true" />
+          </Button>
+          <Button
+            :variant="galleryProgress ? 'secondary' : 'primary'"
+            :href="galleryReadHref"
+            @click="emit('startReading', $event)"
+          >
+            {{ galleryProgress ? "从头开始阅读" : "进入阅读" }}
+            <ArrowRight :size="17" aria-hidden="true" />
+          </Button>
+        </div>
+        <div class="detail-tools">
+          <BookmarkButton :saved="savedForLater" :busy="bookmarksBusy" @toggle="emit('toggleBookmark', $event)" />
+          <BookCacheButton :gallery="page" placement="detail" />
+          <GalleryFavoriteButton
+            v-if="page.favorite || page.favoriteNeedsRefresh"
+            :key="page.href"
+            :page="page"
+            :favorite="page.favorite"
+            :update-favorite="updateFavorite"
+          />
+        </div>
+        <BookCacheProgress :href="page.href" />
       </div>
     </div>
     <dl v-if="galleryTagGroups.length" class="detail-tag-groups" aria-label="画廊标签">
@@ -187,10 +191,11 @@ const galleryTagGroups = computed(() => {
         <dt>{{ group.label }}</dt>
         <dd>
           <component
-            :is="tag.href ? 'a' : 'span'"
+            :is="tag.href ? Button : 'span'"
+            :appearance="tag.href ? 'compact' : undefined"
             v-for="tag in group.tags"
             :key="tag.key ?? tag.href ?? tag.label"
-            class="pill"
+            :class="{ pill: !tag.href }"
             :href="tag.href"
             :title="tag.key ?? tag.label"
             :aria-haspopup="tag.href && tag.searchTerm ? 'dialog' : undefined"
@@ -222,33 +227,12 @@ const galleryTagGroups = computed(() => {
       @navigate="(event, href) => emit('openCommentLink', event, href)"
     />
   </div>
-  <GalleryRows
+  <GalleryThumbnails
     v-if="page.thumbnails.length"
     :key="page.href"
-    v-slot="{ item: thumb, position }"
-    class="thumbnails"
-    group="thumbnails"
-    :aria-labelledby="thumbnailsHeading"
-    :items="page.thumbnails"
-    :estimate-row-size="estimateThumbnailRowSize"
-  >
-    <div
-      role="listitem"
-      :aria-posinset="position"
-      :aria-setsize="page.thumbnails.length"
-      :data-gallery-href="thumb.href"
-      :data-scroll-item="thumb.href"
-    >
-      <a
-        :href="thumb.href"
-        class="thumbnail"
-        :aria-label="'阅读第 ' + thumb.index + ' 页'"
-        @click="emit('navigate', $event, thumb.href)"
-      >
-        <ThumbnailTile :thumb="thumb" />
-        <span class="thumbnail-number block p-1 text-[12px] tabular-nums">{{ thumb.index }}</span>
-      </a>
-    </div>
-  </GalleryRows>
+    :page="page"
+    :heading="thumbnailsHeading"
+    @navigate="(event, href) => emit('navigate', event, href)"
+  />
   <p v-else class="empty">没有可用的页面缩略图。</p>
 </template>

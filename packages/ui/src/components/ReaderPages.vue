@@ -5,6 +5,8 @@ import type { ReaderVirtualizerProps } from "../composables/types/reader-virtual
 import { useReaderPreviews } from "../composables/useReaderPreviews";
 import { useReaderVirtualizer } from "../composables/useReaderVirtualizer";
 import { usePreferencesStore } from "../stores/preferences";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
 import ReaderFrameImage from "./ReaderFrameImage.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
@@ -144,10 +146,10 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
     class="reader-surface mx-auto block w-[min(100%,1000px)] overflow-visible bg-transparent"
     :class="{ 'fit-width': fitWidth }"
   >
-    <div v-if="loadPreviousFailure" class="reader-previous-error infinite-error" role="status">
+    <Message as="div" v-if="loadPreviousFailure" class="reader-previous-error infinite-error">
       <span>{{ loadPreviousFailure }}</span>
-      <button class="pill" type="button" :disabled="busy" @click="emit('retryPrevious')">重试加载前一张</button>
-    </div>
+      <Button appearance="compact" :disabled="busy" @click="emit('retryPrevious')" text="重试加载前一张" />
+    </Message>
     <div
       ref="framesElement"
       class="reader-frames relative"
@@ -222,23 +224,26 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
           aria-hidden="true"
         />
         <div v-if="broken && !loading" class="empty frame-error relative mx-4 mt-4 self-start">
-          <p role="status">{{ imageRetryErrors.get(frame.href) ?? "图片加载失败。" }}</p>
+          <Message :text="imageRetryErrors.get(frame.href) ?? '图片加载失败。'" />
           <div class="flex flex-wrap gap-x-2">
-            <button class="pill" type="button" @click="emit('retryImage', frame)">重试图片</button>
-            <button v-if="frame.originalHref" class="pill" type="button" @click="emit('loadOriginalImage', frame)">
-              加载原图
-            </button>
-            <a v-if="nativeLink" class="pill" :href="nativeLink(frame.href)">打开原站</a>
+            <Button appearance="compact" @click="emit('retryImage', frame)" text="重试图片" />
+            <Button
+              appearance="compact"
+              v-if="frame.originalHref"
+              @click="emit('loadOriginalImage', frame)"
+              text="加载原图"
+            />
+            <Button appearance="compact" v-if="nativeLink" :href="nativeLink(frame.href)" text="打开原站" />
           </div>
         </div>
-        <div
+        <Message
+          as="div"
           v-if="active && loading"
           class="pointer-events-none absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-surface text-ink shadow-sm"
-          role="status"
         >
           <LoadingSpinner :size="20" aria-hidden="true" />
           <span class="sr-only">正在加载第 {{ frame.index }} 页图片</span>
-        </div>
+        </Message>
         <span
           class="reader-page-label absolute right-2.5 bottom-2.5 rounded-md bg-[#101010d9] px-[7px] py-[3px] text-[11px] text-white tabular-nums"
           >{{ frame.index }}</span

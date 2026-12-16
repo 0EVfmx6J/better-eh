@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@better-eh/core": "workspace:*",
-    "es-toolkit": "catalog:"
+    "es-toolkit": "catalog:",
+    "idb": "catalog:"
   }
 }

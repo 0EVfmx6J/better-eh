@@ -1,5 +1,9 @@
 import type { OriginImageLoader, Storage, SyncFeatures } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
+import { createBookCache } from "./book-cache";
+import { createBookDatabase } from "./book-cache/database";
+import { createReadingCache } from "./book-cache/reading";
+import { createBookSync } from "./book-cache/sync";
 import { createSyncClient } from "./client";
 import { createImageCacheLoaders } from "./image-cache";
 import { createImageSync } from "./image-cache/sync";
@@ -73,12 +77,46 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
     connection && features.imageCache && images
       ? createImageSync(connection.endpoint, connection.pairingCode, images.rules.imageKey)
       : undefined;
+  const books = images && createBookDatabase(images.rules);
+  const loaders =
+    images &&
+    books &&
+    createImageCacheLoaders(images.loadOrigin, browser.location.hostname, images.rules, books, imageSync);
+  const sync =
+    connection && (pageSync || imageSync) && images && books && loaders
+      ? createBookSync(connection, books, loaders, images.rules)
+      : undefined;
+  const reading = images && books && loaders && createReadingCache(books, loaders, images.rules, sync);
   const storage: Storage = {
     searchHistory: createSearchHistory(browser, features.searchHistory ? client : undefined),
     readingLibrary: createReadingLibrary(browser, scope, client),
-    ...(images && createImageCacheLoaders(images.loadOrigin, browser.location.hostname, images.rules, imageSync)),
+    loadGalleryImage: reading?.loadGalleryImage,
+    loadReaderImage: reading?.loadReaderImage,
     createPageLoader(adapter, initialUrl, initialPage) {
-      return createPageLoader(adapter, initialUrl, initialPage, pageSync);
+      const loader = createPageLoader(adapter, initialUrl, initialPage, books, pageSync);
+      if (books && loaders && images && reading) {
+        if (initialPage.kind !== "rate-limited") {
+          reading.observe({ url: initialUrl, page: initialPage }, adapter);
+        }
+        return {
+          ...loader,
+          bookCache: createBookCache(
+            books,
+            loader,
+            loaders,
+            images.rules,
+            reading,
+            adapter.galleryThumbnailPageUrl,
+            sync,
+          ),
+          async load(href, signal, refresh) {
+            const entry = await loader.load(href, signal, refresh);
+            reading.observe(entry, adapter, refresh);
+            return entry;
+          },
+        };
+      }
+      return loader;
     },
   };
   return { ...storage, checkConnection: () => client?.checkConnection() };

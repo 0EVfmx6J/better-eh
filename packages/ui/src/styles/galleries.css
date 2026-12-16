@@ -70,31 +70,14 @@
   @apply overscroll-x-contain;
   -webkit-overflow-scrolling: touch;
 }
-.pill {
-  @apply inline-flex min-h-[36px] items-center justify-center gap-[6px];
-  padding: 6px 13px;
-  @apply whitespace-nowrap;
-  border: 1px solid var(--line);
-  @apply rounded-[9px] bg-surface text-[13px];
-}
-.pill:hover:not(:disabled) {
-  @apply border-muted;
-}
-.pill[aria-current="true"],
-.pill.action-button-primary {
-  @apply border-ink bg-ink text-surface;
-}
-.pill.action-button {
-  @apply min-h-[44px];
-  padding: 8px 12px;
-  @apply touch-manipulation font-semibold;
-}
-.pill.action-button-primary:hover {
-  @apply opacity-85;
-}
 
 .eh-app:has(.gallery-rows) {
   overflow-anchor: none;
+}
+.gallery-rows,
+.gallery-row {
+  /* 测量和定位虚拟行时，高度和位移需要立即生效。 */
+  @apply transition-none;
 }
 .gallery-rows {
   --gallery-fixed-columns: 0;
@@ -117,16 +100,6 @@
 .library-notice {
   @apply flex flex-wrap items-center justify-between gap-[8px];
 }
-.gallery-selection-bar {
-  @apply sticky;
-  top: calc(var(--masthead-height, 71px) + 8px);
-  @apply z-3 mt-[12px] flex flex-wrap items-center gap-[8px] p-[8px];
-  border: 1px solid var(--line);
-  @apply rounded-ui bg-surface;
-}
-.gallery-selection-bar > :is(.action-button-primary, .action-button-danger-subtle) {
-  @apply ms-auto;
-}
 .gallery-card {
   @apply relative flex min-w-0 flex-col;
   border: 1px solid var(--line);
@@ -141,25 +114,37 @@
   @apply border-muted;
 }
 .gallery-card.is-selected {
-  @apply border-ink;
-  box-shadow: 0 0 0 1px var(--ink);
+  border-color: var(--selection);
+  box-shadow: 0 0 0 1px var(--selection);
 }
 .card-selector {
-  @apply absolute;
-  inset: 0;
-  @apply z-1 p-[5px];
+  @apply absolute inset-0 z-1 cursor-pointer;
+  padding: 9px;
   border-radius: inherit;
-  @apply cursor-pointer;
-}
-.card-selector-box {
-  @apply grid h-[44px] w-[44px] place-items-center;
-  border: 1px solid var(--line);
-  @apply rounded-lg bg-surface;
 }
 .card-selector input {
-  @apply h-[20px] w-[20px];
-  accent-color: var(--ink);
-  cursor: inherit;
+  @apply block cursor-pointer;
+  appearance: none;
+  margin: 0;
+  width: 24px;
+  height: 24px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #17171947;
+  box-shadow: 0 1px 5px #0004;
+}
+.card-selector input:checked {
+  background: var(--selection);
+}
+.card-selector input:checked::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 11px;
+  margin: 3px auto 0;
+  transform: rotate(45deg);
+  border: solid white;
+  border-width: 0 2px 2px 0;
 }
 .card-quick-action {
   @apply absolute;
@@ -269,7 +254,7 @@
   @apply wrap-anywhere;
 }
 .posted {
-  @apply tabular-nums;
+  @apply block tabular-nums;
 }
 .list-view {
   --gallery-min-column-width: 360px;
@@ -361,7 +346,7 @@
   @apply border-muted bg-panel;
 }
 .tag-search-popover {
-  @apply fixed;
+  @apply fixed m-0 text-ink;
   inset: 0 auto auto 0;
   @apply z-11;
   inline-size: max-content;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowUp } from "@lucide/vue";
+import Button from "./base/Button.vue";
 
 defineOptions({ inheritAttrs: false });
 withDefaults(
@@ -29,16 +30,16 @@ withDefaults(
 
 <template>
   <Transition name="back-to-top">
-    <button
+    <Button
+      appearance="icon"
       v-if="visible"
       v-bind="$attrs"
-      class="icon-button back-to-top"
-      type="button"
-      :aria-label="label"
+      class="back-to-top"
+      :label="label"
       :title="title ?? label"
       :disabled="disabled"
-    >
-      <ArrowUp :size="21" aria-hidden="true" />
-    </button>
+      :icon="ArrowUp"
+      :icon-size="21"
+    />
   </Transition>
 </template>

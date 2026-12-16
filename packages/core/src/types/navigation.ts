@@ -1,3 +1,4 @@
+import type { BookCache } from "./book-cache";
 import type { GalleryComments, GalleryFavorite, GalleryPage } from "./gallery";
 import type { PageCacheGroup, SitePage } from "./site";
 import type { TagChange, TagsPage } from "./tags";
@@ -70,6 +71,8 @@ export interface PageCache {
  * 页面缓存管道和同源页面操作。
  */
 export interface PageLoader {
+  // 与站内导航共用页面加载队列的整本缓存。
+  bookCache?: BookCache;
   /**
    * 当前界面的页面缓存。
    */

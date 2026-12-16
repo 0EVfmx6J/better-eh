@@ -7,6 +7,8 @@ const props = defineProps<{
    * 原站封面图地址。
    */
   image: string;
+  // 仅详情页的封面计入画廊缓存。
+  galleryHref?: string;
   /**
    * 是否在卡片即将进入视口时才加载。
    */
@@ -17,6 +19,8 @@ const { source, loaded, failed } = useGalleryImage(
   () => props.image,
   cover,
   () => !props.lazy,
+  undefined,
+  () => props.galleryHref,
 );
 </script>
 

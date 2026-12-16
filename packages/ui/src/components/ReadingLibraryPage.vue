@@ -5,10 +5,10 @@ import type { ReadingGallery, ReadingLibraryRemoval } from "@better-eh/core";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import { librarySections } from "../utils/reading-library-route";
 import type { LibrarySection } from "../utils/types/reading-library-route";
-import ActionButton from "./ActionButton.vue";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import GalleryCardAction from "./GalleryCardAction.vue";
 import GalleryList from "./GalleryList.vue";
-import GalleryMoreButton from "./GalleryMoreButton.vue";
 
 const props = defineProps<{
   /**
@@ -88,6 +88,9 @@ function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): vo
 <template>
   <GalleryList
     v-model:selecting="selecting"
+    :desktop="desktop"
+    :open-action-href="openActionHref"
+    @open-actions="(event, item) => emit('openActions', event, item, section)"
     :title="librarySections[section]"
     :items="rows"
     :list-key="section"
@@ -97,42 +100,33 @@ function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): vo
     @apply-selection="removeSelected"
   >
     <template #controls>
-      <ActionButton
+      <Button
         v-if="section === 'later' && rows.length && !selecting"
         variant="primary"
         :disabled="loading || saving || startingReading"
         @click="emit('readAll')"
-      >
-        {{ startingReading ? "正在打开…" : "全部阅读" }}
-      </ActionButton>
+        :text="startingReading ? '正在打开…' : '全部阅读'"
+      />
     </template>
     <template #notice>
-      <div v-if="error" class="notice library-notice" role="status">
+      <Message as="div" v-if="error" variant="notice" class="library-notice">
         <p>{{ error }}</p>
-        <ActionButton :disabled="loading" @click="readingLibrary.readLibrary">重新读取</ActionButton>
-      </div>
+        <Button :disabled="loading" @click="readingLibrary.readLibrary" text="重新读取" />
+      </Message>
     </template>
     <template #empty>
-      <p v-if="loading" class="empty" role="status">正在读取阅读记录…</p>
+      <Message v-if="loading" class="empty" text="正在读取阅读记录…" />
       <p v-else-if="!error" class="empty">
         {{ section === "history" ? "浏览过的画廊会出现在这里。" : "可从画廊详情或阅读页添加稍后阅读。" }}
       </p>
     </template>
     <template #quickAction="{ item }">
       <GalleryCardAction
-        v-if="desktop"
         destructive
         :label="removalLabel"
         :title="item.title"
         :busy="loading || saving"
         @click="emit('remove', { type: removalType, href: item.href }, $event, item.title)"
-      />
-      <GalleryMoreButton
-        v-else
-        :title="item.title"
-        :expanded="openActionHref === item.href"
-        :busy="loading || saving"
-        @click="emit('openActions', $event, item, section)"
       />
     </template>
   </GalleryList>

@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { nativePageFlag, type PageLoader } from "@better-eh/core";
 import { pagePath } from "../routing/pagePath";
 import { readNavigationState } from "../utils/navigation-history";
+import { stopScrollMomentum } from "../utils/stop-scroll-momentum";
 import type { Page, QueuePosition } from "../utils/types/navigation-history";
 import type { createNavigationState } from "./createNavigationState";
 import type { createPaginationState } from "./createPaginationState";
@@ -221,8 +222,17 @@ export function useRouteNavigation(
     const { entry, restored, readerSnapshot } = loaded;
     const { nextQueue, reload, push } = plan;
     const readerQueue = entry.page.kind === "reader" ? nextQueue : undefined;
+    const scroll = viewport.value;
+    const openingGallery = push && entry.page.kind === "gallery";
+    // 列表和详情共用滚动容器，先停住触屏惯性，避免详情回顶后继续滚动。
+    if (openingGallery && scroll?.scrollTop && window.matchMedia("(any-pointer: coarse)").matches) {
+      await stopScrollMomentum(scroll);
+      if (signal.aborted || viewport.value !== scroll) {
+        return;
+      }
+    }
     if (!reload && !route.restoringReader.value) {
-      pageHistory.remember(route.currentUrl.value, route.page.value, viewport.value, source, captureSnapshot());
+      pageHistory.remember(route.currentUrl.value, route.page.value, scroll, source, captureSnapshot());
     }
     pageHistory.commit(entry.url, route.currentUrl.value, route.page.value.kind, readerQueue, push);
     route.restoringReader.value = Boolean(readerSnapshot);
@@ -315,7 +325,7 @@ export function useRouteNavigation(
     };
     onMounted(() => {
       const local = localPage(route.currentUrl.value);
-      if (local?.kind === "sync-settings") {
+      if (local?.kind === "sync-settings" || local?.kind === "books") {
         document.title = local.title + " · Better EH";
       }
       showPageEntrance();

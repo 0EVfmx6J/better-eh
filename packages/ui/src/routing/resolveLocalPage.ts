@@ -13,5 +13,8 @@ import type { Page } from "../utils/types/navigation-history";
  */
 export function resolveLocalPage(adapter: SiteAdapter, href: string): Page | undefined {
   const home = adapter.home(new URL(href));
+  if (href === new URL("#better-eh-books", home).href) {
+    return { kind: "books", title: "整本缓存" };
+  }
   return href === syncSettingsUrl(home) ? { kind: "sync-settings", title: "同步设置" } : libraryPage(href, home);
 }

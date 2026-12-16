@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp } from "@lucide/vue";
 import { useEventListener, useTimeoutFn } from "@vueuse/core";
-import { computed, nextTick, onScopeDispose, shallowReactive, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
 import type { ReadingGallery, Thumbnail } from "@better-eh/core";
+import { useThumbnailBatch } from "../composables/useThumbnailBatch";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
@@ -76,44 +79,27 @@ const previewPage = computed(() =>
   props.visible && !disabled.value && pointer.value !== undefined ? props.currentPage : undefined,
 );
 const progress = computed(() => (props.totalPages > 1 ? (props.currentPage - 1) / (props.totalPages - 1) : 0));
-const thumbnails = shallowReactive(new Map<number, Thumbnail | undefined>());
-const thumbnail = computed(() => (previewPage.value === undefined ? undefined : thumbnails.get(previewPage.value)));
+const { previews, load, cancel } = useThumbnailBatch((...args) => props.loadThumbnails(...args));
+const thumbnails = computed(() => previews.get(props.activeChapter));
+const thumbnail = computed(() =>
+  previewPage.value === undefined ? undefined : thumbnails.value?.get(previewPage.value),
+);
 const failedPage = shallowRef<number>();
 const { start: scheduleThumbnail, stop: stopThumbnail } = useTimeoutFn(loadThumbnail, 100, { immediate: false });
-let request: AbortController | undefined;
 
-async function loadThumbnail(): Promise<void> {
+function loadThumbnail(): void {
   const index = previewPage.value;
-  if (index === undefined || thumbnails.has(index) || failedPage.value === index || request) {
+  if (index === undefined || failedPage.value === index) {
     return;
   }
-  const controller = new AbortController();
-  request = controller;
-  try {
-    const items = await props.loadThumbnails(props.activeChapter, index, controller.signal);
-    if (controller.signal.aborted) {
-      return;
-    }
-    for (const item of items) {
-      if (item.image) {
-        thumbnails.set(item.index, item);
-      }
-    }
-    if (!thumbnails.has(index)) {
-      thumbnails.set(index, undefined);
-    }
-  } catch {
-    if (!controller.signal.aborted) {
+  void load(props.activeChapter, index, (success) => {
+    if (!success) {
       failedPage.value = index;
     }
-  } finally {
-    if (request === controller) {
-      request = undefined;
-      if (previewPage.value !== undefined && previewPage.value !== index) {
-        scheduleThumbnail();
-      }
+    if (previewPage.value !== undefined && previewPage.value !== index) {
+      scheduleThumbnail();
     }
-  }
+  });
 }
 
 function startDrag(event: PointerEvent): void {
@@ -154,15 +140,12 @@ watch(
   () => props.galleryHref,
   () => {
     stopDrag();
-    request?.abort();
-    request = undefined;
-    thumbnails.clear();
+    cancel();
+    previews.clear();
+    failedPage.value = undefined;
   },
 );
-onScopeDispose(() => {
-  stopDrag();
-  request?.abort();
-});
+onScopeDispose(stopDrag);
 
 async function toggleChapterList(): Promise<void> {
   chaptersOpen.value = !chaptersOpen.value;
@@ -187,10 +170,10 @@ async function selectReaderChapter(chapter: number): Promise<void> {
 
 <template>
   <div id="better-eh-reader-progress" class="reader-progress">
-    <div v-if="error" class="reader-progress-error" role="alert">
+    <Message as="div" type="error" v-if="error" class="reader-progress-error">
       <span>{{ error }}</span>
-      <button type="button" class="pill" @click="emit('retry')">重试</button>
-    </div>
+      <Button appearance="compact" @click="emit('retry')" text="重试" />
+    </Message>
     <section
       v-if="chapters"
       v-show="chaptersOpen"
@@ -201,27 +184,25 @@ async function selectReaderChapter(chapter: number): Promise<void> {
     >
       <header class="reader-chapters-header">
         <h2 id="better-eh-reader-chapters-title">章节</h2>
-        <button
-          class="icon-button"
-          type="button"
-          aria-label="收起章节列表"
+        <Button
+          appearance="icon"
+          label="收起章节列表"
           aria-controls="better-eh-reader-chapters"
           @click="toggleChapterList"
-        >
-          <ChevronDown :size="20" aria-hidden="true" />
-        </button>
+          :icon="ChevronDown"
+        />
       </header>
       <ol ref="chapterList" class="reader-chapter-list">
         <li v-for="(chapter, index) in chapters" :key="chapter.href">
-          <button
-            type="button"
+          <Button
+            appearance="plain"
             :aria-current="index === activeChapter ? 'true' : undefined"
             :disabled="pending"
             @click="selectReaderChapter(index)"
           >
             <span class="reader-chapter-number">{{ index + 1 }}</span>
             <span>{{ chapter.title }}</span>
-          </button>
+          </Button>
         </li>
       </ol>
     </section>
@@ -234,7 +215,7 @@ async function selectReaderChapter(chapter: number): Promise<void> {
         >
           <div class="grid h-[min(132px,28dvh)] place-items-center bg-panel text-muted">
             <ThumbnailTile v-if="thumbnail" :thumb="thumbnail" fill />
-            <span v-else-if="failedPage === previewPage || thumbnails.has(previewPage)" class="text-xs"
+            <span v-else-if="failedPage === previewPage || thumbnails?.has(previewPage)" class="text-xs"
               >暂无缩略图</span
             >
             <LoadingSpinner v-else :size="20" />
@@ -259,19 +240,16 @@ async function selectReaderChapter(chapter: number): Promise<void> {
       <output class="reader-count min-w-[58px] text-center font-[650] whitespace-nowrap tabular-nums"
         >{{ currentPage }} / {{ totalPages || "—" }} 页</output
       >
-      <button
+      <Button
+        appearance="icon"
         v-if="chapters"
         ref="chapterToggle"
-        type="button"
-        class="icon-button"
-        :aria-label="chaptersOpen ? '收起章节列表' : '展开章节列表'"
+        :label="chaptersOpen ? '收起章节列表' : '展开章节列表'"
         :aria-expanded="chaptersOpen"
         aria-controls="better-eh-reader-chapters"
         @click="toggleChapterList"
-      >
-        <ChevronDown v-if="chaptersOpen" :size="20" aria-hidden="true" />
-        <ChevronUp v-else :size="20" aria-hidden="true" />
-      </button>
+        :icon="chaptersOpen ? ChevronDown : ChevronUp"
+      />
     </div>
   </div>
 </template>

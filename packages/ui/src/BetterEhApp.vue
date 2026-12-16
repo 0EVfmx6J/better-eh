@@ -8,9 +8,12 @@ import AppNavigation from "./components/AppNavigation.vue";
 import AppPageContent from "./components/AppPageContent.vue";
 import AppReaderControls from "./components/AppReaderControls.vue";
 import BackToTopButton from "./components/BackToTopButton.vue";
+import Message from "./components/base/Message.vue";
 import InfiniteScroll from "./components/InfiniteScroll.vue";
 import LoadingSpinner from "./components/LoadingSpinner.vue";
+import NativeFrameNotice from "./components/NativeFrameNotice.vue";
 import PageLinks from "./components/PageLinks.vue";
+import type { FrameNotice } from "./components/types/native-frame";
 import type { SyncSettingsControls } from "./components/types/sync-settings";
 import { useAppRouting } from "./composables/useAppRouting";
 import { useAppScroll } from "./composables/useAppScroll";
@@ -18,6 +21,7 @@ import { useGalleryLibrary } from "./composables/useGalleryLibrary";
 import { useGallerySearch } from "./composables/useGallerySearch";
 import { useNavigation } from "./composables/useNavigation";
 import { useReader } from "./composables/useReader";
+import { useBookCacheStore } from "./stores/book-cache";
 import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
 import { useSearchHistoryStore } from "./stores/search-history";
@@ -50,6 +54,8 @@ const props = defineProps<{
    * 是否正在等待原站页面载入。
    */
   openingNative?: ShallowRef<boolean>;
+  // 嵌入原站失败后，供用户在新标签页打开的链接。
+  frameNotice?: ShallowRef<FrameNotice | undefined>;
   /**
    * 提供搜索历史和阅读库的存储适配器。
    */
@@ -93,6 +99,7 @@ const {
   retryLoadMore,
 } = navigation;
 const { theme, desktopNavigation } = storeToRefs(usePreferencesStore());
+useBookCacheStore().initialize(props.adapter, navigation.bookCache);
 const readingLibrary = useReadingLibraryStore();
 readingLibrary.initialize(props.storage.readingLibrary);
 const { bookmarksBusy } = storeToRefs(readingLibrary);
@@ -164,7 +171,7 @@ const routing = useAppRouting(
   activate,
   () => Boolean(props.syncSettings),
 );
-const { home, navigationItems, refreshFromTop } = routing;
+const { navigationItems, refreshFromTop } = routing;
 const libraryRefreshing = computed(
   () => page.value.kind === "library" && readingLibrary.sectionBusy(page.value.section),
 );
@@ -274,11 +281,11 @@ function activate(event: MouseEvent, url: string | undefined) {
         :desktop="desktopNavigation"
         :active="viewActive?.value !== false"
       />
-      <AppGalleryOverlays :gallery-search="gallerySearch" :library="galleryLibrary" :home="home" @navigate="activate" />
-      <div
+      <AppGalleryOverlays :gallery-search="gallerySearch" :library="galleryLibrary" @navigate="activate" />
+      <Message
+        as="div"
         v-if="openingNative?.value || pending"
         :class="!openingNative?.value && refreshing && pullOffset > 0 ? 'sr-only' : 'loading-note'"
-        role="status"
       >
         <LoadingSpinner :size="17" aria-hidden="true" />
         {{
@@ -292,9 +299,15 @@ function activate(event: MouseEvent, url: string | undefined) {
                   ? "正在刷新"
                   : "正在加载"
         }}
-      </div>
+      </Message>
     </template>
   </InfiniteScroll>
+  <NativeFrameNotice
+    v-if="frameNotice?.value"
+    :notice="frameNotice.value"
+    :viewport="app"
+    @dismiss="frameNotice.value = undefined"
+  />
   <!-- 在 iOS 上，点按正在惯性滚动的内容可能只会停住滚动，不会触发点击。 -->
   <BackToTopButton
     :visible="showBackToTop"

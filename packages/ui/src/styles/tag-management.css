@@ -3,9 +3,6 @@
   line-height: 1.15;
   letter-spacing: -0.04em;
 }
-.pill.tags-primary {
-  @apply border-ink bg-ink text-surface;
-}
 .tags-tools,
 .tags-bulk {
   @apply my-[16px];

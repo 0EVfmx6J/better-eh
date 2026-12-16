@@ -3,8 +3,8 @@ import { Heart } from "@lucide/vue";
 import { shallowRef } from "vue";
 import type { GalleryFavorite, GalleryPage } from "@better-eh/core";
 import { isPrimaryClick } from "../utils/is-primary-click";
-import ActionButton from "./ActionButton.vue";
-import LoadingSpinner from "./LoadingSpinner.vue";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 
 const props = defineProps<{
   /**
@@ -71,19 +71,18 @@ async function changeFavorite(event: MouseEvent): Promise<void> {
 </script>
 
 <template>
-  <ActionButton
+  <Button
     class="favorite-button"
     :href="favorite && 'href' in favorite ? favorite.href : undefined"
     :target="favorite && 'href' in favorite ? '_blank' : undefined"
     :rel="favorite && 'href' in favorite ? 'noopener' : undefined"
-    :disabled="busy && (!favorite || 'submit' in favorite) ? true : undefined"
-    :aria-busy="busy"
+    :loading="busy"
+    :icon-size="17"
     :title="favorite?.saved ? ('href' in favorite ? '管理收藏' : '取消收藏') : undefined"
     @click="changeFavorite"
   >
-    <LoadingSpinner v-if="busy" :size="17" aria-hidden="true" />
-    <Heart v-else :size="17" :fill="favorite?.saved ? 'currentColor' : 'none'" aria-hidden="true" />
+    <Heart v-if="!busy" :size="17" :fill="favorite?.saved ? 'currentColor' : 'none'" aria-hidden="true" />
     {{ !favorite ? "查看收藏状态" : favorite.saved ? ("href" in favorite ? "已收藏" : "取消收藏") : "加入收藏" }}
-  </ActionButton>
-  <p v-if="message" class="col-span-full basis-full text-[13px] text-muted" role="status">{{ message }}</p>
+  </Button>
+  <Message v-if="message" class="col-span-full basis-full text-[13px] text-muted" :text="message" />
 </template>

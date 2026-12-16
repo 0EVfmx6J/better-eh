@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, shallowReactive, watch, type Ref } from "vue";
 import type { ReaderFrame } from "@better-eh/core";
+import { useBookCacheStore } from "../stores/book-cache";
 import { usePageCacheStore } from "../stores/page-cache";
 
 /**
@@ -18,6 +19,7 @@ export function useReaderImages<T extends ReaderFrame>(
   viewActive?: Readonly<Ref<boolean>>,
 ) {
   const cache = usePageCacheStore();
+  const books = useBookCacheStore();
   const brokenImages = shallowReactive(new Set<string>());
   const imageRetryErrors = shallowReactive(new Map<string, string>());
   const requests = shallowReactive(new Map<string, AbortController>());
@@ -71,6 +73,7 @@ export function useReaderImages<T extends ReaderFrame>(
       return;
     }
     brokenImages.add(href);
+    books.readerFailed(href);
   }
 
   function rememberImage(

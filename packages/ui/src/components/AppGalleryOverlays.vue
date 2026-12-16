@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Bookmark, Check, Tag } from "@lucide/vue";
+import { Bookmark, Tag } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { useGalleryLibrary } from "../composables/useGalleryLibrary";
 import type { useGallerySearch } from "../composables/useGallerySearch";
+import { useMessageStore } from "../stores/message";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import { useTagDirectoryStore } from "../stores/tag-directory";
-import { libraryUrl } from "../utils/reading-library-route";
+import Message from "./base/Message.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
 import GalleryActionSheet from "./GalleryActionSheet.vue";
 import TagSearchPopover from "./TagSearchPopover.vue";
@@ -35,14 +36,7 @@ const props = defineProps<{
     | "confirmRemoval"
     | "bookmarkFlightElement"
     | "bookmarkNoticeDestination"
-    | "libraryNotice"
-    | "stopLibraryNotice"
-    | "startLibraryNotice"
   >;
-  /**
-   * 当前站点首页，用于生成稍后阅读链接。
-   */
-  home: string;
 }>();
 const emit = defineEmits<{
   /**
@@ -61,12 +55,11 @@ const {
   removalError,
   closeRemoval,
   confirmRemoval,
-  libraryNotice,
-  stopLibraryNotice,
-  startLibraryNotice,
 } = props.library;
 const { savingLibrary, bookmarksBusy } = storeToRefs(useReadingLibraryStore());
 const tags = useTagDirectoryStore();
+const messages = useMessageStore();
+const { current } = storeToRefs(messages);
 </script>
 
 <template>
@@ -85,7 +78,7 @@ const tags = useTagDirectoryStore();
     <GalleryActionSheet
       v-if="cardActionSheet"
       :ref="library.cardActionDialog"
-      :title="cardActionSheet.gallery.title"
+      :gallery="cardActionSheet.gallery"
       :busy="bookmarksBusy"
       :removal-section="cardRemovalSection"
       @close="closeCardActionSheet"
@@ -104,20 +97,24 @@ const tags = useTagDirectoryStore();
   <span :ref="library.bookmarkFlightElement" class="icon-flight" aria-hidden="true">
     <Bookmark :size="17" />
   </span>
-  <Transition name="bookmark-notice">
-    <div v-if="libraryNotice" class="bookmark-notice" @focusin="stopLibraryNotice" @focusout="startLibraryNotice">
-      <p role="status">
-        <Check v-if="!libraryNotice.failed" :size="18" aria-hidden="true" />
-        {{ libraryNotice.text }}
-      </p>
-      <a
-        v-if="libraryNotice.saved"
-        :ref="library.bookmarkNoticeDestination"
-        :href="libraryUrl(home, 'later')"
-        @click="emit('navigate', $event, libraryUrl(home, 'later'))"
-      >
-        去看看
-      </a>
-    </div>
+  <Transition name="message-toast">
+    <Message
+      v-if="current"
+      variant="toast"
+      :type="current.type"
+      :text="current.text"
+      @focusin="messages.pause()"
+      @focusout="messages.resume()"
+    >
+      <template v-if="current.action" #action>
+        <a
+          :ref="library.bookmarkNoticeDestination"
+          :href="current.action.href"
+          @click="emit('navigate', $event, current.action.href)"
+        >
+          {{ current.action.label }}
+        </a>
+      </template>
+    </Message>
   </Transition>
 </template>

@@ -1,0 +1,53 @@
+.pill {
+  @apply inline-flex min-h-[36px] items-center justify-center gap-[6px];
+  padding: 6px 13px;
+  @apply whitespace-nowrap;
+  border: 1px solid var(--line);
+  @apply rounded-[9px] bg-surface text-[13px];
+}
+.pill:hover:not(:disabled, [aria-disabled="true"]) {
+  @apply border-muted;
+}
+.pill[aria-current="true"],
+.pill.action-button-primary {
+  @apply border-ink bg-ink text-surface;
+}
+.pill.action-button {
+  @apply min-h-[44px];
+  padding: 8px 12px;
+  @apply touch-manipulation font-semibold;
+}
+.pill.action-button-primary:hover:not(:disabled, [aria-disabled="true"]) {
+  @apply opacity-85;
+}
+
+.icon-button {
+  @apply inline-grid h-[44px] w-[44px] flex-none place-items-center rounded-[9px];
+}
+.icon-button:hover:not(:disabled, [aria-disabled="true"]) {
+  @apply bg-panel;
+}
+
+.action-button-danger {
+  --delete-bg: var(--danger-bg);
+  --delete-text: var(--danger-text);
+  --delete-hover: var(--danger-hover);
+}
+.action-button-danger-subtle {
+  --delete-bg: var(--danger-subtle-bg);
+  --delete-text: var(--danger-subtle-text);
+  --delete-hover: var(--danger-subtle-hover);
+}
+.eh-app :is(button, a):is(.action-button-danger, .action-button-danger-subtle) {
+  border-color: var(--delete-bg);
+  background: var(--delete-bg);
+  color: var(--delete-text);
+}
+.eh-app
+  :is(button, a):is(.action-button-danger, .action-button-danger-subtle):is(:hover, :active):not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  border-color: var(--delete-hover);
+  background: var(--delete-hover);
+}

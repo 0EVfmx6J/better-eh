@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { shallowRef, watch } from "vue";
+import { watch } from "vue";
 import type { ReaderFrame, ReaderImageLoader } from "@better-eh/core";
+import { useCachedImage } from "../composables/useCachedImage";
 
 defineOptions({ inheritAttrs: false });
 
@@ -25,59 +26,24 @@ const emit = defineEmits<{
   error: [event: Event];
 }>();
 
-const source = shallowRef("");
-const showPreview = shallowRef(false);
-let cacheImage: (() => void) | undefined;
+const { source, unavailable, showPreview, load, loaded, failed } = useCachedImage();
 watch(
   [() => props.frame.href, () => props.frame.image, () => props.frame.originalHref, () => props.loadImage],
-  (_, __, onCleanup) => {
+  () => {
     const { frame, loadImage } = props;
-    cacheImage = undefined;
-    showPreview.value = !loadImage;
-    if (!loadImage) {
-      source.value = frame.image;
-      return;
-    }
-    source.value = "";
-    const request = new AbortController();
-    let objectUrl: string | undefined;
-    onCleanup(() => {
-      request.abort();
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
-    });
-    void loadImage(frame, request.signal, () => {
-      showPreview.value = true;
-    })
-      .catch(() => undefined)
-      .then((result) => {
-        if (request.signal.aborted) {
-          return;
-        }
-        objectUrl = result && URL.createObjectURL(result.image);
-        cacheImage = result?.cache;
-        if (!objectUrl) {
-          showPreview.value = true;
-        }
-        source.value = objectUrl ?? frame.image;
-      });
+    return load(frame.image, loadImage && ((signal, onOrigin) => loadImage(frame, signal, onOrigin)));
   },
   { immediate: true },
 );
 
 function imageLoaded(event: Event): void {
-  cacheImage?.();
-  cacheImage = undefined;
+  loaded();
   emit("load", event);
 }
 
 function imageFailed(event: Event): void {
-  cacheImage = undefined;
-  if (source.value !== props.frame.image) {
-    showPreview.value = true;
-    source.value = props.frame.image;
-  } else {
+  failed();
+  if (unavailable.value) {
     emit("error", event);
   }
 }

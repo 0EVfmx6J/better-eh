@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Bookmark, Cable, Cloud, CloudOff, FileText, History, Image, MapPin, Search } from "@lucide/vue";
 import { computed, onMounted, ref, useId, useTemplateRef } from "vue";
-import ActionButton from "./ActionButton.vue";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
-import LoadingSpinner from "./LoadingSpinner.vue";
 import type { SyncSettingsControls } from "./types/sync-settings";
 
 const props = defineProps<{
@@ -15,8 +15,23 @@ const props = defineProps<{
 
 const id = useId();
 const title = useTemplateRef("title");
-const server = ref(props.settings?.server ?? "");
-const pairingCode = ref("");
+const connection = ref({ server: props.settings?.server ?? "", pairing: "" });
+const serverChanged = computed(() => connection.value.server.trim() !== (props.settings?.server ?? ""));
+const fields = computed(
+  () =>
+    [
+      { key: "server", label: "同步服务地址", type: "url", placeholder: "https://sync.example.com", help: undefined },
+      {
+        key: "pairing",
+        label: "配对码",
+        type: "password",
+        placeholder: props.settings?.server && !serverChanged.value ? "已保存配对码" : "粘贴服务端导出的配对码",
+        help: props.settings?.server
+          ? "使用原服务可留空，更换服务请填写新配对码。"
+          : "在自己的其他设备上使用相同的地址和配对码。",
+      },
+    ] as const,
+);
 const enabled = ref(props.settings?.enabled ?? false);
 const features = ref(props.settings && { ...props.settings.features });
 const active = computed(() => props.settings?.enabled && Object.values(props.settings.features).some(Boolean));
@@ -28,36 +43,56 @@ const switches = [
   { key: "imageCache", label: "图片缓存", icon: Image },
   { key: "pageCache", label: "页面缓存", icon: FileText },
 ] as const;
-const busy = ref<"check" | "save" | "disconnect">();
+const changedFields = computed(() => {
+  const settings = props.settings;
+  const selected = features.value;
+  if (!settings || !selected) {
+    return [];
+  }
+  const changes: string[] = [];
+  if (serverChanged.value) {
+    changes.push("服务地址");
+  }
+  if (connection.value.pairing.trim()) {
+    changes.push("配对码");
+  }
+  if (enabled.value !== settings.enabled || switches.some(({ key }) => selected[key] !== settings.features[key])) {
+    changes.push("同步选项");
+  }
+  return changes;
+});
+type Action = "check" | "save" | "disconnect";
+const busy = ref<Action>();
 const checkingSucceeded = ref(false);
-const error = ref("");
+const errors = ref<Partial<Record<Action, string>>>({});
 const confirmDisconnect = ref(false);
 
 onMounted(() => title.value?.focus({ preventScroll: true }));
 
 function resetFeedback(): void {
   checkingSucceeded.value = false;
-  error.value = "";
+  errors.value = {};
 }
 
-async function run(action: NonNullable<typeof busy.value>): Promise<void> {
+async function run(action: Action): Promise<void> {
   const settings = props.settings;
   if (!settings || busy.value) {
     return;
   }
+  const { server, pairing } = connection.value;
   resetFeedback();
   busy.value = action;
   try {
     if (action === "disconnect") {
       await settings.disconnect();
     } else if (action === "check") {
-      await settings.check(server.value, pairingCode.value);
+      await settings.check(server, pairing);
       checkingSucceeded.value = true;
     } else if (features.value) {
-      await settings.save(server.value, pairingCode.value, enabled.value, features.value);
+      await settings.save(server, pairing, enabled.value, { ...features.value });
     }
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "操作失败，请重试。";
+    errors.value[action] = cause instanceof Error ? cause.message : "操作失败，请重试。";
   } finally {
     busy.value = undefined;
   }
@@ -73,114 +108,104 @@ function changeDisconnectConfirmation(show: boolean): void {
   <section class="sync-settings" :aria-labelledby="id + '-title'">
     <header class="sync-heading">
       <h1 :id="id + '-title'" ref="title" tabindex="-1">同步设置</h1>
-      <p>在自己的设备之间同步 Better EH 数据。</p>
     </header>
 
-    <div class="sync-layout">
-      <div class="sync-main">
-        <div class="sync-state" :class="{ 'sync-state-enabled': active }">
-          <span class="sync-state-icon">
-            <Cloud v-if="active" :size="22" aria-hidden="true" />
-            <CloudOff v-else :size="22" aria-hidden="true" />
-          </span>
-          <div class="min-w-0">
-            <h2>{{ active ? "同步已启用" : settings?.server ? "同步已暂停" : "仅使用本地存储" }}</h2>
-            <p v-if="settings?.server" class="sync-active-server">{{ settings.server }}</p>
-            <p v-else>连接同步服务后，其他设备也能访问同步记录。</p>
-          </div>
+    <form class="sync-layout" novalidate @submit.prevent="run('save')" @input="resetFeedback">
+      <div class="sync-state" :class="{ 'sync-state-enabled': active }">
+        <span class="sync-state-icon">
+          <component :is="active ? Cloud : CloudOff" :size="22" aria-hidden="true" />
+        </span>
+        <div class="min-w-0 grow">
+          <h2>{{ active ? "同步已启用" : settings?.server ? "同步已暂停" : "仅使用本地存储" }}</h2>
+          <p v-if="settings?.server" class="sync-active-server">{{ settings.server }}</p>
+          <p v-else>连接同步服务后，其他设备也能访问同步记录。</p>
         </div>
-
-        <form
-          v-if="settings"
-          :id="id + '-form'"
-          class="sync-form"
-          novalidate
-          @submit.prevent="run('save')"
-          @input="resetFeedback"
-        >
-          <div class="sync-field">
-            <label :for="id + '-server'">同步服务地址</label>
-            <input
-              :id="id + '-server'"
-              v-model="server"
-              type="url"
-              inputmode="url"
-              placeholder="https://sync.example.com"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              required
-              :disabled="Boolean(busy)"
-            />
-          </div>
-          <div class="sync-field">
-            <label :for="id + '-pairing'">配对码</label>
-            <input
-              :id="id + '-pairing'"
-              v-model="pairingCode"
-              type="password"
-              :placeholder="settings.server ? '已保存配对码' : '粘贴服务端导出的配对码'"
-              :aria-describedby="id + '-pairing-help'"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              :disabled="Boolean(busy)"
-            />
-            <p :id="id + '-pairing-help'">
-              {{
-                settings.server
-                  ? "服务地址相同时，留空会继续使用已保存的配对码。"
-                  : "在自己的其他设备上使用相同的地址和配对码。"
-              }}
-            </p>
-          </div>
-
-          <div class="sync-actions">
-            <ActionButton type="submit" variant="primary" :disabled="Boolean(busy)">
-              <LoadingSpinner v-if="busy === 'save'" :size="16" aria-hidden="true" />
-              {{ busy === "save" ? "正在保存…" : "保存设置" }}
-            </ActionButton>
-            <ActionButton :disabled="Boolean(busy)" @click="run('check')">
-              <LoadingSpinner v-if="busy === 'check'" :size="16" aria-hidden="true" />
-              <Cable v-else :size="16" aria-hidden="true" />
-              {{ busy === "check" ? "正在测试…" : "测试连接" }}
-            </ActionButton>
-          </div>
-          <p v-if="checkingSucceeded" class="sync-feedback sync-feedback-success" role="status">连接测试成功。</p>
-          <p v-if="error && !confirmDisconnect" class="sync-feedback sync-feedback-error" role="alert">{{ error }}</p>
-        </form>
-        <p v-else class="sync-unavailable">当前脚本管理器无法保存同步设置。</p>
-
-        <div v-if="settings?.server" class="sync-disconnect">
-          <ActionButton variant="danger-subtle" :disabled="Boolean(busy)" @click="changeDisconnectConfirmation(true)">
-            断开同步
-          </ActionButton>
-        </div>
+        <Button
+          v-if="settings?.server"
+          variant="danger-subtle"
+          :disabled="Boolean(busy)"
+          @click="changeDisconnectConfirmation(true)"
+          text="断开同步"
+        />
       </div>
 
-      <section v-if="features" class="sync-scope" :aria-labelledby="id + '-scope'" @input="resetFeedback">
-        <h2 :id="id + '-scope'">同步内容</h2>
-        <label class="sync-switch-row sync-switch-master">
-          <span>启用同步</span>
-          <input
-            v-model="enabled"
-            :form="id + '-form'"
-            class="sync-switch"
-            type="checkbox"
-            role="switch"
+      <template v-if="settings && features">
+        <section class="sync-main" :aria-labelledby="id + '-connection'">
+          <h2 :id="id + '-connection'">服务器连接</h2>
+          <div v-for="field in fields" :key="field.key" class="sync-field">
+            <label :for="id + '-' + field.key">{{ field.label }}</label>
+            <input
+              :id="id + '-' + field.key"
+              v-model="connection[field.key]"
+              :type="field.type"
+              :inputmode="field.type === 'url' ? 'url' : undefined"
+              :placeholder="field.placeholder"
+              :aria-describedby="field.help ? id + '-pairing-help' : undefined"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              :required="field.type === 'url'"
+              :disabled="Boolean(busy)"
+            />
+            <p v-if="field.help" :id="id + '-pairing-help'">{{ field.help }}</p>
+          </div>
+
+          <Button
+            class="justify-self-start"
+            :icon="Cable"
+            :loading="busy === 'check'"
+            :icon-size="16"
             :disabled="Boolean(busy)"
+            @click="run('check')"
+            :text="busy === 'check' ? '正在测试…' : '测试连接'"
           />
-        </label>
-        <fieldset class="sync-feature-list" :disabled="!enabled || Boolean(busy)" :aria-label="'单项同步和缓存开关'">
-          <label v-for="{ key, label, icon } in switches" :key="key" class="sync-switch-row">
-            <component :is="icon" :size="17" aria-hidden="true" />
-            <span>{{ label }}</span>
-            <input v-model="features[key]" :form="id + '-form'" class="sync-switch" type="checkbox" role="switch" />
+          <Message
+            type="success"
+            v-if="checkingSucceeded"
+            class="sync-feedback sync-feedback-success"
+            text="连接测试成功。"
+          />
+          <Message type="error" v-if="errors.check" class="sync-feedback sync-feedback-error" :text="errors.check" />
+        </section>
+
+        <section class="sync-scope" :aria-labelledby="id + '-scope'">
+          <h2 :id="id + '-scope'">同步内容</h2>
+          <label class="sync-switch-row sync-switch-master">
+            <span>启用同步</span>
+            <input v-model="enabled" class="sync-switch" type="checkbox" role="switch" :disabled="Boolean(busy)" />
           </label>
-        </fieldset>
-        <p>开关仅作用于这台设备，保存后生效。</p>
-      </section>
-    </div>
+          <fieldset class="sync-feature-list" :disabled="!enabled || Boolean(busy)" aria-label="单项同步和缓存开关">
+            <label v-for="{ key, label, icon } in switches" :key="key" class="sync-switch-row">
+              <component :is="icon" :size="17" aria-hidden="true" />
+              <span>{{ label }}</span>
+              <input v-model="features[key]" class="sync-switch" type="checkbox" role="switch" />
+            </label>
+          </fieldset>
+        </section>
+
+        <footer class="sync-save">
+          <Message
+            v-if="errors.save"
+            as="div"
+            type="error"
+            class="sync-feedback sync-feedback-error"
+            :text="errors.save"
+          />
+          <p v-else role="status" :class="{ 'sync-changed': changedFields.length }">
+            {{ changedFields.length ? changedFields.join("、") + "尚未保存" : "连接信息和同步选项将一起保存到本机。" }}
+          </p>
+          <Button
+            type="submit"
+            variant="primary"
+            :disabled="Boolean(busy)"
+            :loading="busy === 'save'"
+            :icon-size="16"
+            :text="busy === 'save' ? '正在保存…' : '保存全部设置'"
+          />
+        </footer>
+      </template>
+      <p v-else class="sync-unavailable">当前脚本管理器无法保存同步设置。</p>
+    </form>
 
     <ConfirmationDialog
       v-if="confirmDisconnect"
@@ -188,7 +213,7 @@ function changeDisconnectConfirmation(show: boolean): void {
       message="这台设备会切回本地存储，服务器上的同步记录会继续保留。"
       confirm-label="断开同步"
       :busy="busy === 'disconnect'"
-      :error="error"
+      :error="errors.disconnect ?? ''"
       @cancel="changeDisconnectConfirmation(false)"
       @confirm="run('disconnect')"
     />

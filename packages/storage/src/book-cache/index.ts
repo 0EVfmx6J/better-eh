@@ -1,0 +1,389 @@
+import type { BookCache, BookProgress, CachedPage, PageLoader, SiteAdapter, Thumbnail } from "@better-eh/core";
+import type { CacheRules } from "@better-eh/core/cache";
+import type { createImageCacheLoaders } from "../image-cache";
+import { pageSnapshot } from "../page-cache";
+import { SiteAccessError } from "../page-cache/origin";
+import type { BookAsset } from "../types/book-cache";
+import type { createBookDatabase } from "./database";
+import { bookAssets } from "./inventory";
+import type { createReadingCache } from "./reading";
+import type { createBookSync } from "./sync";
+
+type Database = ReturnType<typeof createBookDatabase>;
+type Images = ReturnType<typeof createImageCacheLoaders>;
+type ImageResult = Awaited<ReturnType<Images["loadReaderImage"]>>;
+
+// 仅在获取单个资源时容错。取消、站点访问限制和数据库异常仍交给任务处理。
+async function loadResource<T>(signal: AbortSignal, load: () => Promise<T>) {
+  signal.throwIfAborted();
+  try {
+    return await load();
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof SiteAccessError) {
+      throw error;
+    }
+    return undefined;
+  }
+}
+
+async function loadImage(signal: AbortSignal, load: () => Promise<ImageResult>) {
+  return loadResource(signal, async () => {
+    const result = await load();
+    signal.throwIfAborted();
+    if (!result) {
+      return;
+    }
+    const image = new Image();
+    const url = URL.createObjectURL(result.image);
+    try {
+      image.src = url;
+      await image.decode();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    signal.throwIfAborted();
+    result.cache?.();
+    return result;
+  });
+}
+
+function createTask(
+  db: Database,
+  loader: PageLoader,
+  images: Images,
+  rules: CacheRules,
+  progress: BookProgress,
+  resuming: boolean,
+  signal: AbortSignal,
+  publish: Parameters<BookCache["save"]>[2],
+) {
+  let current = progress;
+  let activePage: number | undefined;
+  function report(value: BookProgress) {
+    current = value;
+    publish(value, undefined, activePage);
+  }
+
+  const gallery = { ...progress.gallery };
+  const address = rules.address(gallery.href);
+  const thumbnails: Thumbnail[] = [];
+  let retryDetail = resuming;
+  let retryReader = resuming;
+  const thumbnailKeys = new Map<number, string>();
+
+  function checkAddress(href: string, index?: number) {
+    const target = rules.address(href);
+    if (
+      !target ||
+      target.site !== location.hostname ||
+      target.galleryId !== address?.galleryId ||
+      target.page !== index
+    ) {
+      throw new Error("画廊地址或页码不匹配，请刷新后重试。");
+    }
+    return target;
+  }
+
+  async function saveImage(asset: BookAsset | undefined, image: NonNullable<ImageResult>) {
+    if (asset?.key !== image.key) {
+      throw new Error("图片与画廊清单不匹配。");
+    }
+    signal.throwIfAborted();
+    const value = await db.saveImage(gallery.href, asset, image.image);
+    if (!value) {
+      throw new Error("本机缓存已被删除。");
+    }
+    report(value);
+  }
+
+  async function detailEntry(href: string, batch: number, selected?: ReadonlySet<number>) {
+    const saved = await db.getPage(gallery.href, href);
+    const refresh =
+      saved?.page.kind === "gallery" &&
+      saved.page.thumbnails.some((thumb) => !thumb.image && (!selected || selected.has(thumb.index)));
+    if (saved && !refresh) {
+      return { entry: saved, refresh, saved: true };
+    }
+    const load = async () => pageSnapshot(await loader.load(href, signal, refresh || retryDetail));
+    // 选页跨批次时，某一批请求失败只影响该批的目标页。
+    const fetched = selected && (batch > 1 || saved) ? await loadResource(signal, load) : await load();
+    retryDetail = false;
+    return { entry: fetched ?? saved, refresh, saved: !fetched };
+  }
+
+  async function readDetail(href: string, batch: number, selected?: ReadonlySet<number>) {
+    const { entry, refresh, saved } = await detailEntry(href, batch, selected);
+    if (!entry && selected && batch > 1) {
+      return;
+    }
+    if (entry?.page.kind !== "gallery" || checkAddress(entry.url).batch !== batch) {
+      throw new Error(`无法读取第 ${batch} 批详情。`);
+    }
+    const { page } = entry;
+    if (batch === 1) {
+      gallery.title = page.title;
+      gallery.pages = page.pages || gallery.pages;
+      gallery.cover = page.cover ?? gallery.cover;
+    }
+    if (!page.thumbnails.length) {
+      throw new Error(`第 ${batch} 批详情缺少缩略图。`);
+    }
+    for (const thumb of page.thumbnails) {
+      if (selected && !selected.has(thumb.index)) {
+        continue;
+      }
+      const index = selected ? thumb.index : thumbnails.length + 1;
+      checkAddress(thumb.href, index);
+      if (thumb.index !== index) {
+        throw new Error(`第 ${index} 页缩略图缺失。`);
+      }
+      thumbnails.push(thumb);
+    }
+    if (page.next && checkAddress(page.next).batch !== batch + 1) {
+      throw new Error("缩略图分页不连续。");
+    }
+    if (!selected && !page.next && gallery.pages && thumbnails.length !== gallery.pages) {
+      throw new Error(`只找到 ${thumbnails.length} 张缩略图，画廊共 ${gallery.pages} 页。`);
+    }
+    if (!selected && !page.next) {
+      gallery.pages = thumbnails.length;
+    }
+    signal.throwIfAborted();
+    if (!saved) {
+      report(await db.savePage(gallery, entry, refresh));
+    }
+    await saveGalleryImages(entry, batch, selected);
+    return page;
+  }
+
+  async function saveGalleryImages(entry: CachedPage, batch: number, selected?: ReadonlySet<number>) {
+    const assets = await bookAssets(entry, images, selected);
+    for (const asset of assets.values()) {
+      signal.throwIfAborted();
+      for (const index of asset.indexes ?? []) {
+        thumbnailKeys.set(index, asset.key);
+      }
+      if ((asset.counter === "cover" && batch !== 1) || (await db.hasImage(gallery.href, asset.key))) {
+        continue;
+      }
+      const image = await loadImage(signal, () =>
+        images.loadGalleryImage(asset.source, signal, asset.resource.pageHref),
+      );
+      if (image) {
+        await saveImage(asset, image);
+      } else if (asset.indexes) {
+        const failed = selected ? asset.indexes.filter((index) => selected.has(index)) : asset.indexes;
+        report(await db.skip(gallery.href, "thumbnails", failed, asset.key));
+      }
+    }
+  }
+
+  async function readReader(thumb: Thumbnail, refresh: boolean) {
+    const { href, index } = thumb;
+    const saved = refresh ? undefined : await db.getPage(gallery.href, href);
+    const reload = refresh || retryReader;
+    if (!saved) {
+      retryReader = false;
+    }
+    const result = await loadResource(signal, async () => {
+      const entry = saved ?? pageSnapshot(await loader.load(href, signal, reload));
+      if (entry?.page.kind !== "reader" || entry.page.index !== index) {
+        return;
+      }
+      checkAddress(entry.url, index);
+      const page = entry.page;
+      if (page.total && page.total !== gallery.pages) {
+        return;
+      }
+      const frame = page.frames?.find((item) => item.index === index) ?? { href, index, image: page.image };
+      checkAddress(frame.href, index);
+      return { frame, entry, saved };
+    });
+    signal.throwIfAborted();
+    if (result && !saved) {
+      report(await db.savePage(gallery, result.entry, refresh));
+    }
+    return result;
+  }
+
+  async function saveReader(thumb: Thumbnail) {
+    const reader = await readReader(thumb, false);
+    if (!reader) {
+      return false;
+    }
+    const { frame, entry, saved } = reader;
+    const asset = (await bookAssets(entry, images)).get(images.readerResource(frame.href).key);
+    if (asset && (await db.hasImage(gallery.href, asset.key))) {
+      return true;
+    }
+    let image = await loadImage(signal, () => images.loadReaderImage(frame, signal));
+    if (!image && saved) {
+      // 断点续传时旧的临时图址可能已失效，重新解析这一页再尝试一次。
+      const fresh = await readReader(thumb, true);
+      if (fresh) {
+        image = await loadImage(signal, () => images.loadReaderImage({ ...fresh.frame, recovering: true }, signal));
+      }
+    }
+    if (image) {
+      await saveImage(asset, image);
+    }
+    return Boolean(image);
+  }
+
+  async function cacheReader(thumb: Thumbnail) {
+    signal.throwIfAborted();
+    activePage = thumb.index;
+    report(current);
+    if (!(await saveReader(thumb))) {
+      signal.throwIfAborted();
+      report(await db.skip(gallery.href, "pages", [thumb.index], images.readerResource(thumb.href).key));
+    }
+  }
+
+  async function saveSelected(selected: ReadonlySet<number>, batchUrl: SiteAdapter["galleryThumbnailPageUrl"]) {
+    activePage = selected.values().next().value;
+    report(current);
+    // 与阅读器一样，用首批的实际数量定位指定页，跳过中间无关的详情批次。
+    const first = await readDetail(gallery.href, 1, selected);
+    const size = first?.thumbnails.at(-1)?.index;
+    if (!size || first?.thumbnails[0]?.index !== 1) {
+      throw new Error("无法定位画廊页码，请刷新详情后重试。");
+    }
+    const batches = new Set<number>();
+    for (const index of selected) {
+      if (!Number.isSafeInteger(index) || index < 1 || (gallery.pages && index > gallery.pages)) {
+        throw new Error("指定页码超出画廊范围。");
+      }
+      if (batchUrl && index > size) {
+        batches.add(Math.floor((index - 1) / size));
+      }
+    }
+    if (batchUrl) {
+      for (const batch of batches) {
+        signal.throwIfAborted();
+        await readDetail(batchUrl(new URL(gallery.href), batch), batch + 1, selected);
+      }
+    }
+    const byIndex = new Map(thumbnails.map((thumb) => [thumb.index, thumb]));
+    for (const index of selected) {
+      signal.throwIfAborted();
+      const thumb = byIndex.get(index);
+      if (!thumb) {
+        report(await db.skip(gallery.href, "pages", [index]));
+        continue;
+      }
+      if (!thumbnailKeys.has(index)) {
+        report(await db.skip(gallery.href, "thumbnails", [index]));
+      }
+      await cacheReader(thumb);
+    }
+    // 未选择的页码既不算失败，也不能用选中页数覆盖整本缩略图数量。
+    return db.latest(gallery.href);
+  }
+
+  async function saveAll() {
+    let href: string | undefined = gallery.href;
+    let batch = 0;
+    while (href) {
+      signal.throwIfAborted();
+      href = (await readDetail(href, ++batch))?.next;
+    }
+    for (const thumb of thumbnails) {
+      await cacheReader(thumb);
+    }
+    signal.throwIfAborted();
+    return db.finish(gallery.href, thumbnails, thumbnailKeys, images.readerResource);
+  }
+
+  return { saveAll, saveSelected };
+}
+
+/**
+ * 使用现有的页面请求队列和图片加载器保存画廊。
+ *
+ * @param db 同源持久化存储。
+ * @param loader 站内导航使用的页面加载器。
+ * @param images 读取封面、缩略图和正文的图片加载器。
+ * @param rules 验证批次和阅读页归属的站点规则。
+ * @param reading 浏览过程中收集的资源和校验任务。
+ * @param batchUrl 站点定位指定缩略图批次的地址规则。
+ * @param sync 启用共享缓存后核对并补传本机资源的操作。
+ * @return 支持中断后继续的整本缓存操作。
+ */
+export function createBookCache(
+  db: Database,
+  loader: PageLoader,
+  images: Images,
+  rules: CacheRules,
+  reading: ReturnType<typeof createReadingCache>,
+  batchUrl: SiteAdapter["galleryThumbnailPageUrl"],
+  sync?: ReturnType<typeof createBookSync>,
+): BookCache {
+  async function exclusive(href: string, task: () => Promise<void>) {
+    if (!navigator.locks) {
+      return task();
+    }
+    await navigator.locks.request("better-eh-book:" + href, { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        throw new Error("其他标签页正在缓存这本画廊。");
+      }
+      await task();
+    });
+  }
+
+  return {
+    serverScope: sync?.scope,
+    subscribe: reading.subscribe,
+    onPageSaved: db.onPageSaved,
+    readerFailed: reading.readerFailed,
+    pageIndex: (href, thumbnails) => db.pageIndex(href, thumbnails, images.readerResource),
+    inspect: sync?.inspect,
+    list: async () => db.list(await sync?.connection),
+    remove: (href) =>
+      exclusive(href, async () => {
+        await reading.clear(href);
+        await db.remove(href);
+      }),
+    save: (gallery, signal, report, selection) =>
+      exclusive(gallery.href, async () => {
+        await reading.pause(gallery.href);
+        let current: BookProgress | undefined;
+        try {
+          signal.throwIfAborted();
+          const selected = selection && new Set(selection);
+          if (selected?.size === 0) {
+            return;
+          }
+          const { progress, resuming } = await db.start(gallery, Boolean(selected));
+          report(progress);
+          current = progress;
+          if (!progress.complete) {
+            const task = createTask(
+              db,
+              loader,
+              images,
+              rules,
+              progress,
+              resuming,
+              signal,
+              (value, server, activePage) => {
+                current = value;
+                report(value, server, activePage);
+              },
+            );
+            current = selected ? await task.saveSelected(selected, batchUrl) : await task.saveAll();
+            report(current);
+          }
+          signal.throwIfAborted();
+          if (sync) {
+            const result = current;
+            // 有缺页时也要校验本轮已保存的资源，服务器按自己的清单计算进度。
+            await sync.reconcile(result, signal, (server) => report(result, server), { selected });
+          }
+        } finally {
+          reading.resume(gallery.href, current, Boolean(selection));
+        }
+      }),
+  };
+}

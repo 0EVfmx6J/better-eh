@@ -63,7 +63,21 @@ async function linkUserscripts(entry: Rolldown.OutputChunk, chunks: Rolldown.Out
   const minify = { compress: { target: targets }, mangle: true };
   const compressed = await linkScript(entry.fileName, modules, { minify, comments: false });
   // 可读版分段生成以保留第三方代码的压缩排版。依赖对象只在同一安装文件内部可见。
-  const main = await linkScript(entry.fileName, modules, { globals: { vendor: "BetterEhVendor" } }, vendor?.fileName);
+  // 可读版也消除冗余表达式，保留函数名、变量名、独立语句和缩进。
+  const main = await linkScript(
+    entry.fileName,
+    modules,
+    {
+      globals: { vendor: "BetterEhVendor" },
+      minify: {
+        compress: { target: targets, keepNames: { function: true, class: true }, joinVars: false, sequences: false },
+        mangle: false,
+        codegen: { removeWhitespace: false },
+      },
+      comments: { legal: true },
+    },
+    vendor?.fileName,
+  );
   if (!vendor) {
     return { readable: main, compressed };
   }

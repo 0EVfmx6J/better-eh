@@ -48,6 +48,7 @@ export function useNavigation(
   });
   const siteActions = useSitePageActions(adapter, route, loader, loader.cache, pageHistory);
   return {
+    bookCache: loader.bookCache,
     ...route,
     ...pagination,
     ...pager,

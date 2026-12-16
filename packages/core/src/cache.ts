@@ -62,8 +62,18 @@ export function createCacheRules(sites: readonly SiteCacheRules[]): CacheRules {
           }
         }
       }
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url.href));
-      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      return cacheDigest(new TextEncoder().encode(url.href));
     },
   };
+}
+
+/**
+ * 计算缓存内容的十六进制摘要。
+ *
+ * @param bytes 页面快照或图片字节。
+ * @return 用于本机和服务器比对的摘要。
+ */
+export async function cacheDigest(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

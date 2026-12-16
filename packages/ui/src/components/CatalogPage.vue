@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { CatalogPage, GallerySummary } from "@better-eh/core";
+import Button from "./base/Button.vue";
 import BookmarkButton from "./BookmarkButton.vue";
 import GalleryList from "./GalleryList.vue";
-import GalleryMoreButton from "./GalleryMoreButton.vue";
 
 const props = defineProps<{
   /**
@@ -104,6 +104,9 @@ function toggleFilters(event: MouseEvent): void {
 <template>
   <GalleryList
     v-model:selecting="selecting"
+    :desktop="desktop"
+    :open-action-href="openActionHref"
+    @open-actions="(event, item) => emit('openActions', event, item)"
     :title="page.title"
     :query="page.query"
     :result-summary="page.resultSummary"
@@ -117,10 +120,9 @@ function toggleFilters(event: MouseEvent): void {
     @apply-selection="(items, event, deselect) => emit('saveSelected', items, event, deselect)"
   >
     <template #view-options>
-      <button
+      <Button
         v-if="page.defaultFilters"
-        class="pill action-button filter-switch"
-        type="button"
+        class="filter-switch"
         role="switch"
         :aria-checked="filtersDisabled"
         :aria-busy="filtersPending"
@@ -128,19 +130,19 @@ function toggleFilters(event: MouseEvent): void {
       >
         忽略过滤
         <span class="filter-switch-track" aria-hidden="true"></span>
-      </button>
+      </Button>
     </template>
     <template #filters>
       <nav v-if="page.categories.length" class="filters flex" aria-label="画廊分类">
-        <a
+        <Button
+          appearance="compact"
           v-for="category in page.categories"
           :key="category.label"
-          class="pill"
           :aria-current="category.selected ? 'true' : undefined"
           :href="category.href"
           @click="emit('navigate', $event, category.href)"
-          >{{ category.label }}</a
-        >
+          :text="category.label"
+        />
       </nav>
     </template>
     <template #empty>
@@ -148,18 +150,10 @@ function toggleFilters(event: MouseEvent): void {
     </template>
     <template #quickAction="{ item }">
       <BookmarkButton
-        v-if="desktop"
         :catalog-title="item.title"
         :saved="savedHrefs.has(item.href)"
         :busy="busy"
         @toggle="emit('toggleReadLater', $event, item)"
-      />
-      <GalleryMoreButton
-        v-else
-        :title="item.title"
-        :expanded="openActionHref === item.href"
-        :busy="busy"
-        @click="emit('openActions', $event, item)"
       />
     </template>
   </GalleryList>

@@ -107,7 +107,7 @@
   box-shadow: 0 4px 14px #0003;
   @apply pointer-events-none opacity-0;
 }
-.bookmark-notice {
+.message-toast {
   @apply fixed z-13;
   inset-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
   bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
@@ -118,37 +118,37 @@
   @apply rounded-[11px] bg-ink text-surface;
   box-shadow: 0 4px 18px #0003;
 }
-.eh-app:has(+ .back-to-top) .bookmark-notice {
+.eh-app:has(+ .back-to-top) .message-toast {
   bottom: calc(max(16px, calc(env(safe-area-inset-bottom) + 8px)) + 56px);
 }
-.eh-app.is-reader .bookmark-notice {
+.eh-app.is-reader .message-toast {
   bottom: calc(var(--reader-progress-bottom) + var(--reader-progress-height) + 8px);
 }
-.eh-app.is-reader:has(+ .back-to-top) .bookmark-notice {
+.eh-app.is-reader:has(+ .back-to-top) .message-toast {
   bottom: calc(var(--reader-progress-bottom) + var(--reader-progress-height) + 64px);
 }
-.bookmark-notice p,
-.bookmark-notice a {
+.message-toast p,
+.message-toast a {
   @apply flex items-center gap-[8px];
 }
-.bookmark-notice a {
+.message-toast a {
   @apply min-h-[44px] px-[4px] font-[650] whitespace-nowrap;
 }
-.bookmark-notice a:focus-visible {
+.message-toast a:focus-visible {
   outline-color: var(--surface);
 }
-.bookmark-notice-enter-active,
-.bookmark-notice-leave-active {
+.message-toast-enter-active,
+.message-toast-leave-active {
   transition:
     opacity 160ms ease-out,
     transform 160ms cubic-bezier(0.25, 1, 0.5, 1);
 }
-.bookmark-notice-enter-from,
-.bookmark-notice-leave-to {
+.message-toast-enter-from,
+.message-toast-leave-to {
   @apply opacity-0;
   transform: translateY(8px);
 }
-.bookmark-notice-leave-active {
+.message-toast-leave-active {
   @apply pointer-events-none;
 }
 .scroll-edge-reveal {

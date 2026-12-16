@@ -1,4 +1,5 @@
-import { themeStorageKey } from "@better-eh/ui";
+import { h, render } from "vue";
+import { Button, themeStorageKey } from "@better-eh/ui";
 import styles from "./native-pull.css?inline";
 
 /**
@@ -35,23 +36,24 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = styles;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.setAttribute("aria-label", "切回 Better EH");
-  button.title = "切回 Better EH";
-  const cord = document.createElement("span");
-  cord.className = "cord";
-  const handle = document.createElement("span");
-  handle.className = "handle";
-  button.append(cord, handle);
-  shadow.append(style, button);
+  shadow.append(style);
+  render(
+    h(Button, { appearance: "plain", label: "切回 Better EH", tooltip: true, onClick: activate }, () => [
+      h("span", { class: "cord" }),
+      h("span", { class: "handle" }),
+    ]),
+    shadow,
+  );
+  const button = shadow.querySelector("button")!;
+  const cord = button.querySelector<HTMLElement>(".cord")!;
+  const handle = button.querySelector<HTMLElement>(".handle")!;
   const stowed = "translateY(calc(-100% - 48px - env(safe-area-inset-top)))";
   const resting = "translateY(0)";
 
   let movement: Animation | undefined;
   let presentation = 0;
 
-  button.addEventListener("click", async () => {
+  async function activate() {
     const current = presentation;
     button.disabled = true;
     let pull: Animation[] = [];
@@ -74,7 +76,7 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
         button.disabled = false;
       }
     }
-  });
+  }
 
   async function show(animate: boolean): Promise<void> {
     const current = ++presentation;

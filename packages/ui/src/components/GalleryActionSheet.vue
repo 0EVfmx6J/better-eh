@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { Bookmark, Trash2, X } from "@lucide/vue";
-import { onMounted, useId, useTemplateRef } from "vue";
+import { useId, useTemplateRef } from "vue";
+import type { ReadingGallery } from "@better-eh/core";
 import { librarySections } from "../utils/reading-library-route";
 import type { LibrarySection } from "../utils/types/reading-library-route";
+import Button from "./base/Button.vue";
+import Dialog from "./base/Dialog.vue";
+import BookCacheButton from "./BookCacheButton.vue";
+import BookCacheProgress from "./BookCacheProgress.vue";
 
 defineProps<{
   /**
-   * 界面显示的标题。
+   * 所选画廊的基本信息。
    */
-  title: string;
+  gallery: ReadingGallery;
   /**
    * 相关操作进行中，界面暂时阻止重复触发。
    */
@@ -28,42 +33,32 @@ const emit = defineEmits<{
    */
   submit: [event: MouseEvent];
 }>();
-const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const dialog = useTemplateRef("dialog");
 const titleId = useId();
 
-onMounted(() => dialog.value?.showModal());
 defineExpose({ closeDialog: () => dialog.value?.close() });
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="card-action-sheet"
-    :aria-labelledby="titleId"
-    @cancel.prevent="emit('close')"
-    @click.self="emit('close')"
-    @touchmove.self.prevent
-    @wheel.self.prevent
-  >
+  <Dialog ref="dialog" class="card-action-sheet" :aria-labelledby="titleId" transition @dismiss="emit('close')">
     <div class="card-action-sheet-panel">
       <header class="card-action-sheet-header">
-        <h2 :id="titleId">{{ title }}</h2>
-        <button class="icon-button" type="button" aria-label="关闭画廊操作" @click="emit('close')">
-          <X :size="20" aria-hidden="true" />
-        </button>
+        <h2 :id="titleId">{{ gallery.title }}</h2>
+        <Button appearance="icon" label="关闭画廊操作" @click="emit('close')" :icon="X" />
       </header>
-      <button
+      <Button
+        appearance="plain"
+        :icon="removalSection ? Trash2 : Bookmark"
+        :icon-size="19"
         class="card-action-sheet-button"
-        :class="{ 'action-button-danger-subtle': removalSection }"
-        type="button"
+        :variant="removalSection ? 'danger-subtle' : 'secondary'"
         autofocus
         :disabled="busy"
         @click="emit('submit', $event)"
-      >
-        <Trash2 v-if="removalSection" :size="19" aria-hidden="true" />
-        <Bookmark v-else :size="19" aria-hidden="true" />
-        {{ removalSection ? `从${librarySections[removalSection]}移除` : "添加到稍后阅读" }}
-      </button>
+        :text="removalSection ? `从${librarySections[removalSection]}移除` : '添加到稍后阅读'"
+      />
+      <BookCacheButton :gallery="gallery" placement="sheet" />
+      <BookCacheProgress :href="gallery.href" />
     </div>
-  </dialog>
+  </Dialog>
 </template>

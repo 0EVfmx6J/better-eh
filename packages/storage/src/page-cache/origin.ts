@@ -3,6 +3,9 @@ import { isRateLimited } from "./isRateLimited";
 
 const rateLimitDelay = 60_000;
 
+// 影响整个站点的访问限制需要中止批量下载。
+export class SiteAccessError extends Error {}
+
 /**
  * 读取同源页面，并按站点限制控制请求间隔。
  *
@@ -23,7 +26,7 @@ export function createPageOrigin(initiallyRateLimited: boolean) {
       throw signal.reason;
     }
     if (blockedUntil > Date.now()) {
-      throw new Error("站点触发了访问限流，请稍后重试。");
+      throw new SiteAccessError("站点触发了访问限流，请稍后重试。");
     }
     const wait = availableAt - Date.now();
     if (wait > 0) {
@@ -44,14 +47,18 @@ export function createPageOrigin(initiallyRateLimited: boolean) {
             ? Number(retryAfter) * 1000
             : Date.parse(retryAfter ?? "") - Date.now();
         blockedUntil = Date.now() + (milliseconds > 0 ? milliseconds : rateLimitDelay);
-        throw new Error("站点触发了访问限流，请稍后重试。");
+        throw new SiteAccessError("站点触发了访问限流，请稍后重试。");
+      }
+      const finalUrl = new URL(response.url || url.href);
+      if (
+        response.status === 401 ||
+        finalUrl.origin !== url.origin ||
+        (response.redirected && /^\/login\/?$/.test(finalUrl.pathname))
+      ) {
+        throw new SiteAccessError("请在原站完成登录后重试。");
       }
       if (!response.ok) {
         throw new Error("站点返回 HTTP " + response.status + "。");
-      }
-      const finalUrl = new URL(response.url || url.href);
-      if (finalUrl.origin !== url.origin || (response.redirected && /^\/login\/?$/.test(finalUrl.pathname))) {
-        throw new Error("请在原站完成登录后重试。");
       }
       return parse(body, finalUrl);
     } finally {

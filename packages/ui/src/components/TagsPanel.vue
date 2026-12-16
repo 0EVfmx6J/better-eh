@@ -1,24 +1,12 @@
 <script setup lang="ts">
 import { Plus, Search } from "@lucide/vue";
-import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
+import { computed, nextTick, ref, shallowRef, useId } from "vue";
 import type { TagChange, TagsPage } from "@better-eh/core";
+import { useTagChanges } from "../composables/useTagChanges";
 import { useTagDirectoryStore } from "../stores/tag-directory";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import TagEditor from "./TagEditor.vue";
-
-type Feedback = {
-  /**
-   * 区分具体的阅读库变更操作。
-   */
-  type: "status" | "error";
-  /**
-   * 这段内容应显示的文字。
-   */
-  text: string;
-  /**
-   * 这次编辑或确认操作对应的站点标签编号。
-   */
-  tagId?: string;
-};
 
 const props = defineProps<{
   /**
@@ -49,11 +37,9 @@ const editor = shallowRef<{
   tagId?: string;
 }>();
 const editorId = useId();
-const selected = ref<string[]>([]);
-const target = ref("");
-const confirmRemove = ref(false);
-const saving = ref(false);
-const feedback = shallowRef<Feedback>();
+const { selected, target, confirmRemove, saving, feedback, apply, move, remove } = useTagChanges((change) =>
+  props.commit(change),
+);
 const groups = computed(() => props.page.groups.filter((group) => group.id !== props.page.activeGroup));
 const rows = computed(() => {
   const query = filter.value.trim().toLowerCase();
@@ -68,14 +54,6 @@ const rows = computed(() => {
   }
   return { tags: visible, hiddenId: undefined, count: visible.length };
 });
-
-watch(
-  selected,
-  () => {
-    confirmRemove.value = false;
-  },
-  { deep: true },
-);
 
 async function closeEditor(): Promise<void> {
   const trigger = editor.value?.trigger;
@@ -103,41 +81,9 @@ function makeInert(element: Element): void {
   element.setAttribute("inert", "");
 }
 
-async function apply(change: TagChange, message: string): Promise<boolean> {
-  if (saving.value) {
-    return false;
-  }
-  saving.value = true;
-  feedback.value = undefined;
-  const tagId = change.kind === "edit" ? change.id : undefined;
-  try {
-    await props.commit(change);
-    feedback.value = { type: "status", tagId, text: message };
-    return true;
-  } catch (reason) {
-    feedback.value = { type: "error", tagId, text: reason instanceof Error ? reason.message : "标签操作失败。" };
-    return false;
-  } finally {
-    saving.value = false;
-  }
-}
-
 async function save(change: TagChange): Promise<void> {
   if (await apply(change, change.kind === "edit" ? "已保存标签。" : "已添加标签。")) {
     await closeEditor();
-  }
-}
-
-async function move(): Promise<void> {
-  const ids = [...selected.value];
-  if (target.value && (await apply({ kind: "move", ids, target: target.value }, "已移动所选标签。"))) {
-    selected.value = [];
-  }
-}
-
-async function remove(): Promise<void> {
-  if (await apply({ kind: "remove", ids: [...selected.value] }, "已删除所选标签。")) {
-    selected.value = [];
   }
 }
 </script>
@@ -146,28 +92,29 @@ async function remove(): Promise<void> {
   <section aria-labelledby="tags-title" :aria-busy="saving">
     <div class="tags-heading flex flex-wrap items-center justify-between gap-3">
       <h1 id="tags-title">{{ page.title }}</h1>
-      <button
+      <Button
+        appearance="compact"
+        variant="primary"
+        :icon="Plus"
+        :icon-size="17"
         v-if="page.canAdd"
-        class="pill tags-primary"
-        type="button"
         :aria-expanded="Boolean(editor && editor.tagId === undefined)"
         :disabled="saving"
         @click="toggleEditor"
-      >
-        <Plus :size="17" aria-hidden="true" /> 添加标签
-      </button>
+        text="添加标签"
+      />
     </div>
 
     <nav v-if="page.groups.length" class="tags-groups my-5 flex flex-wrap gap-2" aria-label="标签组">
-      <a
+      <Button
+        appearance="compact"
         v-for="group in page.groups"
         :key="group.id"
-        class="pill"
         :aria-current="group.id === page.activeGroup ? 'true' : undefined"
         :href="group.href"
         @click="emit('navigate', $event, group.href)"
-        >{{ group.label }}</a
-      >
+        :text="group.label"
+      />
     </nav>
 
     <div class="tags-tools flex flex-wrap items-center justify-between gap-3">
@@ -181,8 +128,8 @@ async function remove(): Promise<void> {
     </div>
 
     <template v-if="feedback && feedback.tagId === undefined">
-      <p v-if="feedback.type === 'error'" class="notice" role="alert">{{ feedback.text }}</p>
-      <p v-else class="tags-status my-3 text-muted" role="status">{{ feedback.text }}</p>
+      <Message type="error" v-if="feedback.type === 'error'" variant="notice" :text="feedback.text" />
+      <Message type="success" v-else class="tags-status my-3 text-muted" :text="feedback.text" />
     </template>
 
     <TagEditor
@@ -196,10 +143,8 @@ async function remove(): Promise<void> {
     <div v-if="selected.length" class="tags-bulk flex flex-wrap items-center gap-2">
       <span class="count">已选 {{ selected.length }} 个</span>
       <template v-if="confirmRemove">
-        <button class="pill action-button-danger" type="button" :disabled="saving" @click="remove">
-          确认删除所选标签
-        </button>
-        <button class="pill" type="button" :disabled="saving" @click="confirmRemove = false">取消</button>
+        <Button appearance="compact" variant="danger" :disabled="saving" @click="remove" text="确认删除所选标签" />
+        <Button appearance="compact" :disabled="saving" @click="confirmRemove = false" text="取消" />
       </template>
       <template v-else>
         <select
@@ -212,13 +157,15 @@ async function remove(): Promise<void> {
           <option value="">选择目标组</option>
           <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option>
         </select>
-        <button v-if="groups.length" class="pill" type="button" :disabled="saving || !target" @click="move">
-          移动
-        </button>
-        <button class="pill action-button-danger-subtle" type="button" :disabled="saving" @click="confirmRemove = true">
-          删除
-        </button>
-        <button class="pill" type="button" :disabled="saving" @click="selected = []">清除选择</button>
+        <Button appearance="compact" v-if="groups.length" :disabled="saving || !target" @click="move" text="移动" />
+        <Button
+          appearance="compact"
+          variant="danger-subtle"
+          :disabled="saving"
+          @click="confirmRemove = true"
+          text="删除"
+        />
+        <Button appearance="compact" :disabled="saving" @click="selected = []" text="清除选择" />
       </template>
     </div>
 
@@ -248,18 +195,16 @@ async function remove(): Promise<void> {
             <span v-if="tag.hidden" class="tag-state">隐藏</span>
             <span class="tag-weight">权重 {{ tag.weight }}</span>
           </div>
-          <button
+          <Button
+            appearance="compact"
             v-if="page.canEdit"
-            class="pill"
-            type="button"
-            :aria-label="(editor?.tagId === tag.id ? '收起 ' : '编辑 ') + tag.name"
+            :label="(editor?.tagId === tag.id ? '收起 ' : '编辑 ') + tag.name"
             :aria-expanded="editor?.tagId === tag.id"
             :aria-controls="editor?.tagId === tag.id ? editorId + '-' + tag.id : undefined"
             :disabled="saving"
             @click="toggleEditor($event, tag.id)"
-          >
-            {{ editor?.tagId === tag.id ? "收起" : "编辑" }}
-          </button>
+            :text="editor?.tagId === tag.id ? '收起' : '编辑'"
+          />
         </div>
         <Transition name="tag-expand" @before-leave="makeInert">
           <div v-if="editor?.tagId === tag.id" :id="editorId + '-' + tag.id" class="tags-row-editor">
@@ -275,9 +220,12 @@ async function remove(): Promise<void> {
             </div>
           </div>
         </Transition>
-        <p v-if="feedback?.type === 'status' && feedback.tagId === tag.id" class="tag-edit-status" role="status">
-          {{ feedback.text }}
-        </p>
+        <Message
+          type="success"
+          v-if="feedback?.type === 'status' && feedback.tagId === tag.id"
+          class="tag-edit-status"
+          :text="feedback.text"
+        />
       </li>
     </ul>
     <p v-if="!rows.count" class="empty">{{ filter.trim() ? "没有匹配的标签。" : "此组还没有标签。" }}</p>

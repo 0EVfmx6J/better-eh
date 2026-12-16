@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
 
 defineProps<{
@@ -31,18 +33,17 @@ const emit = defineEmits<{
   <div class="infinite-sentinel grid min-h-[94px] place-items-center pt-6 pb-[38px]" aria-live="polite">
     <div class="infinite-sentinel-inner" :class="{ 'is-loading': loading }">
       <LoadingSpinner v-if="loading" :size="18" />
-      <span v-else-if="error" class="infinite-error">
+      <Message v-else-if="error" as="span" class="infinite-error">
         <span>{{ error }}</span>
-        <button class="pill" type="button" @click="emit('retry')">重试</button>
-      </span>
-      <button
+        <Button appearance="compact" @click="emit('retry')" text="重试" />
+      </Message>
+      <Button
+        appearance="plain"
         v-else-if="showHint"
         class="infinite-hint min-h-9 rounded-[9px] px-3 py-1.5 text-[12px] text-muted [border:1px_solid_var(--line)] active:[transform:scale(.97)]"
-        type="button"
         @click="emit('load')"
-      >
-        继续下滑加载更多
-      </button>
+        text="继续下滑加载更多"
+      />
     </div>
   </div>
 </template>

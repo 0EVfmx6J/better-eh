@@ -6,9 +6,10 @@ import { createSyncRequest } from "@better-eh/core/sync-crypto";
  * @param url 读写缓存的完整接口地址。
  * @param pairingCode 部署者分发给设备的配对码。
  * @param contentType 接口使用的密文类型。
+ * @param rememberMissing 自动回填遇到缺失的接口时是否在本次会话中停止访问。
  * @return 带取消和超时的加密请求方法。
  */
-export function createCacheTransport(url: URL, pairingCode: string, contentType: string) {
+export function createCacheTransport(url: URL, pairingCode: string, contentType: string, rememberMissing = true) {
   let available = true;
   return async (payload: object, timeoutMs: number, signal?: AbortSignal, bytes?: Uint8Array) => {
     if (!available) {
@@ -30,7 +31,7 @@ export function createCacheTransport(url: URL, pairingCode: string, contentType:
         body: request.body,
         signal: controller.signal,
       });
-      if (response.status === 404) {
+      if (rememberMissing && response.status === 404) {
         available = false;
       }
       if (response.ok) {

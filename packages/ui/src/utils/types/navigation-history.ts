@@ -12,6 +12,12 @@ export type Page =
        * 标识脚本内的同步设置页面。
        */
       kind: "sync-settings";
+      // 设置页面的标题。
+      title: string;
+    }
+  | {
+      // 本机缓存任务列表。
+      kind: "books";
       /**
        * 显示在页面和浏览器标签栏上的标题。
        */

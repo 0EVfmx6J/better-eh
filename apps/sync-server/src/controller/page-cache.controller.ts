@@ -1,6 +1,6 @@
 import { Body, Controller, Header, HttpCode, Post, StreamableFile, UnauthorizedException } from "@nestjs/common";
 import { pageCacheContentType } from "@better-eh/core/page-cache";
-import { pageCacheRequestSchema } from "../dto/cache-request.ts";
+import { bookRequestSchema, pageCacheRequestSchema } from "../dto/cache-request.ts";
 import { CacheService } from "../service/cache.service.ts";
 import { SyncEncryptionService } from "../service/sync-encryption.service.ts";
 
@@ -11,6 +11,24 @@ export class PageCacheController {
     private readonly encryption: SyncEncryptionService,
     private readonly cache: CacheService,
   ) {}
+
+  @Post("book-cache")
+  @HttpCode(200)
+  @Header("Content-Type", pageCacheContentType)
+  async checkBook(@Body() body: unknown) {
+    const request = Buffer.isBuffer(body) ? await this.encryption.openRequest(body).catch(() => undefined) : undefined;
+    if (!request) {
+      throw new UnauthorizedException({ error: "invalid_sync_envelope" });
+    }
+    const decoded = bookRequestSchema.safeParse(request.bytes === undefined ? request.payload : undefined);
+    const data = decoded.data;
+    const result = !data
+      ? { status: 400 }
+      : data.action === "inventory"
+        ? await this.cache.inventory(data.galleryHref, data.scope)
+        : await this.cache.checkBook(data.items);
+    return new StreamableFile(await request.sealResponse(result), { type: pageCacheContentType });
+  }
 
   @Post("page-cache")
   @HttpCode(200)

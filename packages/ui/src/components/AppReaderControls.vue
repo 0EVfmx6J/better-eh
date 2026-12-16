@@ -2,6 +2,7 @@
 import { Menu, X } from "@lucide/vue";
 import type { useNavigation } from "../composables/useNavigation";
 import type { useReader } from "../composables/useReader";
+import Button from "./base/Button.vue";
 import ReaderProgress from "./ReaderProgress.vue";
 
 const props = defineProps<{
@@ -73,18 +74,17 @@ const {
 </script>
 
 <template>
-  <button
+  <Button
+    appearance="icon"
     v-if="reader && desktop"
-    class="icon-button reader-menu-toggle"
-    type="button"
-    :aria-label="readerChrome ? '隐藏阅读菜单' : '显示阅读菜单'"
+    class="reader-menu-toggle"
+    :label="readerChrome ? '隐藏阅读菜单' : '显示阅读菜单'"
     :aria-expanded="readerChrome"
     aria-controls="better-eh-masthead better-eh-reader-progress"
     @click="toggleReaderChrome"
-  >
-    <X v-if="readerChrome" :size="21" aria-hidden="true" />
-    <Menu v-else :size="21" aria-hidden="true" />
-  </button>
+    :icon="readerChrome ? X : Menu"
+    :icon-size="21"
+  />
   <ReaderProgress
     v-if="reader"
     v-show="chromeVisible"

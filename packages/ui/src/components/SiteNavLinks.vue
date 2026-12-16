@@ -9,6 +9,7 @@ import {
   Flame,
   Heart,
   History,
+  HardDriveDownload,
   House,
   Settings,
   Tags,
@@ -45,6 +46,7 @@ const icons: Record<string, Component> = {
   uploads: Upload,
   tags: Tags,
   history: History,
+  books: HardDriveDownload,
   later: Bookmark,
   "sync-settings": Cloud,
 };

@@ -39,7 +39,7 @@ export function useAppRouting(
     const activeUrl = computed(() => new URL(currentUrl.value));
     const home = computed(() => adapter.home(activeUrl.value));
     const nativeHref = computed(() =>
-      page.value.kind === "library" || page.value.kind === "sync-settings"
+      page.value.kind === "library" || page.value.kind === "sync-settings" || page.value.kind === "books"
         ? undefined
         : getNativeLink()?.(readerFrames.value[activeFramePosition.value]?.href ?? currentUrl.value),
     );
@@ -53,6 +53,9 @@ export function useAppRouting(
         ),
         { id: "history", label: librarySections.history, href: libraryUrl(home.value, "history") },
         { id: "later", label: librarySections.later, href: libraryUrl(home.value, "later") },
+        ...(navigation.bookCache
+          ? [{ id: "books", label: "整本缓存", href: new URL("#better-eh-books", home.value).href }]
+          : []),
         ...(canConfigureSync() ? [{ id: "sync-settings", label: "同步设置", href: syncSettingsUrl(home.value) }] : []),
       ];
     });
@@ -69,7 +72,7 @@ export function useAppRouting(
     });
     const back = computed(() => {
       const current = page.value;
-      if (current.kind === "sync-settings") {
+      if (current.kind === "sync-settings" || current.kind === "books") {
         const previous = readNavigationState()?.previousUrl;
         return { href: previous ?? home.value, label: "返回", useHistory: Boolean(previous) };
       }

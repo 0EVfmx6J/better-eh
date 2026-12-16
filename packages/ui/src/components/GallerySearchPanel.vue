@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ArrowLeft, X } from "@lucide/vue";
 import { useEventListener } from "@vueuse/core";
-import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from "vue";
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
 import { searchTokens, type CompleteTags } from "@better-eh/core";
-import ActionButton from "./ActionButton.vue";
+import Button from "./base/Button.vue";
+import Dialog from "./base/Dialog.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
 import TagSearchBox from "./TagSearchBox.vue";
 
@@ -35,7 +36,7 @@ const emit = defineEmits<{
    */
   search: [query: string];
 }>();
-const panel = useTemplateRef<HTMLDialogElement>("panel");
+const panel = useTemplateRef("panel");
 const searchBox = useTemplateRef("searchBox");
 const draft = shallowRef("");
 const conditions = shallowRef(searchTokens(props.query).map(({ text }) => text));
@@ -43,14 +44,10 @@ const canSearch = computed(() => Boolean(conditions.value.length || draft.value.
 const confirmClear = shallowRef(false);
 const viewport = window.visualViewport;
 useEventListener(viewport, ["resize", "scroll"], fitViewport);
-onMounted(() => {
-  fitViewport();
-  panel.value?.showModal();
-});
-onBeforeUnmount(() => panel.value?.close());
+onMounted(fitViewport);
 
 function fitViewport(): void {
-  const element = panel.value;
+  const element = panel.value?.element;
   if (props.desktop || !element || !viewport) {
     return;
   }
@@ -90,27 +87,23 @@ function search(): void {
 </script>
 
 <template>
-  <dialog
+  <Dialog
     id="better-eh-gallery-search"
     ref="panel"
     :class="desktop ? 'search-panel-desktop' : 'search-panel-mobile'"
     :aria-label="desktop ? '搜索画廊' : undefined"
     :aria-labelledby="desktop ? undefined : 'better-eh-gallery-search-title'"
-    @cancel.self.prevent="emit('close')"
-    @click.self="desktop && emit('close')"
-    @touchmove.self.prevent
-    @wheel.self.prevent
+    :close-on-backdrop="desktop"
+    @dismiss="emit('close')"
   >
     <div :class="{ 'search-panel-mobile-content': !desktop }">
       <div
         v-if="!desktop"
         class="sticky top-0 z-3 flex items-center gap-2 border-b border-line bg-surface py-1.5 pt-[max(6px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pl-[max(12px,env(safe-area-inset-left))]"
       >
-        <button class="icon-button" type="button" aria-label="返回" @click="emit('close')">
-          <ArrowLeft :size="22" aria-hidden="true" />
-        </button>
+        <Button appearance="icon" label="返回" @click="emit('close')" :icon="ArrowLeft" :icon-size="22" />
         <h2 id="better-eh-gallery-search-title" class="grow text-[17px] font-[650]">搜索画廊</h2>
-        <ActionButton class="min-h-11 px-4" variant="primary" :disabled="!canSearch" @click="search">搜索</ActionButton>
+        <Button class="min-h-11 px-4" variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
       </div>
       <TagSearchBox
         ref="searchBox"
@@ -128,36 +121,33 @@ function search(): void {
         @select-history="restoreHistory"
       >
         <template v-if="desktop" #actions>
-          <ActionButton variant="primary" :disabled="!canSearch" @click="search"> 搜索 </ActionButton>
-          <button class="icon-button" type="button" aria-label="关闭搜索" title="关闭搜索" @click="emit('close')">
-            <X :size="20" aria-hidden="true" />
-          </button>
+          <Button variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
+          <Button appearance="icon" label="关闭搜索" tooltip @click="emit('close')" :icon="X" />
         </template>
         <div v-if="conditions.length" class="my-3">
           <div class="mb-2 flex items-center justify-between gap-2 px-2.5 text-xs text-muted">
             <h3 id="better-eh-search-conditions" class="font-medium">搜索条件</h3>
-            <button
+            <Button
+              appearance="plain"
               class="min-h-11 rounded-md px-2 hover:bg-panel"
-              type="button"
-              aria-label="清空全部搜索条件"
+              label="清空全部搜索条件"
               aria-haspopup="dialog"
               @mousedown.prevent
               @click="confirmClear = true"
-            >
-              清空全部
-            </button>
+              text="清空全部"
+            />
           </div>
           <ul class="m-0 flex list-none flex-wrap gap-2 p-0" aria-labelledby="better-eh-search-conditions">
             <li v-for="(term, index) in conditions" :key="index" class="max-w-full min-w-0">
-              <button
+              <Button
+                appearance="plain"
                 class="search-condition flex min-h-11 max-w-full touch-manipulation items-center gap-2 rounded-xl text-left text-[13px] font-[550]"
-                type="button"
-                :aria-label="'移除 ' + term"
+                :label="'移除 ' + term"
                 @click="removeCondition(index)"
               >
                 <span class="min-w-0 wrap-anywhere">{{ term }}</span>
                 <X :size="16" class="shrink-0 text-muted" aria-hidden="true" />
-              </button>
+              </Button>
             </li>
           </ul>
         </div>
@@ -173,5 +163,5 @@ function search(): void {
       @cancel="confirmClear = false"
       @confirm="clearConditions"
     />
-  </dialog>
+  </Dialog>
 </template>

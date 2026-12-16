@@ -1,12 +1,17 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rmdir, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import type { Thumbnail } from "@better-eh/core";
+import type { z } from "zod";
+import type { BookScope } from "@better-eh/core";
 import { cachedImageExtension, cachedImageType, maxCachedImageBytes } from "@better-eh/core/image-cache";
-import { decodeCachedPage, maxCachedPageBytes } from "@better-eh/core/page-cache";
+import { decodeCachedPage, encodeCacheFiles, maxCachedPageBytes } from "@better-eh/core/page-cache";
+import { DatabaseConnection } from "../config/database.ts";
 import { imageCacheConfigToken, type resolveImageCacheConfig } from "../config/image-cache.ts";
+import type { bookCheckSchema } from "../dto/cache-request.ts";
+import { CacheIndex } from "../repository/cache-index.ts";
 import { cacheRules } from "../sites.ts";
+import { bookInventory } from "./book-inventory.ts";
 import { cacheFileKey, imageCachePath, pageCachePath } from "./cache-path.ts";
 
 interface CacheEntry {
@@ -16,6 +21,10 @@ interface CacheEntry {
   size: number;
   // 文件的写入时间，替换时保留淘汰顺序。
   writtenAt: number;
+  // 上次核对通过的磁盘文件状态，文件改变后重新读取并计算摘要。
+  verifiedAt?: number;
+  // 阅读页校验通过后只保存总页数，后续汇总无需重复解析正文快照。
+  readerTotal?: number;
 }
 
 async function removeFile(path: string): Promise<void> {
@@ -56,15 +65,7 @@ async function* cacheFiles(root: string, folder = ""): AsyncGenerator<string> {
   }
 }
 
-async function cacheThumbnails(thumbnails: Thumbnail[]) {
-  return Promise.all(
-    thumbnails.map(async (thumbnail) => {
-      const image = typeof thumbnail?.image === "string" ? URL.parse(thumbnail.image) : null;
-      const imageKey = image && /^https?:$/.test(image.protocol) ? await cacheRules.imageKey(image.href) : undefined;
-      return { ...thumbnail, imageKey };
-    }),
-  );
-}
+type BookItem = z.infer<typeof bookCheckSchema>["items"][number];
 
 @Injectable()
 // 串行处理图片与页面缓存，以写入顺序管理共用容量。
@@ -72,9 +73,18 @@ export class CacheService implements OnModuleInit {
   private readonly entries = new Map<string, CacheEntry>();
   private totalBytes = 0;
   private lastWrite = 0;
+  // 分批核对时，写入或淘汰会使已经核对的结果失效。
+  private revision = randomUUID();
   private queue = Promise.resolve();
 
-  constructor(@Inject(imageCacheConfigToken) private readonly config: ReturnType<typeof resolveImageCacheConfig>) {}
+  private readonly index: CacheIndex;
+
+  constructor(
+    @Inject(imageCacheConfigToken) private readonly config: ReturnType<typeof resolveImageCacheConfig>,
+    connection: DatabaseConnection,
+  ) {
+    this.index = new CacheIndex(connection.db);
+  }
 
   async onModuleInit(): Promise<void> {
     const { directory } = this.config;
@@ -103,6 +113,7 @@ export class CacheService implements OnModuleInit {
         continue;
       }
       this.entries.set(key, { name, size, writtenAt });
+      this.index.track(key);
       this.totalBytes += size;
       this.lastWrite = writtenAt;
     }
@@ -119,8 +130,10 @@ export class CacheService implements OnModuleInit {
   }
 
   private forget(key: string, entry: CacheEntry): void {
+    this.revision = randomUUID();
     this.entries.delete(key);
     this.totalBytes -= entry.size;
+    this.index.forget(key);
   }
 
   private async evict(directory: string, incomingBytes: number, replacingKey?: string): Promise<void> {
@@ -136,21 +149,158 @@ export class CacheService implements OnModuleInit {
     }
   }
 
+  private async readFileForKey(key: string) {
+    const { directory } = this.config;
+    const entry = this.entries.get(key);
+    if (!directory || !entry) {
+      return undefined;
+    }
+    try {
+      return await readFile(join(directory, entry.name));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+      this.forget(key, entry);
+    }
+  }
+
+  private async verifiedBytes(key: string) {
+    const bytes = await this.readFileForKey(key);
+    return bytes && this.index.verify(key, bytes) ? bytes : undefined;
+  }
+
   private read(key: string) {
-    return this.enqueue(async () => {
-      const { directory } = this.config;
-      const entry = this.entries.get(key);
-      if (!directory || !entry) {
+    return this.enqueue(() => this.verifiedBytes(key));
+  }
+
+  private async matches(key: string, digest: string) {
+    const bytes = await this.readFileForKey(key);
+    if (!bytes || createHash("sha256").update(bytes).digest("hex") !== digest) {
+      return false;
+    }
+    if (this.index.file(key)?.digest !== digest) {
+      this.index.write(key, bytes);
+    }
+    return true;
+  }
+
+  private async checkItem({ resource, digest, manifest }: BookItem) {
+    if (resource.kind !== "page") {
+      const path = imageCachePath(resource);
+      if (!path) {
         return undefined;
       }
-      try {
-        return await readFile(join(directory, entry.name));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-        this.forget(key, entry);
+      const gallery =
+        resource.kind === "cover" && resource.galleryHref ? cacheRules.address(resource.galleryHref) : undefined;
+      if (
+        resource.kind === "cover" &&
+        resource.galleryHref !== undefined &&
+        (!gallery || gallery.site !== resource.site || gallery.page || gallery.fullComments)
+      ) {
+        return undefined;
       }
+      if (!(await this.matches(path.key, digest))) {
+        return false;
+      }
+      if (gallery) {
+        this.index.setCover(`${gallery.site}/gallery/${gallery.galleryId}`, path.key);
+      } else if (resource.kind === "thumbnail" && resource.indexes) {
+        this.index.setIndexes(path.key, resource.indexes);
+      }
+      return true;
+    }
+    const path = pageCachePath(resource.pageHref);
+    if (!path || Boolean(path.thumbnails) !== Boolean(manifest)) {
+      return undefined;
+    }
+    if (path.thumbnails && manifest && !(await this.matches(path.thumbnails, manifest))) {
+      return false;
+    }
+    return this.matches(path.name, digest);
+  }
+
+  checkBook(items: BookItem[]) {
+    return this.enqueue(async () => {
+      if (!this.config.directory) {
+        return { status: 404 };
+      }
+      const missing: number[] = [];
+      for (const [index, item] of items.entries()) {
+        const matches = await this.checkItem(item);
+        if (matches === undefined) {
+          return { status: 400 };
+        }
+        if (!matches) {
+          missing.push(index);
+        }
+      }
+      return { status: 200, missing, revision: this.revision };
+    });
+  }
+
+  private async verifiedFile(key: string, page?: number) {
+    const { directory } = this.config;
+    const entry = this.entries.get(key);
+    if (!directory || !entry) {
+      return undefined;
+    }
+    try {
+      const file = await stat(join(directory, entry.name));
+      if (file.size !== entry.size || !file.size || file.size > (page ? maxCachedPageBytes : maxCachedImageBytes)) {
+        return undefined;
+      }
+      if (file.ctimeMs !== entry.verifiedAt) {
+        const bytes = await this.verifiedBytes(key);
+        if (!bytes) {
+          return undefined;
+        }
+        if (page) {
+          const snapshot = decodeCachedPage(bytes);
+          if (
+            snapshot?.page.kind !== "reader" ||
+            snapshot.page.index !== page ||
+            pageCachePath(snapshot.url)?.name !== key
+          ) {
+            return undefined;
+          }
+          entry.readerTotal = snapshot.page.total;
+        } else if (!cachedImageExtension(bytes)) {
+          return undefined;
+        }
+        entry.verifiedAt = file.ctimeMs;
+      }
+      return entry;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+      this.forget(key, entry);
+      return undefined;
+    }
+  }
+
+  inventory(href: string, scope: BookScope) {
+    return this.enqueue(async () => {
+      const address = cacheRules.address(href);
+      if (!address || address.page || address.fullComments || address.batch !== 1) {
+        return { status: 400 };
+      }
+      if (!this.config.directory) {
+        return { status: 404 };
+      }
+      const gallery = `${address.site}/gallery/${address.galleryId}`;
+      const inventory = await bookInventory(
+        {
+          index: this.index,
+          read: (key) => this.verifiedBytes(key),
+          readerTotal: async (key, page) => (await this.verifiedFile(key, page))?.readerTotal,
+          image: async (key) => Boolean(await this.verifiedFile(key)),
+        },
+        gallery,
+        scope,
+      );
+      return { status: 200, inventory, revision: this.revision };
     });
   }
 
@@ -201,14 +351,15 @@ export class CacheService implements OnModuleInit {
     if (page.page.kind === "reader") {
       return this.write(path.name, path.name, bytes, true);
     }
-    const thumbnails = await cacheThumbnails(page.page.thumbnails);
-    const snapshot = new TextEncoder().encode(JSON.stringify({ ...page, page: { ...page.page, thumbnails } }));
+    const { snapshot, manifest } = await encodeCacheFiles(page, cacheRules);
     if (snapshot.byteLength > Math.min(maxCachedPageBytes, this.config.maxBytes)) {
       return 413;
     }
-    if (path.thumbnails) {
-      const manifest = new TextEncoder().encode(JSON.stringify({ url: page.url, thumbnails }));
-      await this.write(path.thumbnails, path.thumbnails, manifest, true);
+    if (path.thumbnails && manifest) {
+      const status = await this.write(path.thumbnails, path.thumbnails, manifest, true);
+      if (status !== 200) {
+        return status;
+      }
     }
     return this.write(path.name, path.name, snapshot, true);
   }
@@ -240,9 +391,11 @@ export class CacheService implements OnModuleInit {
       } finally {
         await removeFile(temporary);
       }
+      this.revision = randomUUID();
       this.entries.set(key, { name, size: bytes.length, writtenAt });
       this.totalBytes += bytes.length - (previous?.size ?? 0);
       this.lastWrite = Math.max(this.lastWrite, writtenAt);
+      this.index.write(key, bytes);
       if (previous && previous.name !== name) {
         await removeFile(join(directory, previous.name));
       }

@@ -1,12 +1,12 @@
-import { useTimeoutFn } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import type { ReadingGallery, ReadingLibraryRemoval, ReadingLibraryWriteResult, SiteAdapter } from "@better-eh/core";
 import type GalleryActionSheet from "../components/GalleryActionSheet.vue";
+import { useMessageStore } from "../stores/message";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import { getBookmarkOrigin } from "../utils/flight-geometry";
 import { readerPageFrames } from "../utils/reader-frames";
-import { librarySections } from "../utils/reading-library-route";
+import { librarySections, libraryUrl } from "../utils/reading-library-route";
 import type { LibrarySection } from "../utils/types/reading-library-route";
 import { useBookmarkFlight } from "./useBookmarkFlight";
 import type { useNavigation } from "./useNavigation";
@@ -47,21 +47,6 @@ interface CardAction {
    * 指明操作或当前页面所属的阅读库分组。
    */
   section?: LibrarySection;
-}
-
-interface LibraryNotice {
-  /**
-   * 这段内容应显示的文字。
-   */
-  text: string;
-  /**
-   * 原站确认的收藏状态。
-   */
-  saved?: boolean;
-  /**
-   * 这条提示是否表示先前操作失败。
-   */
-  failed?: boolean;
 }
 
 interface PendingRemoval {
@@ -139,12 +124,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
   const cardActionSheet = shallowRef<CardAction>();
   const cardActionDialog = shallowRef<InstanceType<typeof GalleryActionSheet> | null>(null);
   let cardActionTrigger: HTMLElement | undefined;
-  const libraryNotice = shallowRef<LibraryNotice>();
-  const { start: startLibraryNotice, stop: stopLibraryNotice } = useTimeoutFn(
-    () => (libraryNotice.value = undefined),
-    4800,
-    { immediate: false },
-  );
+  const messages = useMessageStore();
   const bookmarkFlight = useBookmarkFlight(app, reducedMotion);
   const pendingRemoval = shallowRef<PendingRemoval>();
   const removalError = shallowRef("");
@@ -178,8 +158,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       pendingRemoval.value = undefined;
       cardActionSheet.value = undefined;
       cardActionTrigger = undefined;
-      libraryNotice.value = undefined;
-      stopLibraryNotice();
+      messages.clear();
       bookmarkFlight.cancel();
     });
 
@@ -318,14 +297,15 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       return;
     }
     const trigger = source instanceof HTMLElement ? source : undefined;
-    libraryNotice.value = undefined;
-    stopLibraryNotice();
+    messages.clear();
     removalError.value = "";
     pendingRemoval.value = { change, trigger, title };
   }
 
   async function closeRemoval(): Promise<void> {
-    const trigger = pendingRemoval.value?.trigger;
+    const request = pendingRemoval.value;
+    // 批量删除成功后，退场中的操作条仍连接在文档上，焦点应直接回到列表标题。
+    const trigger = request?.change.type === "remove-many" && !selectingGalleries.value ? undefined : request?.trigger;
     const url = currentUrl.value;
     pendingRemoval.value = undefined;
     await nextTick();
@@ -363,12 +343,11 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     if (currentUrl.value !== url) {
       return;
     }
-    libraryNotice.value = { text: removalMessages[request.change.type] };
-    startLibraryNotice();
+    messages.success(removalMessages[request.change.type]);
   }
 
   function openCardActionSheet(event: MouseEvent, gallery: ReadingGallery, section?: LibrarySection): void {
-    if (bookmarksBusy.value || !(event.currentTarget instanceof HTMLElement)) {
+    if (!(event.currentTarget instanceof HTMLElement)) {
       return;
     }
     cardActionTrigger = event.currentTarget;
@@ -430,17 +409,19 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       return;
     }
 
-    libraryNotice.value = saved
-      ? { text: batch ? "所选画廊已在稍后阅读" : "已加入稍后阅读", saved: true }
-      : { text: message ?? "保存失败，请重试", failed: true };
-    const notice = libraryNotice.value;
-    startLibraryNotice();
+    if (!saved) {
+      messages.error(message ?? "保存失败，请重试");
+      return;
+    }
+    const notice = messages.success(batch ? "所选画廊已在稍后阅读" : "已加入稍后阅读", {
+      action: { label: "去看看", href: libraryUrl(adapter.home(new URL(currentUrl.value)), "later") },
+    });
     if (!added || flewToSidebar) {
       return;
     }
 
     await nextTick();
-    if (libraryNotice.value === notice) {
+    if (messages.current === notice) {
       bookmarkFlight.flyToNotice(start);
     }
   }
@@ -459,8 +440,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       requestRemoval({ type: "remove-from-later", href }, source, title);
       return;
     }
-    libraryNotice.value = undefined;
-    stopLibraryNotice();
+    messages.clear();
     bookmarkFlight.cancel();
     const url = currentUrl.value;
     const result = await changeLibrary({ type: "save-for-later", gallery: { href, title, cover, pages } });
@@ -479,8 +459,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     }
     const start = getBookmarkOrigin(event.currentTarget);
     const url = currentUrl.value;
-    libraryNotice.value = undefined;
-    stopLibraryNotice();
+    messages.clear();
     bookmarkFlight.cancel();
     const galleries = items.map(({ href, title, cover, pages }) => ({ href: galleryKey(href), title, cover, pages }));
     const hasNewGallery = galleries.some(({ href }) => !savedGalleryUrls.value.has(href));
@@ -542,9 +521,6 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     restoreCardActionFocus,
     submitCardAction,
     ...dialogActions(),
-    libraryNotice,
-    stopLibraryNotice,
-    startLibraryNotice,
     toggleReadLater,
     saveSelectedForLater,
     readAll,

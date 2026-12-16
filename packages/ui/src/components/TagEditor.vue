@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useTemplateRef } from "vue";
 import type { ManagedTag, TagChange, TagPreferences } from "@better-eh/core";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import TagColorPicker from "./TagColorPicker.vue";
 
 const props = defineProps<{
@@ -80,10 +82,16 @@ function submit(): void {
       <label class="tags-check"><input v-model="preferences.watched" type="checkbox" /> 关注</label>
       <label class="tags-check"><input v-model="preferences.hidden" type="checkbox" /> 隐藏</label>
     </fieldset>
-    <p v-if="error" class="notice" role="alert">{{ error }}</p>
+    <Message type="error" v-if="error" variant="notice" :text="error" />
     <div class="flex flex-wrap gap-2">
-      <button class="pill tags-primary" type="submit" :disabled="saving">{{ saving ? "保存中…" : "保存" }}</button>
-      <button class="pill" type="button" :disabled="saving" @click="emit('cancel')">取消</button>
+      <Button
+        appearance="compact"
+        variant="primary"
+        type="submit"
+        :disabled="saving"
+        :text="saving ? '保存中…' : '保存'"
+      />
+      <Button appearance="compact" :disabled="saving" @click="emit('cancel')" text="取消" />
     </div>
   </form>
 </template>

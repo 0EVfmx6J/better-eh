@@ -71,7 +71,6 @@ function install(): void {
   let transition: AbortController | undefined;
   let enhancedUrl: URL | undefined;
   let openedNativeUrl: string | undefined;
-  let frameNotice: HTMLElement | undefined;
   let enhancedState: unknown;
   let enhancedTitle = "";
   let enhancedFocus: HTMLElement | undefined;
@@ -128,44 +127,6 @@ function install(): void {
     } else {
       root?.shadowRoot?.querySelector<HTMLElement>(".eh-app")?.focus({ preventScroll: true });
     }
-  }
-
-  function showFrameNotice(surface: HTMLElement, target: URL): void {
-    const shadow = surface.shadowRoot;
-    if (!shadow) {
-      return;
-    }
-    const previousFocus = shadow.activeElement;
-    const notice = document.createElement("div");
-    notice.className = "native-frame-notice";
-    notice.setAttribute("role", "status");
-    const link = document.createElement("a");
-    link.href = nativeLink(target.href);
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.textContent = "在新标签页打开原站";
-    const message = document.createElement("span");
-    message.append("原站页面无法在这里载入。 ", link);
-    const close = document.createElement("button");
-    close.className = "notice-dismiss";
-    close.type = "button";
-    close.textContent = "×";
-    close.title = "关闭原站提示";
-    close.setAttribute("aria-label", close.title);
-    close.addEventListener("click", () => {
-      notice.remove();
-      frameNotice = undefined;
-      const focus =
-        previousFocus instanceof HTMLElement && previousFocus.getClientRects().length
-          ? previousFocus
-          : shadow.querySelector<HTMLElement>(".eh-app");
-      focus?.focus({ preventScroll: true });
-    });
-    notice.append(close, message);
-    frameNotice?.remove();
-    shadow.append(notice);
-    frameNotice = notice;
-    close.focus({ preventScroll: true });
   }
 
   async function showEnhanced(
@@ -270,7 +231,7 @@ function install(): void {
     }
     event.preventDefault();
     if (!transition) {
-      void hideEnhanced(cleanUrl(destination));
+      void hideEnhanced(cleanUrl(destination), link);
     }
   }
 
@@ -293,13 +254,13 @@ function install(): void {
     history.scrollRestoration = originalScrollRestoration;
   }
 
-  async function hideEnhanced(target: URL): Promise<void> {
+  async function hideEnhanced(target: URL, trigger: HTMLAnchorElement): Promise<void> {
     const surface = root;
     const currentApp = mounted;
     if (!surface || !currentApp) {
       return;
     }
-    frameNotice?.remove();
+    currentApp.setFrameNotice();
     const current = beginTransition();
     const { signal } = current;
     const startingUrl = location.href;
@@ -311,7 +272,7 @@ function install(): void {
         const loaded = await nativeFrame.load(target, signal);
         if (!loaded) {
           if (!signal.aborted && location.href === startingUrl) {
-            showFrameNotice(surface, target);
+            currentApp.setFrameNotice({ href: nativeLink(target.href), trigger });
           }
           return;
         }
@@ -326,7 +287,7 @@ function install(): void {
       }
     } catch {
       if (!signal.aborted && !surface.hidden) {
-        showFrameNotice(surface, target);
+        currentApp.setFrameNotice({ href: nativeLink(target.href), trigger });
       }
     } finally {
       if (!signal.aborted) {

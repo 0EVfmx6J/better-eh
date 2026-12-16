@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
-import ActionButton from "./ActionButton.vue";
+import { useId } from "vue";
+import Button from "./base/Button.vue";
+import Dialog from "./base/Dialog.vue";
+import Message from "./base/Message.vue";
 
 defineProps<{
   /**
@@ -34,34 +36,26 @@ const emit = defineEmits<{
    */
   cancel: [];
 }>();
-const dialog = useTemplateRef("dialog");
 const id = useId();
-
-onMounted(() => dialog.value?.showModal());
-onBeforeUnmount(() => dialog.value?.close());
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <Dialog
     class="confirmation-dialog"
     role="alertdialog"
-    :aria-busy="busy"
+    :busy="busy"
     :aria-labelledby="id + '-title'"
     :aria-describedby="id + '-message'"
-    @cancel.prevent="!busy && emit('cancel')"
-    @click.self="!busy && emit('cancel')"
-    @touchmove.self.prevent
-    @wheel.self.prevent
+    @dismiss="emit('cancel')"
   >
     <div class="confirmation-content p-5 wrap-anywhere">
       <h2 :id="id + '-title'">{{ title }}</h2>
       <p :id="id + '-message'">{{ message }}</p>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <Message type="error" v-if="error" :text="error" />
       <div class="confirmation-actions mt-[18px] flex flex-wrap justify-end gap-2">
-        <ActionButton autofocus :disabled="busy" @click="emit('cancel')">取消</ActionButton>
-        <ActionButton variant="danger" :disabled="busy" @click="emit('confirm')">{{ confirmLabel }}</ActionButton>
+        <Button autofocus :disabled="busy" @click="emit('cancel')" text="取消" />
+        <Button variant="danger" :disabled="busy" @click="emit('confirm')" :text="confirmLabel" />
       </div>
     </div>
-  </dialog>
+  </Dialog>
 </template>

@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "./styles/theme.css";
 @import "./styles/foundation.css";
+@import "./styles/button.css";
 @import "./styles/header.css";
 @import "./styles/tag-color-picker.css";
 @import "./styles/tag-management.css";
@@ -8,13 +9,16 @@
 @import "./styles/sync-settings.css";
 @import "./styles/galleries.css";
 @import "./styles/gallery-comments.css";
+@import "./styles/book-cache.css";
 @import "./styles/feedback.css";
+@import "./styles/selection.css";
 @import "./styles/reader.css";
 @import "./styles/actions.css";
 @import "./styles/reader-pages.css";
 
 /* 用户脚本编译后把这份样式注入自己的 Shadow DOM。 */
 @source './components';
+@source './pages';
 @source './BetterEhApp.vue';
 
 @theme inline {

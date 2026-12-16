@@ -6,8 +6,10 @@ import type { GalleryComments } from "@better-eh/core";
 import { appendUnique } from "../utils/append-unique";
 import { stopScrollMomentum } from "../utils/stop-scroll-momentum";
 import BackToTopButton from "./BackToTopButton.vue";
+import Button from "./base/Button.vue";
+import Dialog from "./base/Dialog.vue";
+import Message from "./base/Message.vue";
 import InfiniteScroll from "./InfiniteScroll.vue";
-import LoadingSpinner from "./LoadingSpinner.vue";
 
 const props = defineProps<{
   /**
@@ -43,10 +45,10 @@ const emit = defineEmits<{
 }>();
 
 const titleId = useId();
-const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const dialog = useTemplateRef("dialog");
 const scroll = useTemplateRef("scroll");
 const viewport = computed(() => scroll.value?.viewport ?? null);
-const trigger = useTemplateRef<HTMLElement>("trigger");
+const trigger = useTemplateRef("trigger");
 const open = shallowRef(false);
 const loaded = shallowRef<GalleryComments>();
 const comments = computed(() => loaded.value ?? props.comments);
@@ -64,7 +66,7 @@ const reachedEnd = computed(() =>
   Boolean(comments.value?.items.length && !comments.value.moreHref && !loading.value && !failed.value),
 );
 const { y: scrollY, isScrolling, measure } = useScroll(viewport);
-const closeButton = useTemplateRef<HTMLButtonElement>("closeButton");
+const closeButton = useTemplateRef("closeButton");
 let stoppingScroll = false;
 let request: AbortController | undefined;
 const scrollPositions = new Map<string, number>();
@@ -195,21 +197,13 @@ async function backToTop(): Promise<void> {
   element.scrollTo({ top: 0, behavior: reducedMotion.value ? "instant" : "smooth" });
 }
 
-watch(
-  dialog,
-  (element) => {
-    if (!element) {
-      return;
-    }
-    element.showModal();
-    measure();
-    const top = scrollPositions.get(props.galleryHref);
-    if (top !== undefined) {
-      requestAnimationFrame(() => viewport.value?.scrollTo({ top, behavior: "instant" }));
-    }
-  },
-  { flush: "post" },
-);
+function restoreScrollPosition() {
+  measure();
+  const top = scrollPositions.get(props.galleryHref);
+  if (top !== undefined) {
+    requestAnimationFrame(() => viewport.value?.scrollTo({ top, behavior: "instant" }));
+  }
+}
 watch(
   () => props.comments,
   () => {
@@ -241,27 +235,27 @@ function restoreFocus(): void {
 </script>
 
 <template>
-  <button
+  <Button
+    appearance="compact"
+    :icon="MessageSquare"
+    :icon-size="15"
     ref="trigger"
-    class="pill shrink-0 whitespace-nowrap max-[960px]:min-h-[44px]!"
-    type="button"
+    class="shrink-0 whitespace-nowrap max-[960px]:min-h-[44px]!"
     aria-haspopup="dialog"
     @click="open = true"
   >
-    <MessageSquare :size="15" aria-hidden="true" />
     评论<span v-if="total !== undefined" class="tabular-nums">{{ total }}</span>
-  </button>
+  </Button>
 
   <Transition name="gallery-comments-drawer" @after-leave="restoreFocus">
-    <dialog
+    <Dialog
       v-if="open"
       ref="dialog"
       class="gallery-comments-drawer"
       :aria-labelledby="titleId"
-      @cancel.prevent="close"
-      @click.self="close"
-      @wheel.self.prevent
-      @touchmove.self.prevent
+      transition
+      @dismiss="close"
+      @opened="restoreScrollPosition"
     >
       <InfiniteScroll
         ref="scroll"
@@ -291,32 +285,21 @@ function restoreFocus(): void {
               </span>
             </h2>
             <div class="flex items-center gap-1">
-              <button
-                class="icon-button"
-                type="button"
-                aria-label="刷新评论"
-                title="刷新评论"
-                :disabled="refreshing"
+              <Button
+                appearance="icon"
+                label="刷新评论"
+                tooltip
+                :loading="refreshing"
                 @click="refresh"
-              >
-                <LoadingSpinner v-if="refreshing" :size="18" />
-                <RefreshCw v-else :size="18" aria-hidden="true" />
-              </button>
-              <button
-                ref="closeButton"
-                class="icon-button"
-                type="button"
-                aria-label="关闭评论"
-                autofocus
-                @click="close"
-              >
-                <X :size="20" aria-hidden="true" />
-              </button>
+                :icon="RefreshCw"
+                :icon-size="18"
+              />
+              <Button appearance="icon" ref="closeButton" label="关闭评论" autofocus @click="close" :icon="X" />
             </div>
           </header>
         </template>
         <template #default>
-          <p v-if="refreshFailed" class="py-3 text-muted" role="status">刷新评论失败，可点击刷新按钮重试。</p>
+          <Message v-if="refreshFailed" class="py-3 text-muted" text="刷新评论失败，可点击刷新按钮重试。" />
           <ul v-if="comments?.items.length" role="list" class="m-0 list-none divide-y divide-solid divide-line p-0">
             <li
               v-for="comment in comments.items"
@@ -348,14 +331,16 @@ function restoreFocus(): void {
               </p>
             </li>
           </ul>
-          <p v-else-if="!comments?.moreHref" class="py-5 text-muted">
-            {{ comments ? "暂无评论" : "无法读取评论。" }}
-          </p>
+          <Message
+            v-else-if="!comments?.moreHref"
+            class="py-5 text-muted"
+            :text="comments ? '暂无评论' : '无法读取评论。'"
+          />
         </template>
         <template #after>
           <BackToTopButton :visible="scrollY > 1" label="回到评论顶部" @click="backToTop" />
         </template>
       </InfiniteScroll>
-    </dialog>
+    </Dialog>
   </Transition>
 </template>

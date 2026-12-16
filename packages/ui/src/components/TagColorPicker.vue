@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Check, ChevronDown, Pipette, X } from "@lucide/vue";
 import { computed, shallowRef, useId, useTemplateRef } from "vue";
+import Button from "./base/Button.vue";
+import Dialog from "./base/Dialog.vue";
+import Message from "./base/Message.vue";
 
 const swatches = [
   { name: "红色", value: "#cc3d46" },
@@ -25,7 +28,7 @@ const props = defineProps<{
 }>();
 const color = defineModel<string>({ required: true });
 const dialogId = useId();
-const dialog = useTemplateRef("dialog");
+const opened = shallowRef(false);
 const trigger = useTemplateRef("trigger");
 const draft = shallowRef("");
 
@@ -51,12 +54,11 @@ const nativeColor = computed(() => normalize(previewColor.value) || "#000000");
 
 function open(): void {
   draft.value = color.value;
-  dialog.value?.showModal();
+  opened.value = true;
 }
 
 function close(): void {
-  dialog.value?.close();
-  trigger.value?.focus({ preventScroll: true });
+  opened.value = false;
 }
 
 function confirm(): void {
@@ -79,11 +81,11 @@ function pickNative(event: Event): void {
 <template>
   <div class="tags-field">
     <span>颜色</span>
-    <button
+    <Button
+      appearance="plain"
       ref="trigger"
       class="tag-color-trigger"
-      type="button"
-      :aria-label="'选择标签颜色，当前：' + (color || '默认颜色')"
+      :label="'选择标签颜色，当前：' + (color || '默认颜色')"
       aria-haspopup="dialog"
       :aria-controls="dialogId"
       @click="open"
@@ -91,25 +93,20 @@ function pickNative(event: Event): void {
       <span class="tag-color" :style="{ backgroundColor: color || defaultColor }" aria-hidden="true" />
       <span>{{ color || "默认颜色" }}</span>
       <ChevronDown :size="15" aria-hidden="true" />
-    </button>
+    </Button>
   </div>
 
-  <dialog
+  <Dialog
     :id="dialogId"
-    ref="dialog"
+    v-model:open="opened"
+    @closed="trigger?.focus({ preventScroll: true })"
     class="tag-color-dialog"
     :aria-labelledby="dialogId + '-title'"
-    @click.self="close"
-    @cancel.prevent="close"
-    @touchmove.self.prevent
-    @wheel.self.prevent
   >
     <div class="tag-color-panel">
       <header class="tag-color-header">
         <h3 :id="dialogId + '-title'">选择标签颜色</h3>
-        <button class="icon-button" type="button" autofocus aria-label="关闭颜色面板" @click="close">
-          <X :size="20" aria-hidden="true" />
-        </button>
+        <Button appearance="icon" autofocus label="关闭颜色面板" @click="close" :icon="X" />
       </header>
 
       <div class="tag-color-content">
@@ -153,17 +150,20 @@ function pickNative(event: Event): void {
               @keydown.enter.prevent="confirm"
             />
           </label>
-          <button class="pill" type="button" @click="draft = ''">恢复默认</button>
+          <Button appearance="compact" @click="draft = ''" text="恢复默认" />
         </div>
-        <p v-if="invalid" :id="dialogId + '-error'" class="tag-color-error" role="status">
-          输入 3 位或 6 位十六进制色值。
-        </p>
+        <Message
+          v-if="invalid"
+          :id="dialogId + '-error'"
+          class="tag-color-error"
+          text="输入 3 位或 6 位十六进制色值。"
+        />
       </div>
 
       <footer class="tag-color-footer">
-        <button class="pill" type="button" @click="close">取消</button>
-        <button class="pill tags-primary" type="button" :disabled="invalid" @click="confirm">应用颜色</button>
+        <Button appearance="compact" @click="close" text="取消" />
+        <Button appearance="compact" variant="primary" :disabled="invalid" @click="confirm" text="应用颜色" />
       </footer>
     </div>
-  </dialog>
+  </Dialog>
 </template>

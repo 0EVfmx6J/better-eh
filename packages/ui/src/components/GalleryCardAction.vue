@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Bookmark, Trash2 } from "@lucide/vue";
+import Button from "./base/Button.vue";
 
 withDefaults(
   defineProps<{
@@ -31,18 +32,18 @@ withDefaults(
 </script>
 
 <template>
-  <button
+  <Button
+    appearance="plain"
+    :icon="destructive ? Trash2 : Bookmark"
+    :icon-size="18"
     class="card-hover-action"
-    :class="{ 'action-button-danger-subtle': destructive }"
-    type="button"
-    :aria-label="label + '：' + title"
+    :variant="destructive ? 'danger-subtle' : 'secondary'"
+    :label="label + '：' + title"
     :aria-pressed="pressed"
     :aria-haspopup="destructive ? 'dialog' : undefined"
     :aria-disabled="pressed !== undefined ? busy : undefined"
     :disabled="pressed === undefined && busy"
   >
-    <Trash2 v-if="destructive" :size="18" aria-hidden="true" />
-    <Bookmark v-else :size="18" aria-hidden="true" />
     <span class="card-hover-action-label" aria-hidden="true"><slot>{{ label }}</slot></span>
-  </button>
+  </Button>
 </template>

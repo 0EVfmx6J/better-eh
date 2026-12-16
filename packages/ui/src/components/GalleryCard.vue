@@ -1,0 +1,98 @@
+<script lang="ts">
+const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+</script>
+
+<script setup lang="ts">
+import { Image } from "@lucide/vue";
+import { computed } from "vue";
+import BookCacheButton from "./BookCacheButton.vue";
+import DeviceSourceIcon from "./DeviceSourceIcon.vue";
+import GalleryCover from "./GalleryCover.vue";
+import GalleryMoreButton from "./GalleryMoreButton.vue";
+import type { GalleryCardItem } from "./types/gallery-card";
+
+const props = defineProps<{
+  // 当前卡片的画廊及阅读进度。
+  item: GalleryCardItem;
+  // 有分组标题时卡片标题下移一级。
+  grouped: boolean;
+  // 多选期间暂停普通导航和快捷操作。
+  selecting: boolean;
+  // 是否选中了当前画廊。
+  selected: boolean;
+  // 操作进行中时锁定复选框。
+  selectionBusy: boolean;
+  // 宽屏直接显示快捷操作，窄屏通过菜单展开。
+  desktop: boolean;
+  // 当前画廊的操作面板是否打开。
+  expanded: boolean;
+}>();
+const emit = defineEmits<{
+  // 用户点击画廊链接。
+  navigate: [event: MouseEvent];
+  // 请求显示当前卡片的操作。
+  openActions: [event: MouseEvent];
+  // 用户改变复选框状态。
+  select: [event: Event];
+}>();
+const pageCount = computed(() => {
+  const { progressIndex, pages } = props.item;
+  if (progressIndex) {
+    return pages >= progressIndex ? `${progressIndex}/${pages} 页` : `第 ${progressIndex} 页`;
+  }
+  return pages ? `${pages} 页` : "";
+});
+</script>
+
+<template>
+  <article
+    class="gallery-card"
+    :class="{ 'is-selected': selecting && selected }"
+    :data-gallery-href="item.href"
+    role="listitem"
+  >
+    <label v-if="selecting" class="card-selector">
+      <input
+        type="checkbox"
+        :aria-label="'选择 ' + item.title"
+        :checked="selected"
+        :disabled="selectionBusy"
+        @change="emit('select', $event)"
+      />
+    </label>
+    <component
+      :is="selecting ? 'div' : 'a'"
+      class="card-link"
+      :href="selecting ? undefined : item.href"
+      @click="!selecting && emit('navigate', $event)"
+    >
+      <div class="poster">
+        <GalleryCover v-if="item.cover" :image="item.cover" lazy />
+        <Image v-else :size="24" class="muted" aria-hidden="true" />
+        <DeviceSourceIcon v-if="item.sourceDevice" class="card-device-source" :device="item.sourceDevice" />
+        <span v-if="pageCount" class="page-count">{{ pageCount }}</span>
+      </div>
+      <div class="card-meta">
+        <p v-if="item.category" class="category">{{ item.category }}</p>
+        <component :is="grouped ? 'h3' : 'h2'" class="card-title">{{ item.title }}</component>
+        <time v-if="item.recordedAt !== undefined" class="posted" :datetime="new Date(item.recordedAt).toISOString()">
+          {{ dateFormat.format(item.recordedAt) }}
+        </time>
+        <p v-else-if="item.posted" class="posted">{{ item.posted }}</p>
+      </div>
+    </component>
+    <div v-if="!selecting && $slots.default" class="card-quick-action">
+      <template v-if="desktop">
+        <slot />
+        <BookCacheButton :gallery="item" placement="card" />
+      </template>
+      <GalleryMoreButton
+        v-else
+        :href="item.href"
+        :title="item.title"
+        :expanded="expanded"
+        @click="emit('openActions', $event)"
+      />
+    </div>
+  </article>
+</template>

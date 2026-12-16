@@ -2,13 +2,14 @@
 import { History, Plus, X } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
-import type { CompleteTags, TagCompletion } from "@better-eh/core";
+import type { CompleteTags, SearchHistoryEntry, TagCompletion } from "@better-eh/core";
+import { useTagSuggestions } from "../composables/useTagSuggestions";
 import { useSearchHistoryStore } from "../stores/search-history";
-import { useTagDirectoryStore } from "../stores/tag-directory";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 
-const { directory, loading, failed } = storeToRefs(useTagDirectoryStore());
 const searchHistory = useSearchHistoryStore();
 const { recent, error: historyError, clearing } = storeToRefs(searchHistory);
 const props = defineProps<{
@@ -49,72 +50,23 @@ const dismissed = shallowRef(false);
 const confirmClearHistory = shallowRef(false);
 const caret = shallowRef(0);
 const activeIndex = shallowRef(-1);
-const remoteOptions = shallowRef<TagCompletion[]>([]);
-const remotePending = shallowRef(false);
 defineExpose({
   focus: () => control.value?.focus({ preventScroll: true }),
 });
 const canSuggest = computed(() => focused.value && !composing.value && !dismissed.value);
 const historyOptions = computed(() => (!query.value.trim() && !composing.value ? recent.value : []));
-const localOptions = computed(() =>
-  canSuggest.value && !historyOptions.value.length ? (directory.value?.complete(query.value, caret.value) ?? []) : [],
+const { suggestions, remotePending, loading, failed } = useTagSuggestions(
+  query,
+  caret,
+  computed(() => canSuggest.value && !historyOptions.value.length),
+  () => props.completeTags,
 );
-const suggestions = computed(() => {
-  if (!canSuggest.value || historyOptions.value.length) {
-    return [];
-  }
-  if (localOptions.value.length || !props.completeTags) {
-    return localOptions.value;
-  }
-  return remoteOptions.value.map((option) => ({
-    ...option,
-    label: directory.value?.translate(option.key) ?? option.label,
-  }));
-});
-const canRequest = computed(
-  () => canSuggest.value && Boolean(directory.value) && !historyOptions.value.length && !localOptions.value.length,
-);
-watch([query, caret, canRequest], ([text, position, enabled], _, onCleanup) => {
-  remoteOptions.value = [];
-  const complete = props.completeTags;
-  if (!complete || !enabled || !text.trim()) {
-    return;
-  }
-
-  const request = new AbortController();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const timer = setTimeout(async () => {
-    remotePending.value = true;
-    timeout = setTimeout(() => {
-      request.abort();
-      remotePending.value = false;
-    }, 8000);
-    try {
-      const options = await complete(text, position, request.signal);
-      if (!request.signal.aborted) {
-        remoteOptions.value = options;
-      }
-    } catch {
-      // 标签建议加载失败时，仍然允许用户提交搜索。
-    } finally {
-      clearTimeout(timeout);
-      if (!request.signal.aborted) {
-        remotePending.value = false;
-      }
-    }
-  }, 200);
-  onCleanup(() => {
-    clearTimeout(timer);
-    clearTimeout(timeout);
-    remotePending.value = false;
-    request.abort();
-  });
-});
-const optionCount = computed(() => historyOptions.value.length || suggestions.value.length);
+const options = computed(() => (historyOptions.value.length ? historyOptions.value : suggestions.value));
+const optionCount = computed(() => options.value.length);
 const activeId = computed(() =>
   activeIndex.value >= 0 && activeIndex.value < optionCount.value ? listId + "-" + activeIndex.value : undefined,
 );
-watch([historyOptions, suggestions], () => {
+watch(options, () => {
   activeIndex.value = -1;
 });
 
@@ -166,6 +118,14 @@ async function clearHistory(): Promise<void> {
   }
 }
 
+function choose(option: SearchHistoryEntry | TagCompletion) {
+  if ("term" in option) {
+    emit("selectHistory", option.term);
+  } else {
+    emit("add", option.query);
+  }
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (composing.value || event.isComposing) {
     return;
@@ -182,16 +142,10 @@ function onKeydown(event: KeyboardEvent): void {
     activeIndex.value = current < 0 && step < 0 ? count - 1 : (current + step + count) % count;
     list.value?.children[activeIndex.value]?.scrollIntoView({ block: "nearest" });
   } else if (event.key === "Enter") {
-    const term = historyOptions.value[activeIndex.value]?.term;
-    if (term) {
-      event.preventDefault();
-      emit("selectHistory", term);
-      return;
-    }
-    const option = suggestions.value[activeIndex.value];
+    const option = options.value[activeIndex.value];
     if (option) {
       event.preventDefault();
-      emit("add", option.query);
+      choose(option);
     } else if (!query.value.trim()) {
       event.preventDefault();
       emit("search");
@@ -233,88 +187,75 @@ function submit(): void {
           @compositionstart="composing = true"
           @compositionend="composing = false"
         />
-        <button
+        <Button
+          appearance="icon"
           v-if="query"
-          type="button"
-          class="icon-button search-clear"
-          aria-label="清除搜索内容"
-          title="清除搜索内容"
+          class="search-clear"
+          label="清除搜索内容"
+          tooltip
           @click="clearSearch"
-        >
-          <X :size="16" aria-hidden="true" />
-        </button>
-        <button
+          :icon="X"
+          :icon-size="16"
+        />
+        <Button
+          appearance="icon"
           type="submit"
-          class="icon-button"
-          aria-label="添加条件"
-          title="添加条件"
+          label="添加条件"
+          tooltip
           :disabled="!query.trim()"
           @mousedown.prevent
-        >
-          <Plus :size="20" aria-hidden="true" />
-        </button>
+          :icon="Plus"
+        />
       </div>
       <slot name="actions" />
     </div>
     <slot />
-    <div v-if="historyOptions.length" class="tag-suggestions">
-      <div class="flex items-center justify-between gap-2 px-2.5 text-xs text-muted">
+    <div v-if="optionCount" class="tag-suggestions">
+      <div v-if="historyOptions.length" class="flex items-center justify-between gap-2 px-2.5 text-xs text-muted">
         <span>最近搜索</span>
-        <button
-          type="button"
+        <Button
+          appearance="plain"
           class="min-h-11 rounded-md px-2 hover:bg-panel"
           aria-haspopup="dialog"
           @mousedown.prevent
           @click="confirmClearHistory = true"
-        >
-          清空历史
-        </button>
+          text="清空历史"
+        />
       </div>
-      <ul :id="listId" ref="list" class="m-0 list-none p-0" role="listbox" aria-label="最近搜索">
+      <ul
+        :id="listId"
+        ref="list"
+        class="m-0 list-none p-0"
+        role="listbox"
+        :aria-label="historyOptions.length ? '最近搜索' : '标签联想'"
+      >
         <li
-          v-for="({ term, sourceDevice }, index) in historyOptions"
+          v-for="(option, index) in options"
           :id="listId + '-' + index"
-          :key="term"
+          :key="'term' in option ? option.term : option.key"
           role="option"
           :aria-selected="index === activeIndex"
           @mousedown.prevent
-          @click="emit('selectHistory', term)"
+          @click="choose(option)"
         >
-          <span class="flex items-center gap-2.5">
-            <DeviceSourceIcon v-if="sourceDevice" class="shrink-0 text-muted" :device="sourceDevice" />
+          <span v-if="'term' in option" class="flex items-center gap-2.5">
+            <DeviceSourceIcon v-if="option.sourceDevice" class="shrink-0 text-muted" :device="option.sourceDevice" />
             <History v-else :size="16" class="shrink-0 text-muted" aria-hidden="true" />
-            <span>{{ term }}</span>
+            <span>{{ option.term }}</span>
           </span>
+          <template v-else>
+            <span>{{ option.label }}</span>
+            <small>{{ option.key }}</small>
+          </template>
         </li>
       </ul>
     </div>
-    <ul
-      v-else-if="suggestions.length"
-      :id="listId"
-      ref="list"
-      class="tag-suggestions"
-      role="listbox"
-      aria-label="标签联想"
-    >
-      <li
-        v-for="(option, index) in suggestions"
-        :id="listId + '-' + index"
-        :key="option.key"
-        role="option"
-        :aria-selected="index === activeIndex"
-        @mousedown.prevent
-        @click="emit('add', option.query)"
-      >
-        <span>{{ option.label }}</span>
-        <small>{{ option.key }}</small>
-      </li>
-    </ul>
     <div v-else-if="canSuggest && query.trim() && (loading || failed)" class="tag-suggestions tag-suggestion-status">
-      <p role="status">{{ loading ? "正在加载标签词库…" : "标签词库加载失败" }}</p>
-      <button v-if="failed && !loading" class="pill" type="button" @mousedown.prevent @click="retryTags">重试</button>
+      <Message :text="loading ? '正在加载标签词库…' : '标签词库加载失败'" />
+      <Button appearance="compact" v-if="failed && !loading" @mousedown.prevent @click="retryTags" text="重试" />
     </div>
     <p v-else-if="!query.trim() && !recent.length && !historyError" class="px-2.5 pt-5 text-muted">还没有搜索记录</p>
-    <p v-if="historyError && !confirmClearHistory" class="px-2.5 pt-2 text-muted" role="status">{{ historyError }}</p>
+    <Message v-if="historyError && !confirmClearHistory" class="px-2.5 pt-2 text-muted" :text="historyError" />
     <ConfirmationDialog
       v-if="confirmClearHistory"
       title="清空搜索历史？"

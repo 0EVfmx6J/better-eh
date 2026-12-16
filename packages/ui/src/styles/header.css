@@ -142,10 +142,6 @@
 .search-condition {
   @apply border border-line bg-panel px-3 active:bg-line;
 }
-.icon-button {
-  @apply inline-grid h-[44px] w-[44px] flex-none place-items-center rounded-[9px];
-}
-.icon-button:hover:not(:disabled),
 .header-back:active {
   @apply bg-panel;
 }
@@ -218,7 +214,8 @@
 @media (min-width: 960px) {
   .has-site-nav {
     @apply grid;
-    grid-template-columns: 216px minmax(0, 1fr);
+    --sidebar-width: 216px;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
   .has-site-nav .masthead {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onClickOutside, useEventListener, useResizeObserver } from "@vueuse/core";
-import { onMounted, toRef, useTemplateRef } from "vue";
-import ActionButton from "./ActionButton.vue";
+import { computed, onMounted, toRef, useTemplateRef } from "vue";
+import Button from "./base/Button.vue";
+import Dialog from "./base/Dialog.vue";
 
 const props = defineProps<{
   /**
@@ -35,7 +36,8 @@ const emit = defineEmits<{
    */
   dismiss: [restoreFocus: boolean];
 }>();
-const panel = useTemplateRef("panel");
+const dialog = useTemplateRef("dialog");
+const panel = computed(() => dialog.value?.element);
 const toggleButton = useTemplateRef("toggleButton");
 
 function place(): boolean {
@@ -80,27 +82,24 @@ useResizeObserver(panel, place);
 </script>
 
 <template>
-  <div
+  <Dialog
     id="gallery-tag-search"
-    ref="panel"
+    ref="dialog"
     class="tag-search-popover"
-    role="dialog"
+    :modal="false"
     aria-labelledby="gallery-tag-search-label"
-    @keydown.esc.stop.prevent="emit('dismiss', true)"
+    @dismiss="emit('dismiss', true)"
     @focusout="onFocusout"
   >
     <p id="gallery-tag-search-label">{{ label }}</p>
     <div class="tag-search-popover-actions flex flex-wrap gap-2" @mousedown.prevent>
-      <button
+      <Button
         ref="toggleButton"
-        class="pill action-button"
-        :class="{ 'action-button-danger-subtle': inSearch }"
-        type="button"
+        :variant="inSearch ? 'danger-subtle' : 'secondary'"
         @click="emit('toggle')"
-      >
-        {{ inSearch ? "从搜索框移除" : "添加到搜索框" }}
-      </button>
-      <ActionButton variant="primary" :href="href" @click="emit('search', $event)">直接搜索</ActionButton>
+        :text="inSearch ? '从搜索框移除' : '添加到搜索框'"
+      />
+      <Button variant="primary" :href="href" @click="emit('search', $event)" text="直接搜索" />
     </div>
-  </div>
+  </Dialog>
 </template>

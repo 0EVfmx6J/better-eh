@@ -87,23 +87,12 @@ const emit = defineEmits<{
 const { search, searchOpen, openSearch, closeSearch, loadTags, submitSearch } = props.searchPanel;
 const { home, nativeHref, navigationItems, activeUrl, back, goBack, refreshPage } = props.routing;
 const header = useTemplateRef("header");
-const siteMenu = useTemplateRef("siteMenu");
 const menuOpen = shallowRef(false);
 const smallReaderHeader = useMediaQuery("(max-width: 480px)");
 const wideReader = computed(() => props.desktop && props.isReader);
 const compactSearch = computed(() => !props.desktop);
 
-function openSiteMenu(): void {
-  const dialog = siteMenu.value?.dialog;
-  if (!dialog || dialog.open) {
-    return;
-  }
-  dialog.showModal();
-  menuOpen.value = true;
-}
-
 function closeSiteMenu(): void {
-  siteMenu.value?.dialog?.close();
   menuOpen.value = false;
 }
 
@@ -168,7 +157,7 @@ defineExpose({
     :bookmarks-busy="bookmarksBusy"
     @navigate="(event, href) => emit('navigate', event, href)"
     @go-back="goBack"
-    @open-site-menu="openSiteMenu"
+    @open-site-menu="menuOpen = true"
     @open-search="openSearch()"
     @refresh="refreshPage"
     @toggle-bookmark="emit('toggleBookmark', $event)"
@@ -190,7 +179,7 @@ defineExpose({
 
   <SiteMenu
     v-if="navigationItems.length"
-    ref="siteMenu"
+    :open="menuOpen"
     :items="navigationItems"
     :current-url="activeUrl"
     @close="closeSiteMenu"

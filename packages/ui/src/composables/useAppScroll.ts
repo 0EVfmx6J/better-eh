@@ -18,11 +18,16 @@ export function useAppScroll(
   busy: Readonly<Ref<boolean>>,
 ) {
   const refreshBlocked = computed(
-    () => page.value.kind === "sync-settings" || Boolean(pending.value || savingTags.value),
+    () =>
+      page.value.kind === "sync-settings" || page.value.kind === "books" || Boolean(pending.value || savingTags.value),
   );
   const pullRefreshBlocked = computed(() => refreshBlocked.value || hasPrevious.value || loadingPrevious.value);
   const virtual = computed(
-    () => page.value.kind !== "tags" && page.value.kind !== "sync-settings" && page.value.kind !== "rate-limited",
+    () =>
+      page.value.kind !== "books" &&
+      page.value.kind !== "tags" &&
+      page.value.kind !== "sync-settings" &&
+      page.value.kind !== "rate-limited",
   );
   const scrollItemKeys = computed(() => {
     const current = page.value;

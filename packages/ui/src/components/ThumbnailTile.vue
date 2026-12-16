@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ImageOff } from "@lucide/vue";
 import { useElementSize } from "@vueuse/core";
 import { computed, useTemplateRef } from "vue";
 import type { Thumbnail } from "@better-eh/core";
@@ -16,7 +17,7 @@ const props = defineProps<{
 }>();
 const tile = useTemplateRef("tile");
 const { width, height } = useElementSize(tile);
-const { source, loaded, failed } = useGalleryImage(
+const { source, loaded, failed, unavailable } = useGalleryImage(
   () => props.thumb.image,
   tile,
   () => Boolean(props.fill),
@@ -44,7 +45,10 @@ const crop = computed(() => {
     class="thumbnail-image relative overflow-hidden bg-panel"
     :class="fill ? 'size-full' : 'aspect-[4/5]'"
   >
-    <span v-if="crop" class="thumbnail-sprite absolute origin-top-left overflow-hidden" :style="crop">
+    <span v-if="unavailable && !fill" class="muted grid h-full place-items-center" aria-hidden="true">
+      <ImageOff :size="18" />
+    </span>
+    <span v-else-if="crop" class="thumbnail-sprite absolute origin-top-left overflow-hidden" :style="crop">
       <img
         v-if="source && thumb.sprite"
         class="absolute max-w-none"

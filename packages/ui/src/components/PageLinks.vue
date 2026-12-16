@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight } from "@lucide/vue";
+import Button from "./base/Button.vue";
 
 defineProps<{
   /**
@@ -21,11 +22,17 @@ const emit = defineEmits<{
 
 <template>
   <nav class="pagination" aria-label="分页">
-    <a v-if="previous" class="pill" :href="previous" @click="emit('navigate', $event, previous)">
-      <ArrowLeft :size="16" aria-hidden="true" /> 上一页
-    </a>
-    <a v-if="next" class="pill next" :href="next" @click="emit('navigate', $event, next)">
+    <Button
+      appearance="compact"
+      :icon="ArrowLeft"
+      :icon-size="16"
+      v-if="previous"
+      :href="previous"
+      @click="emit('navigate', $event, previous)"
+      text="上一页"
+    />
+    <Button appearance="compact" v-if="next" class="next" :href="next" @click="emit('navigate', $event, next)">
       下一页 <ArrowRight :size="16" aria-hidden="true" />
-    </a>
+    </Button>
   </nav>
 </template>

@@ -1,5 +1,6 @@
 import type { GalleryImageLoader, OriginImageLoader, ReaderImageLoader } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
+import type { createBookDatabase } from "../book-cache/database";
 import { createCacheWrites } from "../cache-writes";
 import { createLocalImageCache } from "./local";
 import { downloadImage } from "./origin";
@@ -14,6 +15,7 @@ type ImageResource = Parameters<ReturnType<typeof createImageSync>["read"]>[0];
  * @param loadOrigin 从原站读取图片字节的方法。
  * @param site 当前站点域名。
  * @param rules 用来解析页面地址与图片键的缓存规则。
+ * @param books 用户主动保存在本机的整本缓存。
  * @param sync 可选的远程图片缓存。
  * @return 提供缓存读取和回填的加载函数。
  */
@@ -21,6 +23,7 @@ export function createImageCacheLoaders(
   loadOrigin: OriginImageLoader,
   site: string,
   rules: CacheRules,
+  books: ReturnType<typeof createBookDatabase>,
   sync?: ReturnType<typeof createImageSync>,
 ) {
   const local = createLocalImageCache();
@@ -29,10 +32,12 @@ export function createImageCacheLoaders(
   async function read(key: string, signal: AbortSignal, resource?: ImageResource): Promise<Blob | undefined> {
     signal.throwIfAborted();
     const found = local.read(key);
-    if (found || !sync || !resource) {
+    if (found) {
       return found;
     }
-    const remote = await sync.read(resource, signal);
+    const saved = await books.readImage(key).catch(() => undefined);
+    signal.throwIfAborted();
+    const remote = saved ?? (sync && resource ? await sync.read(resource, signal) : undefined);
     signal.throwIfAborted();
     const current = local.read(key);
     if (!current && remote) {
@@ -66,6 +71,7 @@ export function createImageCacheLoaders(
     }
     let saved = false;
     return {
+      key,
       image: result.image,
       cache() {
         if (!saved && !signal.aborted) {
@@ -76,30 +82,15 @@ export function createImageCacheLoaders(
     };
   }
 
-  const loadReaderImage: ReaderImageLoader = async (frame, signal, onOrigin) => {
-    if (signal.aborted) {
-      return undefined;
-    }
-    const address = rules.address(frame.href);
+  function readerResource(href: string) {
+    const address = rules.address(href);
     const resource =
-      address?.page && address.site === site ? { kind: "reader" as const, site, pageHref: frame.href } : undefined;
-    const key = address?.page ? [address.site, address.galleryId, address.page].join("/") : frame.href;
-    if (!frame.recovering) {
-      const cached = await read(key, signal, resource);
-      if (cached) {
-        return { image: cached };
-      }
-    }
+      address?.page && address.site === site ? { kind: "reader" as const, site, pageHref: href } : undefined;
+    const key = address?.page ? [address.site, address.galleryId, address.page].join("/") : href;
+    return { key, resource };
+  }
 
-    signal.throwIfAborted();
-    onOrigin?.();
-    return download(frame, key, signal, resource);
-  };
-
-  const loadGalleryImage: GalleryImageLoader = async (image, signal, galleryPageHref) => {
-    if (signal.aborted) {
-      return undefined;
-    }
+  async function galleryResource(image: string, galleryPageHref?: string) {
     const source = new URL(image);
     source.hash = "";
     const asset = await rules.imageKey(source.href);
@@ -115,8 +106,38 @@ export function createImageCacheLoaders(
         : address && resource
           ? [site, "gallery", address.galleryId, "thumbnails", address.batch, asset].join("/")
           : JSON.stringify([galleryPageHref, source.href]);
-    const cached = await read(key, signal, resource);
-    return cached ? { image: cached } : download({ image: source.href }, key, signal, resource);
+    return { key, resource, source };
+  }
+
+  const loadReaderImage: ReaderImageLoader = async (frame, signal, onOrigin) => {
+    if (signal.aborted) {
+      return undefined;
+    }
+    const { key, resource } = readerResource(frame.href);
+    if (!frame.recovering) {
+      const cached = await read(key, signal, resource);
+      if (cached) {
+        return { key, image: cached };
+      }
+    }
+
+    signal.throwIfAborted();
+    onOrigin?.();
+    return download(frame, key, signal, resource);
   };
-  return { loadReaderImage, loadGalleryImage: shareGalleryImageLoads(loadGalleryImage) };
+
+  const loadGalleryImage: GalleryImageLoader = async (image, signal, galleryPageHref) => {
+    if (signal.aborted) {
+      return undefined;
+    }
+    const { key, resource, source } = await galleryResource(image, galleryPageHref);
+    const cached = await read(key, signal, resource);
+    return cached ? { key, image: cached } : download({ image: source.href }, key, signal, resource);
+  };
+  return {
+    loadReaderImage,
+    loadGalleryImage: shareGalleryImageLoads(loadGalleryImage),
+    readerResource,
+    galleryResource,
+  };
 }

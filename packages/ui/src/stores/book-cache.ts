@@ -1,0 +1,322 @@
+import { defineStore } from "pinia";
+import { onScopeDispose, shallowReactive, shallowRef } from "vue";
+import type {
+  BookCache,
+  BookPageIndex,
+  BookProgress,
+  BookScope,
+  ReadingGallery,
+  SiteAdapter,
+  ServerBookProgress,
+  Thumbnail,
+} from "@better-eh/core";
+import type { BookTask } from "./types/book-cache";
+
+function failureMessage(error: unknown): string {
+  if (error instanceof DOMException && error.name === "QuotaExceededError") {
+    return "本机空间不足，请清理缓存后重试。";
+  }
+  return error instanceof Error ? error.message : "无法保存整本缓存。";
+}
+
+/**
+ * 在站内导航间保留整本缓存队列，同时只下载一本。
+ *
+ * @return 画廊缓存进度和任务操作。
+ */
+export const useBookCacheStore = defineStore("book-cache", () => {
+  const tasks = shallowReactive(new Map<string, BookTask>());
+  const available = shallowRef(false);
+  const serverScope = shallowRef<BookScope>();
+  const readError = shallowRef("");
+  const removing = shallowRef("");
+  const queue = new Map<string, ReadingGallery>();
+  let repository: BookCache | undefined;
+  let canonical: SiteAdapter["canonicalGalleryUrl"];
+  let active: AbortController | undefined;
+  let disposed = false;
+  let unsubscribe: (() => void) | undefined;
+
+  function key(href: string): string {
+    return canonical?.(new URL(href)) ?? href;
+  }
+
+  function lookup(href: string) {
+    return tasks.get(key(href));
+  }
+
+  function pageIndex(href: string, thumbnails: readonly Thumbnail[]) {
+    return repository?.pageIndex(key(href), thumbnails);
+  }
+
+  function onPageSaved(href: string, listener: (kind: keyof BookPageIndex, index: number) => void) {
+    const gallery = key(href);
+    return repository?.onPageSaved((book, kind, index) => {
+      if (book === gallery) {
+        listener(kind, index);
+      }
+    });
+  }
+
+  function readerFailed(href: string) {
+    repository?.readerFailed(href);
+  }
+
+  function savedStatus(progress: BookProgress) {
+    if (progress.complete) {
+      return "complete";
+    }
+    return progress.manual && (progress.unfinished || !progress.skipped) ? "paused" : "partial";
+  }
+
+  function onReading(progress: BookProgress, server?: ServerBookProgress, error?: string) {
+    const { gallery } = progress;
+    const current = tasks.get(gallery.href);
+    if (current?.status === "saving" || removing.value === gallery.href) {
+      return;
+    }
+    if (current?.status === "queued" || (current?.status === "failed" && !progress.complete)) {
+      tasks.set(gallery.href, { ...current, gallery, progress, server });
+      return;
+    }
+    tasks.set(gallery.href, { gallery, progress, server, error, status: savedStatus(progress) });
+  }
+
+  function initialize(adapter: SiteAdapter, source?: BookCache) {
+    canonical = adapter.canonicalGalleryUrl;
+    repository = source;
+    available.value = Boolean(source);
+    serverScope.value = source?.serverScope;
+    unsubscribe?.();
+    unsubscribe = source?.subscribe(onReading);
+    void refresh();
+    window.addEventListener("focus", refresh);
+  }
+
+  async function refresh() {
+    if (!repository) {
+      return;
+    }
+    const previous = new Map(tasks);
+    try {
+      const entries = await repository.list();
+      for (const progress of entries) {
+        const { gallery } = progress;
+        const current = tasks.get(gallery.href);
+        const unchanged = current === previous.get(gallery.href);
+        previous.delete(gallery.href);
+        if (!unchanged || current?.status === "saving" || current?.status === "queued") {
+          continue;
+        }
+        // 聚焦时重新读取本机记录，保留同一任务的服务器校验结果和失败提示。
+        if (
+          current?.progress?.revision === progress.revision &&
+          current.progress.manual === progress.manual &&
+          current.progress.unfinished === progress.unfinished &&
+          Boolean(current.progress.skipped) === Boolean(progress.skipped)
+        ) {
+          const newer = (progress.lastCheck?.checkedAt ?? 0) > (current.server?.checkedAt ?? 0);
+          const server = newer && (!current.server || current.server.checkedAt) ? progress.lastCheck : current.server;
+          tasks.set(gallery.href, { ...current, gallery, progress, server });
+        } else {
+          tasks.set(gallery.href, { gallery, progress, server: progress.lastCheck, status: savedStatus(progress) });
+        }
+      }
+      for (const [href, task] of previous) {
+        if (task === tasks.get(href) && task.progress && task.status !== "saving" && task.status !== "queued") {
+          tasks.delete(href);
+        }
+      }
+      readError.value = "";
+    } catch (error) {
+      readError.value = failureMessage(error);
+    }
+  }
+
+  async function inspect(href: string, signal: AbortSignal) {
+    const task = lookup(href);
+    if (!repository?.inspect || !task?.progress || task.status === "saving" || task.status === "queued") {
+      return;
+    }
+    const server = await repository.inspect(task.progress, signal);
+    const current = lookup(href);
+    if (
+      signal.aborted ||
+      !current ||
+      current.progress?.revision !== task.progress.revision ||
+      current.status !== task.status ||
+      current.server !== task.server ||
+      removing.value === key(href)
+    ) {
+      return;
+    }
+    if (!server) {
+      throw new Error("服务器版本仅支持校验本机清单。");
+    }
+    tasks.set(key(href), {
+      ...current,
+      server,
+      error: current.server?.phase === "failed" && current.status !== "failed" ? undefined : current.error,
+    });
+  }
+
+  function finishSelection(href: string, error?: string) {
+    const task = tasks.get(href);
+    if (!task) {
+      return;
+    }
+    const { gallery, progress } = task;
+    const server = task.server?.checkedAt || task.server?.phase === "failed" ? task.server : undefined;
+    if (progress || error) {
+      tasks.set(href, { gallery, progress, server, error, status: progress ? savedStatus(progress) : "failed" });
+    } else {
+      tasks.delete(href);
+    }
+  }
+
+  function finishBatch(gallery: ReadingGallery, size: number, error?: string) {
+    const task = tasks.get(gallery.href);
+    const pending = task?.selection?.slice(size);
+    finishSelection(gallery.href, error);
+    // 网络同步失败时，继续处理用户已追加的本机下载。
+    if (pending?.length && (!error || task?.server)) {
+      enqueue(gallery, pending);
+    }
+  }
+
+  async function drain() {
+    if (!repository || disposed || active) {
+      return;
+    }
+    const gallery = queue.values().next().value;
+    if (!gallery) {
+      return;
+    }
+    const href = gallery.href;
+    queue.delete(href);
+    const controller = new AbortController();
+    active = controller;
+    const selection = tasks.get(href)?.selection;
+    let progress = tasks.get(href)?.progress;
+    let server: ServerBookProgress | undefined;
+    const update = (status: BookTask["status"], error?: string, activePage?: number) => {
+      const pending = tasks.get(href)?.selection;
+      tasks.set(href, {
+        gallery: progress?.gallery ?? gallery,
+        progress,
+        server,
+        status,
+        error,
+        activePage,
+        selection: pending,
+        batchSize: selection?.length,
+      });
+    };
+    update("saving");
+    try {
+      await repository.save(
+        gallery,
+        controller.signal,
+        (saved, remote, activePage) => {
+          server = remote;
+          progress = saved;
+          update("saving", undefined, activePage);
+        },
+        selection,
+      );
+      controller.signal.throwIfAborted();
+      if (selection) {
+        finishBatch(gallery, selection.length);
+      } else {
+        update(progress?.complete ? "complete" : "partial");
+      }
+    } catch (error) {
+      const cancelled = controller.signal.aborted;
+      if (selection && !cancelled) {
+        finishBatch(gallery, selection.length, failureMessage(error));
+      } else if (selection) {
+        finishSelection(href);
+      } else {
+        update(cancelled ? "paused" : "failed", cancelled ? undefined : failureMessage(error));
+      }
+    } finally {
+      active = undefined;
+      void drain();
+    }
+  }
+
+  function enqueue(gallery: ReadingGallery, selection?: readonly number[]) {
+    const href = key(gallery.href);
+    const task = tasks.get(href);
+    if (!repository || removing.value === href || selection?.length === 0) {
+      return;
+    }
+    if (task?.status === "saving" || task?.status === "queued") {
+      if (selection && task.selection) {
+        // 已交给存储层的批次使用原数组，连续点击追加的页码留到下一批。
+        const pages = new Set([...task.selection, ...selection]);
+        tasks.set(href, { ...task, selection: [...pages] });
+      }
+      return;
+    }
+    const item = { href, title: gallery.title, pages: gallery.pages, cover: gallery.cover };
+    tasks.set(href, { gallery: item, progress: task?.progress, server: task?.server, status: "queued", selection });
+    queue.set(href, item);
+    void drain();
+  }
+
+  function savePages(gallery: ReadingGallery, indexes: readonly number[]) {
+    const selection = [...new Set(indexes)].sort((a, b) => a - b);
+    enqueue(gallery, selection);
+  }
+
+  function toggle(gallery: ReadingGallery) {
+    const href = key(gallery.href);
+    const task = tasks.get(href);
+    if (task?.status === "saving") {
+      active?.abort();
+    } else if (task?.status === "queued") {
+      queue.delete(href);
+      finishSelection(href);
+    } else if (task?.status !== "complete" || serverScope.value) {
+      enqueue(gallery);
+    }
+  }
+
+  async function remove(href: string) {
+    if (!repository || removing.value || tasks.get(href)?.status === "saving" || queue.has(href)) {
+      throw new Error("请先暂停缓存。");
+    }
+    removing.value = href;
+    try {
+      await repository.remove(href);
+      tasks.delete(href);
+    } finally {
+      removing.value = "";
+    }
+  }
+
+  onScopeDispose(() => {
+    disposed = true;
+    unsubscribe?.();
+    window.removeEventListener("focus", refresh);
+    active?.abort();
+  });
+  return {
+    tasks,
+    available,
+    serverScope,
+    readError,
+    removing,
+    initialize,
+    refresh,
+    inspect,
+    lookup,
+    pageIndex,
+    onPageSaved,
+    readerFailed,
+    savePages,
+    toggle,
+    remove,
+  };
+});

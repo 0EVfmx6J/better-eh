@@ -13,6 +13,7 @@ import {
   type TagChange,
   type TagsPage,
 } from "@better-eh/core";
+import type { createBookDatabase } from "../book-cache/database";
 import { createLocalPageCache } from "./local";
 import { createPageOrigin } from "./origin";
 
@@ -22,7 +23,13 @@ function pageUrl(href: string): URL {
   return url;
 }
 
-function pageSnapshot({ url, page }: PageEntry): CachedPage | undefined {
+/**
+ * 提取不含收藏操作和会话状态的页面快照。
+ *
+ * @param options 已读取的页面及其地址。
+ * @return 可持久化的详情或阅读页。
+ */
+export function pageSnapshot({ url, page }: PageEntry): CachedPage | undefined {
   if (page.kind === "reader") {
     return { url, page };
   }
@@ -61,6 +68,7 @@ function restorePage(
  * @param adapter 当前站点使用的适配器。
  * @param initialUrl 首屏数据对应的地址。
  * @param initialPage 挂载时已解析好的首屏数据或限流状态。
+ * @param books 用户主动保存的本地整本缓存。
  * @param sharedCache 可选的跨设备详情和阅读页缓存。
  * @return 可读取同源页面、评论、收藏状态和标签变更的加载器。
  * @throws 首屏地址无法解析为有效 URL 时抛出。
@@ -69,6 +77,7 @@ export function createPageLoader(
   adapter: SiteAdapter,
   initialUrl: string,
   initialPage: InitialPage,
+  books?: ReturnType<typeof createBookDatabase>,
   sharedCache?: SharedPageCache,
 ): PageLoader {
   const cache = createLocalPageCache();
@@ -127,8 +136,10 @@ export function createPageLoader(
   }
 
   async function readShared(url: URL, kind: SitePage["kind"], signal: AbortSignal) {
-    if (sharedCache && (kind === "gallery" || kind === "reader")) {
-      const cached = await sharedCache.read(url, signal).catch(() => undefined);
+    if (kind === "gallery" || kind === "reader") {
+      const saved = await books?.readPage(url).catch(() => undefined);
+      signal.throwIfAborted();
+      const cached = saved ?? (await sharedCache?.read(url, signal).catch(() => undefined));
       signal.throwIfAborted();
       return cached && restorePage(adapter, url, cached, favorites);
     }

@@ -1,57 +1,83 @@
-<script
-  setup
-  lang="ts"
-  generic="
-    Item extends ReadingGallery & {
-      category?: string;
-      posted?: string;
-      recordedAt?: number;
-      progressIndex?: number;
-      sourceDevice?: SyncDevice;
-    }
-  "
->
-import { Grid2X2, Image, List } from "@lucide/vue";
+<script setup lang="ts" generic="Item extends GalleryCardItem">
+import { Grid2X2, List } from "@lucide/vue";
 import { storeToRefs } from "pinia";
-import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
-import type { ReadingGallery, SyncDevice } from "@better-eh/core";
+import { computed, inject, nextTick, useId, useTemplateRef } from "vue";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
+import { useGallerySelection } from "../composables/useGallerySelection";
 import { usePreferencesStore } from "../stores/preferences";
-import ActionButton from "./ActionButton.vue";
-import DeviceSourceIcon from "./DeviceSourceIcon.vue";
-import GalleryCover from "./GalleryCover.vue";
+import { galleryViewportKey } from "../utils/gallery-scroll";
+import Button from "./base/Button.vue";
+import GalleryCard from "./GalleryCard.vue";
 import GalleryRows from "./GalleryRows.vue";
+import GallerySelectionBar from "./GallerySelectionBar.vue";
+import type { GalleryCardItem } from "./types/gallery-card";
+import ViewSwitch from "./ViewSwitch.vue";
 
 const props = defineProps<{
+  // 当前页面标题。
   title: string;
+  // 当前搜索词。
   query?: string;
+  // 原站提供的匹配与过滤数量。
   resultSummary?: string;
+  // 主列表的画廊。
   items: readonly Item[];
+  // 主列表的分组标题。
   itemsTitle?: string;
-  featured?: { title: string; items: readonly Item[] };
+  // 原站额外返回的推荐分组。
+  featured?: {
+    // 推荐分组标题。
+    title: string;
+    // 可能和普通列表重复的推荐项。
+    items: readonly Item[];
+  };
+  // 切换列表时重建虚拟滚动区域的标识。
   listKey: string;
+  // 宽屏时直接展示卡片操作。
+  desktop: boolean;
+  // 当前已打开操作面板的画廊地址。
+  openActionHref?: string;
+  // 批量加入稍后阅读或移出当前分组。
   bulkAction: "save" | "delete";
+  // 批量写入时禁止重复提交。
   selectionBusy: boolean;
 }>();
 const { layout } = storeToRefs(usePreferencesStore());
+const layouts = [
+  { value: "grid", label: "网格视图", icon: Grid2X2, size: 17 },
+  { value: "list", label: "列表视图", icon: List, size: 18 },
+];
 const selecting = defineModel<boolean>("selecting", { required: true });
 const emit = defineEmits<{
+  // 打开选中的画廊。
   navigate: [event: MouseEvent, href: string];
+  // 在窄屏上打开画廊的操作面板。
+  openActions: [event: MouseEvent, item: Item];
+  // 提交所选画廊并允许上层解除已处理项的选中状态。
   applySelection: [items: Item[], event: MouseEvent, deselect: (hrefs: readonly string[]) => void];
 }>();
 defineSlots<{
+  // 列表标题旁的附加操作。
   controls?: () => unknown;
+  // 布局按钮旁的筛选开关。
   "view-options"?: () => unknown;
+  // 目录筛选项。
   filters?: () => unknown;
+  // 列表读取或保存反馈。
   notice?: () => unknown;
+  // 没有画廊时显示的内容。
   empty: () => unknown;
-  quickAction?: (props: { item: Item }) => unknown;
+  // 宽屏卡片上的收藏或移除操作。
+  quickAction?: (props: {
+    // 保留目录或阅读库特有的条目字段。
+    item: Item;
+  }) => unknown;
 }>();
 const headingId = useId();
-const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
-const selectionStart = useTemplateRef<HTMLButtonElement>("selectionStart");
-const selectionExit = useTemplateRef<HTMLButtonElement>("selectionExit");
-const selectedHrefs = shallowRef(new Set<string>());
+const selectionStart = useTemplateRef("selectionStart");
+const viewport = inject(galleryViewportKey)?.viewport;
+const { allItems, selectedItems, selectedHrefs, allSelected, changeSelection, toggleAll, deselect } =
+  useGallerySelection<Item>(props, selecting);
 provideGalleryResizePosition();
 const estimateRowSize = computed(() => {
   const listView = layout.value === "list";
@@ -69,58 +95,19 @@ const groups = computed(() => {
   const main = { id: "main", title: props.itemsTitle, items: props.items };
   return props.featured ? [{ id: "featured", ...props.featured }, main] : [main];
 });
-const allItems = computed(() => {
-  if (!props.featured) {
-    return props.items;
-  }
-  const unique = new Map(props.featured.items.map((item) => [item.href, item]));
-  for (const item of props.items) unique.set(item.href, item);
-  return [...unique.values()];
-});
-const selectedItems = computed(() => allItems.value.filter((item) => selectedHrefs.value.has(item.href)));
-const allSelected = computed(() => allItems.value.length > 0 && selectedItems.value.length === allItems.value.length);
 
-watch(selecting, (active) => {
-  if (!active) {
-    selectedHrefs.value = new Set();
-  }
-});
-
-async function toggleSelection(): Promise<void> {
-  selecting.value = !selecting.value;
-  await nextTick();
-  const target = selecting.value ? selectionExit.value : selectionStart.value;
-  target?.focus();
-}
-
-function changeSelection(href: string, event: Event): void {
-  if (!(event.target instanceof HTMLInputElement)) {
+async function exitSelection() {
+  if (!selecting.value || props.selectionBusy) {
     return;
   }
-  const next = new Set(selectedHrefs.value);
-  if (event.target.checked) {
-    next.add(href);
-  } else {
-    next.delete(href);
-  }
-  selectedHrefs.value = next;
-}
-
-function deselect(hrefs: readonly string[]): void {
-  const remaining = new Set(selectedHrefs.value);
-  for (const href of hrefs) {
-    remaining.delete(href);
-  }
-  selectedHrefs.value = remaining;
-}
-
-function toggleAll(): void {
-  selectedHrefs.value = new Set(allSelected.value ? [] : allItems.value.map((item) => item.href));
+  selecting.value = false;
+  await nextTick();
+  selectionStart.value?.focus({ preventScroll: true });
 }
 </script>
 
 <template>
-  <section :aria-labelledby="headingId">
+  <section :aria-labelledby="headingId" @keydown.esc="exitSelection">
     <div class="catalog-title flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 :id="headingId" tabindex="-1">{{ title }}</h1>
@@ -130,66 +117,43 @@ function toggleAll(): void {
       <div class="catalog-controls">
         <span class="count">{{ allItems.length }} 个画廊</span>
         <slot name="controls" />
-        <button
+        <Button
           v-if="allItems.length && !selecting"
           ref="selectionStart"
-          type="button"
-          class="pill action-button"
           :disabled="selectionBusy"
-          @click="toggleSelection"
-        >
-          多选
-        </button>
+          @click="selecting = true"
+          text="多选"
+        />
         <div class="flex min-w-0 items-center gap-2">
           <slot name="view-options" />
-          <div class="view-switch flex" role="group" aria-label="浏览布局">
-            <button
-              class="icon-button"
-              type="button"
-              aria-label="网格视图"
-              :aria-pressed="layout !== 'list'"
-              @click="layout = 'grid'"
-            >
-              <Grid2X2 :size="17" aria-hidden="true" />
-            </button>
-            <button
-              class="icon-button"
-              type="button"
-              aria-label="列表视图"
-              :aria-pressed="layout === 'list'"
-              @click="layout = 'list'"
-            >
-              <List :size="18" aria-hidden="true" />
-            </button>
-          </div>
+          <ViewSwitch
+            :model-value="layout === 'list' ? 'list' : 'grid'"
+            :options="layouts"
+            compact
+            aria-label="浏览布局"
+            @update:model-value="layout = $event"
+          />
         </div>
       </div>
     </div>
     <slot name="filters" />
     <slot name="notice" />
-    <div v-if="selecting" class="gallery-selection-bar" role="group" aria-label="批量操作">
-      <button
-        ref="selectionExit"
-        type="button"
-        class="pill action-button"
-        :disabled="selectionBusy"
-        @click="toggleSelection"
-      >
-        退出多选
-      </button>
-      <ActionButton :disabled="selectionBusy || !allItems.length" @click="toggleAll">
-        {{ allSelected ? "取消全选" : "全选" }}
-      </ActionButton>
-      <span class="count grow" role="status">已选 {{ selectedItems.length }} 项</span>
-      <ActionButton
-        :variant="bulkAction === 'delete' ? 'danger-subtle' : 'primary'"
-        :disabled="selectionBusy || !selectedItems.length"
-        :aria-haspopup="bulkAction === 'delete' ? 'dialog' : undefined"
-        @click="emit('applySelection', selectedItems, $event, deselect)"
-      >
-        {{ bulkAction === "save" ? "批量加入稍后阅读" : "批量删除" }}
-      </ActionButton>
-    </div>
+    <!-- 挂在滚动视口内，避免正文的下拉回弹变换改变悬浮条的定位基准。 -->
+    <Teleport v-if="viewport" :to="viewport">
+      <Transition name="gallery-selection">
+        <GallerySelectionBar
+          v-if="selecting"
+          :items="selectedItems"
+          :empty="!allItems.length"
+          :all-selected="allSelected"
+          :action="bulkAction"
+          :busy="selectionBusy"
+          @exit="exitSelection"
+          @toggle-all="toggleAll"
+          @apply="emit('applySelection', selectedItems, $event, deselect)"
+        />
+      </Transition>
+    </Teleport>
 
     <template v-for="group in groups" :key="group.id">
       <h2
@@ -210,61 +174,23 @@ function toggleAll(): void {
         :estimate-row-size="estimateRowSize"
         :aria-labelledby="group.title ? headingId + '-' + group.id : headingId"
       >
-        <article
-          class="gallery-card"
-          :class="{ 'is-selected': selecting && selectedHrefs.has(item.href) }"
-          :data-gallery-href="item.href"
+        <GalleryCard
+          :item="item"
+          :grouped="Boolean(group.title)"
+          :selecting="selecting"
+          :selected="selectedHrefs.has(item.href)"
+          :selection-busy="selectionBusy"
+          :desktop="desktop"
+          :expanded="openActionHref === item.href"
           :data-scroll-item="group.id === 'main' ? item.href : undefined"
           :aria-posinset="position"
           :aria-setsize="group.items.length"
-          role="listitem"
+          @navigate="emit('navigate', $event, item.href)"
+          @open-actions="emit('openActions', $event, item)"
+          @select="changeSelection(item.href, $event)"
         >
-          <label v-if="selecting" class="card-selector">
-            <span class="card-selector-box">
-              <input
-                type="checkbox"
-                :aria-label="'选择 ' + item.title"
-                :checked="selectedHrefs.has(item.href)"
-                :disabled="selectionBusy"
-                @change="changeSelection(item.href, $event)"
-              />
-            </span>
-          </label>
-          <component
-            :is="selecting ? 'div' : 'a'"
-            class="card-link"
-            :href="selecting ? undefined : item.href"
-            @click="!selecting && emit('navigate', $event, item.href)"
-          >
-            <div class="poster">
-              <GalleryCover v-if="item.cover" :image="item.cover" lazy />
-              <Image v-else :size="24" class="muted" aria-hidden="true" />
-              <DeviceSourceIcon v-if="item.sourceDevice" class="card-device-source" :device="item.sourceDevice" />
-              <span v-if="item.progressIndex || item.pages" class="page-count">
-                <template v-if="item.progressIndex && item.pages >= item.progressIndex">
-                  {{ item.progressIndex }}/{{ item.pages }} 页
-                </template>
-                <template v-else-if="item.progressIndex">第 {{ item.progressIndex }} 页</template>
-                <template v-else>{{ item.pages }} 页</template>
-              </span>
-            </div>
-            <div class="card-meta">
-              <p v-if="item.category" class="category">{{ item.category }}</p>
-              <component :is="group.title ? 'h3' : 'h2'" class="card-title">{{ item.title }}</component>
-              <time
-                v-if="item.recordedAt !== undefined"
-                class="posted"
-                :datetime="new Date(item.recordedAt).toISOString()"
-              >
-                {{ dateFormat.format(item.recordedAt) }}
-              </time>
-              <p v-else-if="item.posted" class="posted">{{ item.posted }}</p>
-            </div>
-          </component>
-          <div v-if="!selecting && $slots.quickAction" class="card-quick-action">
-            <slot name="quickAction" :item="item" />
-          </div>
-        </article>
+          <template v-if="$slots.quickAction" #default><slot name="quickAction" :item="item" /></template>
+        </GalleryCard>
       </GalleryRows>
     </template>
     <div v-if="!allItems.length" class="catalog-empty">

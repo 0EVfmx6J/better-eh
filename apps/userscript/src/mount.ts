@@ -1,7 +1,7 @@
 import { createPinia, disposePinia } from "pinia";
 import { createApp, shallowRef } from "vue";
 import type { InitialPage, SiteAdapter, Storage } from "@better-eh/core";
-import { BetterEhApp, createPageRouter, type SyncSettingsControls } from "@better-eh/ui";
+import { BetterEhApp, createPageRouter, type FrameNotice, type SyncSettingsControls } from "@better-eh/ui";
 import styles from "@better-eh/ui/style.css?inline";
 
 /**
@@ -27,6 +27,7 @@ export function mount(
 ) {
   const viewActive = shallowRef(true);
   const openingNative = shallowRef(false);
+  const frameNotice = shallowRef<FrameNotice>();
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = styles;
@@ -39,6 +40,7 @@ export function mount(
     nativeLink,
     viewActive,
     openingNative,
+    frameNotice,
     storage,
     syncSettings,
   });
@@ -50,6 +52,9 @@ export function mount(
   return {
     setActive(active: boolean) {
       viewActive.value = active;
+    },
+    setFrameNotice(notice?: FrameNotice) {
+      frameNotice.value = notice;
     },
     setOpeningNative(opening: boolean) {
       openingNative.value = opening;
