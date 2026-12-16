@@ -25,6 +25,12 @@ export interface GallerySummary {
     // 界面显示的语言名称。
     label: string;
   };
+  // 原站在列表里为当前用户高亮的标签。
+  highlightedTags?: GalleryTag[];
+  // 列表显示的五星制评分，支持半星。
+  stars?: number;
+  // 原站为整组星星指定的不透明度，未指定时按正常亮度显示。
+  starOpacity?: number;
   /**
    * 原站给画廊标注的分类名。
    */
@@ -90,6 +96,10 @@ export interface GalleryTag {
    * 显示给用户的文字。
    */
   label: string;
+  // 原站高亮标签使用的文字颜色。
+  color?: string;
+  // 原站高亮标签使用的背景色。
+  backgroundColor?: string;
   /**
    * 站点用于区分语言、人物或作品等标签的命名空间。
    */

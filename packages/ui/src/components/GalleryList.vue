@@ -85,8 +85,11 @@ const estimateRowSize = computed(() => {
     // 封面宽高比为 4:5，卡片信息高度按实际显示的行数估算。
     let metaHeight = 68.4;
     for (const item of items) {
-      const lines = Number(Boolean(item.category)) + Number(item.recordedAt !== undefined || Boolean(item.posted));
-      metaHeight = Math.max(metaHeight, 68.4 + 16.5 * lines);
+      const hasCategory = Boolean(item.category) || item.stars !== undefined;
+      const lines = Number(hasCategory) + Number(item.recordedAt !== undefined || Boolean(item.posted));
+      // 先为高亮标签预留一行，换行后由 GalleryRows 按实际高度校正。
+      const tagHeight = item.highlightedTags?.length ? 26 : 0;
+      metaHeight = Math.max(metaHeight, 68.4 + 16.5 * lines + tagHeight);
     }
     return 2 + (listView ? Math.max(102.5, metaHeight) : Math.max(0, cardWidth - 2) * 1.25 + metaHeight);
   };

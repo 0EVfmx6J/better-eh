@@ -3,11 +3,50 @@ import {
   type CatalogPage,
   type Category,
   type GallerySummary,
+  type GalleryTag,
   type SiteDocument,
 } from "@better-eh/core";
 import { image, link, numeric } from "./dom";
 import { catalogPaginationParams, ehNavigation } from "./navigation";
 import { defaultFilterParams } from "./urls";
+
+function highlightedTags(row: Element): GalleryTag[] | undefined {
+  const tags = new Map<string, GalleryTag>();
+  for (const node of row.querySelectorAll<HTMLElement>(".gt[style], .gtw[style], .gtl[style]")) {
+    // EH 用径向渐变绘制高亮，边框色与渐变中心色相同。普通标签没有高亮底色。
+    const style = node.style;
+    const backgroundColor = style.backgroundImage.startsWith("radial-gradient(")
+      ? style.borderTopColor
+      : style.backgroundColor;
+    if (!backgroundColor || backgroundColor === "transparent" || backgroundColor === "rgba(0, 0, 0, 0)") {
+      continue;
+    }
+    const label = text(node);
+    const key = node.title.trim() || label;
+    if (!label || tags.has(key)) {
+      continue;
+    }
+    tags.set(key, { label, key, backgroundColor, color: style.color || undefined });
+  }
+  return tags.size ? [...tags.values()] : undefined;
+}
+
+function catalogRating(row: Element): Pick<GallerySummary, "stars" | "starOpacity"> {
+  const { backgroundPosition, opacity } = row.querySelector<HTMLElement>(".ir, .irr, .irg, .irb")?.style ?? {};
+  const position = backgroundPosition?.match(/^(-?\d+)px\s+-(1|21)px$/);
+  if (!position) {
+    return {};
+  }
+  // 评分图每格 16px，第一行从 5 星开始，第二行从 4.5 星开始。
+  const offset = Number(position[1]);
+  const stars = (position[2] === "21" ? 4.5 : 5) + offset / 16;
+  if (offset % 16 !== 0 || stars < 0 || stars > 5) {
+    return {};
+  }
+  // EH 根据投票数设置整排星星的透明度，直接沿用列表给出的值。
+  const starOpacity = Number(opacity || 1);
+  return { stars, starOpacity: starOpacity >= 0 && starOpacity <= 1 ? starOpacity : undefined };
+}
 
 function gallerySummary(row: Element, anchor: HTMLAnchorElement, base: URL): GallerySummary | undefined {
   const href = link(anchor, base);
@@ -26,6 +65,8 @@ function gallerySummary(row: Element, anchor: HTMLAnchorElement, base: URL): Gal
     posted,
     cover: coverArea ? image(coverArea, base) : image(row, base),
     category: text(row.querySelector(".cn, .cs")),
+    highlightedTags: highlightedTags(row),
+    ...catalogRating(row),
     pages: numeric(text(count)),
   };
 }

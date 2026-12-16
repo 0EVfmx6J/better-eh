@@ -261,7 +261,10 @@ watch(
       return;
     }
     updateGeometry();
-    measureRows();
+    // 恢复滚动期间虚拟列表会延后测量，先计入标签换行等引起的实际行高，再定位锚点。
+    for (const row of node.querySelectorAll<HTMLElement>(".gallery-row")) {
+      virtualizer.value.resizeItem(Number(row.dataset.index), row.getBoundingClientRect().height);
+    }
     await nextTick();
     if (cancelled) {
       return;

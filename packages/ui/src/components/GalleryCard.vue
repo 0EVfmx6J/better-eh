@@ -3,7 +3,7 @@ const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeS
 </script>
 
 <script setup lang="ts">
-import { Image } from "@lucide/vue";
+import { Image, Star } from "@lucide/vue";
 import { computed, shallowRef } from "vue";
 import BookCacheButton from "./BookCacheButton.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
@@ -74,7 +74,42 @@ const pageCount = computed(() => {
         <span v-if="pageCount" class="page-count">{{ pageCount }}</span>
       </div>
       <div class="card-meta">
-        <p v-if="item.category" class="category">{{ item.category }}</p>
+        <div v-if="item.highlightedTags?.length" class="card-tags">
+          <span
+            v-for="tag in item.highlightedTags"
+            :key="tag.key ?? tag.label"
+            :title="tag.key ?? tag.label"
+            :style="{ color: tag.color, backgroundColor: tag.backgroundColor }"
+          >
+            {{ tag.label }}
+          </span>
+        </div>
+        <div v-if="item.category || item.stars !== undefined" class="card-category category">
+          <span class="truncate">{{ item.category }}</span>
+          <span
+            v-if="item.stars !== undefined"
+            class="card-stars"
+            :style="{ opacity: item.starOpacity }"
+            role="img"
+            :aria-label="`评分 ${item.stars} 星，满分 5 星`"
+            :title="`${item.stars} / 5`"
+          >
+            <Star
+              v-for="index in 5"
+              :key="index"
+              :size="13"
+              fill="currentColor"
+              :class="{ 'star-empty': index > item.stars }"
+            />
+            <Star
+              v-if="item.stars % 1"
+              :size="13"
+              fill="currentColor"
+              class="star-half"
+              :style="{ left: Math.floor(item.stars) * 20 + '%' }"
+            />
+          </span>
+        </div>
         <component :is="grouped ? 'h3' : 'h2'" class="card-title">
           <span
             v-if="item.languageFlag"
