@@ -120,7 +120,9 @@ export function usePageGestures(
       first = event;
       pinched = false;
     }
-    surface.value?.setPointerCapture(event.pointerId);
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
     points.set(event.pointerId, event);
     if (points.size === 2) {
       pinched = true;
@@ -168,10 +170,11 @@ export function usePageGestures(
     if (event.timeStamp - first.timeStamp > 500) {
       return;
     }
-    const rect = surface.value?.getBoundingClientRect();
-    if (!rect) {
+    // 触控区域固定在视口上，不随进出场的页面一起移动。
+    if (!(event.currentTarget instanceof HTMLElement)) {
       return;
     }
+    const rect = event.currentTarget.getBoundingClientRect();
     const ratio = prefs.options.vertical
       ? (event.clientY - rect.top) / rect.height
       : (event.clientX - rect.left) / rect.width;

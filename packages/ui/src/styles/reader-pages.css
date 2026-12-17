@@ -68,8 +68,11 @@
 .reader-main:has(.paged-reader) {
   @apply m-0 h-full w-full max-w-none p-0;
 }
-.paged-reader {
-  @apply absolute inset-0 touch-none overflow-hidden overscroll-contain bg-paper select-none;
+.paged-stack {
+  @apply absolute inset-0 overflow-clip bg-paper;
+}
+.paged-layer {
+  @apply absolute inset-0 touch-none overflow-hidden overscroll-contain select-none;
 }
 .paged-sheet {
   @apply flex h-full w-full items-center justify-center;
@@ -77,14 +80,14 @@
 .paged-page {
   @apply relative flex h-full min-w-0 flex-1 items-center justify-center;
 }
-.paged-reader.with-controls {
+.paged-layer.with-controls {
   --page-controls-bottom: calc(var(--reader-progress-bottom) + var(--reader-overlay-height, 0px));
 }
 /* 外边距的百分比相对每页宽度，扣除等比缩放产生的留白，让页码落在图内。 */
 .paged-page .reader-page-label {
   margin-bottom: max(var(--page-controls-bottom, env(safe-area-inset-bottom)), (100dvh - 100% / var(--page-ratio)) / 2);
 }
-.paged-reader:not(.reader-wide-image) .right-page .reader-page-label {
+.paged-layer:not(.reader-wide-image) .right-page .reader-page-label {
   margin-right: max(env(safe-area-inset-right), (100% - 100dvh * var(--page-ratio)) / 2);
 }
 .reader-wide-image .reader-page-label {

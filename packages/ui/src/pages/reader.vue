@@ -26,7 +26,7 @@ const {
 </script>
 
 <template>
-  <PagedReader v-if="activeReader && props.readerUi.paged.value" ref="readerPages" :key="readerRevision" />
+  <PagedReader v-if="activeReader && props.readerUi.paged.value" ref="readerPages" />
   <ReaderPages
     v-else-if="activeReader"
     :key="readerRevision"

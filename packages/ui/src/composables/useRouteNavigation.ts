@@ -60,9 +60,13 @@ export function useRouteNavigation(
   let active: AbortController | undefined;
   let pageEntrance: Animation | undefined;
 
-  function showPageEntrance(): void {
+  function showPageEntrance(readerMove = false): void {
     pageEntrance?.cancel();
-    if (viewActive?.value === false || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      (readerMove && pageContent.value?.querySelector(".paged-reader")) ||
+      viewActive?.value === false ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       return;
     }
     pageEntrance = pageContent.value?.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -153,14 +157,15 @@ export function useRouteNavigation(
     index?: number,
     queue?: QueuePosition,
   ) {
+    const positioned = () => showPageEntrance(true);
     // 已经加载到虚拟列表里的页直接滚过去，只有找不到时才需要请求原站。
-    if (plan.queueChapter && queue && (await scrollToReaderFrame(queue.chapter, 1, signal, showPageEntrance))) {
+    if (plan.queueChapter && queue && (await scrollToReaderFrame(queue.chapter, 1, signal, positioned))) {
       return;
     }
     if (!plan.readerSeek || !plan.current || !index) {
       return url;
     }
-    if (await scrollToReaderFrame(reader.readerChapter.value, index, signal, showPageEntrance)) {
+    if (await scrollToReaderFrame(reader.readerChapter.value, index, signal, positioned)) {
       return;
     }
     return readerTargetUrl(plan.current, index, signal);
@@ -302,7 +307,7 @@ export function useRouteNavigation(
       restoreGallery(loaded, mode);
     }
     if (!reload) {
-      showPageEntrance();
+      showPageEntrance(plan.readerSeek || plan.queueChapter);
     }
   }
 

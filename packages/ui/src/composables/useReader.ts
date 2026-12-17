@@ -448,5 +448,5 @@ export function useReader(options: ReaderOptions) {
     }
   });
 
-  return { ...controls, ...scroll, ...buffer, ...preloads, ...playback };
+  return { ...controls, ...scroll, ...buffer, ...preloads, ...playback, reducedMotion: options.reducedMotion };
 }

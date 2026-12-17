@@ -20,6 +20,12 @@ function useSpread(
     const { width, height } = sizes.get(frame.image) ?? frame;
     return width && height ? width / height : 0.67;
   }
+  function pairStart(index: number) {
+    if (!spread.value || (prefs.options.cover && index === 1)) {
+      return;
+    }
+    return index - ((index - (prefs.options.cover ? 2 : 1)) % 2);
+  }
   const visibleFrames = computed(() => {
     const position = frames.value.findIndex(
       (item) => item.index === readerIndex.value && item.chapter === readerChapter.value,
@@ -28,11 +34,12 @@ function useSpread(
     if (!active) {
       return [];
     }
-    if (!spread.value || (prefs.options.cover && active.index === 1)) {
+    const startIndex = pairStart(active.index);
+    if (startIndex === undefined) {
       return [active];
     }
     // 同一章内按页码固定配对，图片解码后的尺寸只用于缩放。
-    const start = position - ((active.index - (prefs.options.cover ? 2 : 1)) % 2);
+    const start = position - (active.index - startIndex);
     const first = frames.value[start];
     const second = frames.value[start + 1];
     if (!first || !second || first.chapter !== second.chapter || second.index !== first.index + 1) {
@@ -58,7 +65,7 @@ function useSpread(
     },
     { flush: "post" },
   );
-  return { paged, spread, pageRatio, visibleFrames };
+  return { paged, spread, pageRatio, pairStart, visibleFrames };
 }
 
 /**
@@ -81,7 +88,7 @@ export function useReaderPlayback(
   clearPreview: () => void,
 ) {
   const { readerIndex, readerChapter, activeReader, currentUrl, readingQueue, pending } = navigation;
-  const { paged, spread, pageRatio, visibleFrames } = useSpread(frames, sizes, navigation);
+  const { paged, spread, pageRatio, pairStart, visibleFrames } = useSpread(frames, sizes, navigation);
   const preferences = usePreferencesStore();
   const messages = useMessageStore();
   const playing = shallowRef(false);
@@ -164,7 +171,7 @@ export function useReaderPlayback(
   });
   useAutoReading(playing, paused, paged, visibleFrames, viewport, () => turn(1));
   useScreenLock(active, viewport);
-  return { paged, spread, pageRatio, visibleFrames, playing, seek, turn, turnByDirection, visibility };
+  return { paged, spread, pageRatio, pairStart, visibleFrames, playing, seek, turn, turnByDirection, visibility };
 }
 
 function useAutoReading(
