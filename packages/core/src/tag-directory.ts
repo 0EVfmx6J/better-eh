@@ -44,3 +44,22 @@ export function createTagDirectoryLoader(
     return directory;
   };
 }
+
+/**
+ * 分批处理词库，让浏览器在构建索引期间有机会处理键盘输入和绘制。
+ *
+ * @param rows 逐项读取的词条或频次记录。
+ * @param visit 处理单条记录的方法。
+ * @return 所有记录处理完后完成的任务。
+ */
+export async function processTagRows<T>(rows: Iterable<T>, visit: (row: T) => void): Promise<void> {
+  let start = performance.now();
+  let count = 0;
+  for (const row of rows) {
+    visit(row);
+    if (++count % 256 === 0 && performance.now() - start >= 5) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      start = performance.now();
+    }
+  }
+}

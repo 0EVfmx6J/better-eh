@@ -1,11 +1,18 @@
-import { completeTagEntries, createTagDirectoryLoader, tagSearchEntry, type TagDirectory } from "@better-eh/core";
+import {
+  completeTagEntries,
+  createTagDirectoryLoader,
+  createTagIndex,
+  processTagRows,
+  tagSearchEntry,
+  type TagDirectory,
+} from "@better-eh/core";
 import { containsHan, tagCompletionContexts } from "./tag-completion";
 import { tagNamespaces } from "./urls";
 
 const dictionaryPath = "@l2studio/nhentai-tags@0.3.5/dist/index.js";
 const dictionarySources = ["https://cdn.jsdelivr.net/npm/" + dictionaryPath, "https://unpkg.com/" + dictionaryPath];
 
-function makeDirectory(source: string): TagDirectory {
+async function makeDirectory(source: string): Promise<TagDirectory> {
   const labels = new Map<string, string>();
   const entries: ReturnType<typeof tagSearchEntry>[] = [];
   // 固定版本的词库以对象字面量发布，只读取各行数据，不执行下载的脚本。
@@ -17,16 +24,17 @@ function makeDirectory(source: string): TagDirectory {
     if (!rows) {
       throw new Error("标签词库格式有误。");
     }
-    for (const [, quoted, bare, text] of rows.matchAll(
+    const records = rows.matchAll(
       /^        (?:'((?:\\.|[^'\\])*)'|([\w$]+)): \{ id: \d+, text: '((?:\\.|[^'\\])*)' \},?$/gm,
-    )) {
+    );
+    await processTagRows(records, ([, quoted, bare, text]) => {
       const name = (bare ?? quoted)?.replace(/\\'/g, "'");
       const label = text
         ?.replace(/\\'/g, "'")
         .trim()
         .replace(/[\t\r\n]+/g, " ");
       if (!name || /["\\\t\r\n]/.test(name)) {
-        continue;
+        return;
       }
       const key = type + ":" + name;
       const translated =
@@ -35,18 +43,19 @@ function makeDirectory(source: string): TagDirectory {
         labels.set(key.toLowerCase(), translated);
       }
       entries.push(tagSearchEntry(type, key, name, translated ?? name));
-    }
+    });
   }
   if (!entries.length) {
     throw new Error("标签词库为空。");
   }
+  const index = await createTagIndex(entries);
   return {
     translate: (key) => labels.get(key.trim().toLowerCase()),
     complete(query, caret) {
       const contexts = tagCompletionContexts(query, caret).filter(
         ({ needle }) => needle.length >= 2 || containsHan.test(needle),
       );
-      return completeTagEntries(entries, contexts);
+      return completeTagEntries(index, contexts);
     },
   };
 }

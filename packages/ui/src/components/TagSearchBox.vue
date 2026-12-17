@@ -55,20 +55,24 @@ defineExpose({
 });
 const canSuggest = computed(() => focused.value && !composing.value && !dismissed.value);
 const historyOptions = computed(() => (!query.value.trim() && !composing.value ? recent.value : []));
-const { suggestions, remotePending, loading, failed } = useTagSuggestions(
+const { suggestions, pending, flushSuggestions, loading, failed } = useTagSuggestions(
   query,
   caret,
   computed(() => canSuggest.value && !historyOptions.value.length),
   () => props.completeTags,
 );
 const options = computed(() => (historyOptions.value.length ? historyOptions.value : suggestions.value));
-const optionCount = computed(() => options.value.length);
+const optionCount = computed(() => (pending.value ? 0 : options.value.length));
 const activeId = computed(() =>
   activeIndex.value >= 0 && activeIndex.value < optionCount.value ? listId + "-" + activeIndex.value : undefined,
 );
-watch(options, () => {
-  activeIndex.value = -1;
-});
+watch(
+  [options, pending],
+  () => {
+    activeIndex.value = -1;
+  },
+  { flush: "sync" },
+);
 
 function readCaret(): void {
   caret.value = control.value?.selectionStart ?? query.value.length;
@@ -130,17 +134,22 @@ function onKeydown(event: KeyboardEvent): void {
   if (composing.value || event.isComposing) {
     return;
   }
+  // 快速按方向键时先算完当前输入，只允许选择最新一轮候选。
+  const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+  if (arrow) {
+    flushSuggestions();
+  }
   const count = optionCount.value;
-  const canDismiss = remotePending.value || suggestions.value.length;
+  const canDismiss = pending.value || suggestions.value.length;
   if (event.key === "Escape" && canDismiss) {
     event.preventDefault();
     dismissed.value = true;
-  } else if (count && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+  } else if (count && arrow) {
     event.preventDefault();
     const step = event.key === "ArrowDown" ? 1 : -1;
     const current = activeIndex.value;
     activeIndex.value = current < 0 && step < 0 ? count - 1 : (current + step + count) % count;
-    list.value?.children[activeIndex.value]?.scrollIntoView({ block: "nearest" });
+    void nextTick(() => list.value?.children[activeIndex.value]?.scrollIntoView({ block: "nearest" }));
   } else if (event.key === "Enter") {
     const option = options.value[activeIndex.value];
     if (option) {
@@ -210,7 +219,7 @@ function submit(): void {
       <slot name="actions" />
     </div>
     <slot />
-    <div v-if="optionCount" class="tag-suggestions">
+    <div v-if="options.length" class="tag-suggestions" :inert="pending">
       <div v-if="historyOptions.length" class="flex items-center justify-between gap-2 px-2.5 text-xs text-muted">
         <span>最近搜索</span>
         <Button

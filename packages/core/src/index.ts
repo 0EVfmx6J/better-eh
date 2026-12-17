@@ -33,11 +33,11 @@ export { searchCompletionRanges, searchTokens } from "./search-query";
 /**
  * 提供标签词条查找与补全方法。
  */
-export { completeTagEntries, tagSearchEntry } from "./tag-completion";
+export { completeTagEntries, createTagIndex, tagSearchEntry } from "./tag-completion";
 /**
  * 提供按需加载标签词库的方法。
  */
-export { createTagDirectoryLoader } from "./tag-directory";
+export { createTagDirectoryLoader, processTagRows } from "./tag-directory";
 /**
  * 公开列表页及其分类筛选项。
  */

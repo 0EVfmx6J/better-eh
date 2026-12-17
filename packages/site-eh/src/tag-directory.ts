@@ -1,6 +1,8 @@
 import {
   completeTagEntries,
   createTagDirectoryLoader,
+  createTagIndex,
+  processTagRows,
   searchCompletionRanges,
   tagSearchEntry,
   type SearchCompletionRange,
@@ -54,13 +56,13 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function makeDirectory(raw: unknown): TagDirectory {
+async function makeDirectory(raw: unknown): Promise<TagDirectory> {
   if (!record(raw) || !Array.isArray(raw.data)) {
     throw new Error("标签词库格式有误。");
   }
 
   const entries: ReturnType<typeof tagSearchEntry>[] = [];
-  const translations = new Map<string, string>();
+  const translations = new Map<string, ReturnType<typeof tagSearchEntry>>();
   for (const group of raw.data as unknown[]) {
     if (!record(group) || typeof group.namespace !== "string" || !record(group.data)) {
       continue;
@@ -69,22 +71,24 @@ function makeDirectory(raw: unknown): TagDirectory {
     if (!namespaces.has(namespace)) {
       continue;
     }
-    for (const [term, item] of Object.entries(group.data)) {
+    const data = group.data;
+    await processTagRows(Object.keys(data), (term) => {
+      const item = data[term];
       if (!record(item) || typeof item.name !== "string" || /["$\\\r\n]/.test(term)) {
-        continue;
+        return;
       }
-      const key = namespace + ":" + term;
       const label = item.name.trim();
-      if (!label) {
-        continue;
+      if (label) {
+        const entry = tagSearchEntry(namespace, namespace + ":" + term, term, label);
+        entries.push(entry);
+        translations.set(normalize(entry.key), entry);
       }
-      entries.push(tagSearchEntry(namespace, key, term, label));
-      translations.set(normalize(key), label);
-    }
+    });
   }
   if (!entries.length) {
     throw new Error("标签词库为空。");
   }
+  const index = await createTagIndex(entries);
 
   function translate(key: string) {
     const value = normalize(key);
@@ -93,14 +97,15 @@ function makeDirectory(raw: unknown): TagDirectory {
       return undefined;
     }
     const namespace = value.slice(0, colon).trim();
-    return translations.get((namespaceAliases.get(namespace) ?? namespace) + ":" + value.slice(colon + 1).trim());
+    return translations.get((namespaceAliases.get(namespace) ?? namespace) + ":" + value.slice(colon + 1).trim())
+      ?.label;
   }
 
   function complete(query: string, caret: number, frequencies?: ReadonlyMap<string, number>) {
     const contexts = searchCompletionRanges(query, caret).flatMap(
       (range) => completionContext(query, caret, range) ?? [],
     );
-    return completeTagEntries(entries, contexts, frequencies);
+    return completeTagEntries(index, contexts, frequencies);
   }
 
   let prepared: Promise<TagDirectory | undefined> | undefined;
@@ -109,8 +114,8 @@ function makeDirectory(raw: unknown): TagDirectory {
     complete,
     prepareCompletion() {
       prepared ??= loadEhTagCounts()
-        .then((csv) => {
-          const frequencies = csv && readFrequencies(csv, entries);
+        .then(async (csv) => {
+          const frequencies = csv && (await readFrequencies(csv, translations));
           if (frequencies && frequencies.size) {
             return { translate, complete: (query: string, caret: number) => complete(query, caret, frequencies) };
           }
@@ -121,24 +126,22 @@ function makeDirectory(raw: unknown): TagDirectory {
   };
 }
 
-function readFrequencies(csv: string, entries: readonly ReturnType<typeof tagSearchEntry>[]) {
-  const [header, ...rows] = csv.split(/\r?\n/);
+async function readFrequencies(csv: string, entries: ReadonlyMap<string, ReturnType<typeof tagSearchEntry>>) {
   const counts = new Map<string, number>();
-  if (header !== "tag_name,len") {
+  if (!/^tag_name,len\r?\n/.test(csv)) {
     return counts;
   }
-  const keys = new Map(entries.map(({ key }) => [normalize(key), key]));
-  for (const row of rows) {
-    const comma = row.indexOf(",");
-    if (comma <= 0) {
-      continue;
+  // 复用翻译索引，逐行读取，避免一次创建十几万行字符串和第二份全量索引。
+  await processTagRows(csv.matchAll(/^([^,\r\n]+),([^\r\n]*)/gm), ([, name, value]) => {
+    if (!name) {
+      return;
     }
-    const key = keys.get(normalize(row.slice(0, comma)));
-    const count = Number(row.slice(comma + 1));
+    const key = entries.get(normalize(name))?.key;
+    const count = Number(value);
     if (key && Number.isSafeInteger(count) && count > (counts.get(key) ?? 0)) {
       counts.set(key, count);
     }
-  }
+  });
   return counts;
 }
 

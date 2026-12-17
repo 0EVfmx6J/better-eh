@@ -1,6 +1,6 @@
 import { storeToRefs } from "pinia";
-import { computed, shallowRef, watch, type Ref } from "vue";
-import type { CompleteTags, TagCompletion } from "@better-eh/core";
+import { shallowRef, watch, type Ref } from "vue";
+import type { CompleteTags, TagCompletion, TagDirectory } from "@better-eh/core";
 import { useTagDirectoryStore } from "../stores/tag-directory";
 
 /**
@@ -10,7 +10,7 @@ import { useTagDirectoryStore } from "../stores/tag-directory";
  * @param caret 光标所在位置。
  * @param enabled 当前允许联想且未展示搜索历史。
  * @param completeTags 获取当前站点的补全方法。
- * @return 联想结果、远程等待状态与词库加载状态。
+ * @return 联想结果、联想等待状态与词库加载状态。
  */
 export function useTagSuggestions(
   query: Readonly<Ref<string>>,
@@ -19,58 +19,71 @@ export function useTagSuggestions(
   completeTags: () => CompleteTags | undefined,
 ) {
   const { directory, loading, failed } = storeToRefs(useTagDirectoryStore());
-  const remoteOptions = shallowRef<TagCompletion[]>([]);
-  const remotePending = shallowRef(false);
-  const localOptions = computed(() =>
-    enabled.value ? (directory.value?.complete(query.value, caret.value) ?? []) : [],
-  );
-  const suggestions = computed(() => {
-    if (!enabled.value) {
-      return [];
-    }
-    if (localOptions.value.length || !completeTags()) {
-      return localOptions.value;
-    }
-    return remoteOptions.value.map((option) => ({
-      ...option,
-      label: directory.value?.translate(option.key) ?? option.label,
-    }));
-  });
-  const canRequest = computed(() => enabled.value && Boolean(directory.value) && !localOptions.value.length);
-  watch([query, caret, canRequest, completeTags], ([text, position, allowed, complete], _, onCleanup) => {
-    remoteOptions.value = [];
-    if (!complete || !allowed || !text.trim()) {
-      return;
-    }
+  const suggestions = shallowRef<TagCompletion[]>([]);
+  const pending = shallowRef(false);
 
-    const request = new AbortController();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const timer = setTimeout(async () => {
-      remotePending.value = true;
-      timeout = setTimeout(() => {
-        request.abort();
-        remotePending.value = false;
-      }, 8000);
-      try {
-        const options = await complete(text, position, request.signal);
-        if (!request.signal.aborted) {
-          remoteOptions.value = options;
+  let lookup: (() => void) | undefined;
+
+  function flushSuggestions() {
+    lookup?.();
+  }
+
+  // 输入值和光标在同一轮更新中先后变化。短暂保留上次的列表，避免每次按键都收起再展开。
+  watch(
+    [query, caret, enabled, directory, completeTags],
+    ([text, position, active, tags, remote], _, onCleanup) => {
+      if (!active || !tags || !text.trim()) {
+        suggestions.value = [];
+        return;
+      }
+      const request = new AbortController();
+      const started = performance.now();
+      pending.value = true;
+      let timer = setTimeout(flushSuggestions, 40);
+      lookup = () => {
+        clearTimeout(timer);
+        lookup = undefined;
+        const local = tags.complete(text, position);
+        suggestions.value = local;
+        if (local.length || !remote) {
+          pending.value = false;
+          return;
         }
-      } catch {
-        // 标签建议加载失败时，仍然允许用户提交搜索。
-      } finally {
-        clearTimeout(timeout);
-        if (!request.signal.aborted) {
-          remotePending.value = false;
+        // 远程联想仍从最后一次输入开始计时。
+        timer = setTimeout(() => fetchRemote(remote, tags), Math.max(0, 200 - (performance.now() - started)));
+      };
+
+      async function fetchRemote(complete: CompleteTags, dictionary: TagDirectory) {
+        timer = setTimeout(() => {
+          request.abort();
+          pending.value = false;
+        }, 8000);
+        try {
+          const options = await complete(text, position, request.signal);
+          if (!request.signal.aborted) {
+            suggestions.value = options.map((option) => ({
+              ...option,
+              label: dictionary.translate(option.key) ?? option.label,
+            }));
+          }
+        } catch {
+          // 标签建议加载失败时，仍然允许用户提交搜索。
+        } finally {
+          clearTimeout(timer);
+          if (!request.signal.aborted) {
+            pending.value = false;
+          }
         }
       }
-    }, 200);
-    onCleanup(() => {
-      clearTimeout(timer);
-      clearTimeout(timeout);
-      remotePending.value = false;
-      request.abort();
-    });
-  });
-  return { suggestions, remotePending, loading, failed };
+
+      onCleanup(() => {
+        clearTimeout(timer);
+        lookup = undefined;
+        request.abort();
+        pending.value = false;
+      });
+    },
+    { flush: "post" },
+  );
+  return { suggestions, pending, flushSuggestions, loading, failed };
 }
