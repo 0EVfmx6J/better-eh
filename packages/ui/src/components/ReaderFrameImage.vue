@@ -1,55 +1,178 @@
 <script setup lang="ts">
-import { watch } from "vue";
-import type { ReaderFrame, ReaderImageLoader } from "@better-eh/core";
+import { computed, shallowRef, watch } from "vue";
 import { useCachedImage } from "../composables/useCachedImage";
+import { usePageContent } from "../composables/usePageContent";
+import type { ChapterFrame } from "../utils/types/reader-frames";
+import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
+import LoadingSpinner from "./LoadingSpinner.vue";
+import ThumbnailTile from "./ThumbnailTile.vue";
 
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
   /**
-   * 当前正文帧及其原站地址。
+   * 当前正文帧及其所属章节。
    */
-  frame: ReaderFrame;
+  frame: ChapterFrame;
   /**
-   * 可选的缓存图片加载方法。
+   * 连续阅读按与当前页的距离设置优先级。
    */
-  loadImage?: ReaderImageLoader;
+  priority?: number;
+  /**
+   * 翻页时预读隐藏的相邻页，只加载正文。
+   */
+  preload?: boolean;
 }>();
 const emit = defineEmits<{
   /**
-   * 当前图片已成功显示。
+   * 通知连续阅读布局用正文的实际尺寸修正占位。
    */
   load: [event: Event];
-  /**
-   * 当前图片无法显示时向阅读器报告失败。
-   */
-  error: [event: Event];
 }>();
-
+const { props: page } = usePageContent();
+const { navigation, readerUi } = page;
+const { brokenImages, retryingImages, imageRetryErrors, retryImage, loadOriginalImage } = readerUi;
+const broken = computed(() => brokenImages.has(props.frame.href));
 const { source, unavailable, showPreview, load, loaded, failed } = useCachedImage();
+const ready = shallowRef(false);
+const priority = () => props.priority ?? (props.preload ? 2 : 0);
+/**
+ * 主动重载相同地址时重新请求，加载成功清除 recovering 标记时复用已显示图片。
+ */
+const retryVersion = shallowRef(0);
 watch(
-  [() => props.frame.href, () => props.frame.image, () => props.frame.originalHref, () => props.loadImage],
+  () => props.frame.recovering,
+  (recovering) => {
+    if (recovering) {
+      retryVersion.value++;
+    }
+  },
+  { flush: "sync" },
+);
+watch(
+  [
+    () => props.frame.href,
+    () => props.frame.image,
+    () => props.frame.originalHref,
+    // 直接监听 shallowRef 会强制触发整个监听器，预读追加帧时也会清空已显示的图片。
+    () => retryVersion.value,
+    () => page.loadReaderImage,
+    broken,
+  ],
   () => {
-    const { frame, loadImage } = props;
-    return load(frame.image, loadImage && ((signal, onOrigin) => loadImage(frame, signal, onOrigin)));
+    ready.value = false;
+    if (broken.value) {
+      return load();
+    }
+    const { frame } = props;
+    const loadImage = page.loadReaderImage;
+    return load(frame.image, loadImage && ((signal, onOrigin) => loadImage(frame, signal, onOrigin, priority)));
+  },
+  { immediate: true },
+);
+
+const waiting = computed(() => !ready.value && !props.preload && page.active);
+const canPreview = computed(
+  () =>
+    waiting.value &&
+    readerUi.visibility.value === "visible" &&
+    !readerUi.readerProgressDragging.value &&
+    !navigation.pending.value &&
+    !navigation.restoringReader.value,
+);
+const delayed = shallowRef(false);
+const preview = computed(() => {
+  if (canPreview.value && (showPreview.value || delayed.value)) {
+    return readerUi.previews.get(props.frame.chapter)?.get(props.frame.index);
+  }
+  return undefined;
+});
+watch(
+  [canPreview, () => props.frame.chapter, () => props.frame.index],
+  ([active, chapter, index], _, cleanup) => {
+    delayed.value = false;
+    if (!active) {
+      return;
+    }
+    // 快速命中本地缓存时跳过预览，等待同步缓存和回源时都能显示缩略图。
+    let cancel: (() => void) | undefined;
+    const timer = setTimeout(() => {
+      delayed.value = true;
+      cancel = readerUi.requestPreview({ chapter, index });
+    }, 120);
+    cleanup(() => {
+      clearTimeout(timer);
+      cancel?.();
+    });
   },
   { immediate: true },
 );
 
 function imageLoaded(event: Event): void {
+  const image = event.currentTarget;
+  if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) {
+    return;
+  }
+  ready.value = true;
   loaded();
   emit("load", event);
+  readerUi.rememberImage(props.frame, { width: image.naturalWidth, height: image.naturalHeight });
 }
 
-function imageFailed(event: Event): void {
+function imageFailed(): void {
   failed();
   if (unavailable.value) {
-    emit("error", event);
+    readerUi.markBroken(props.frame);
   }
 }
 </script>
 
 <template>
-  <slot v-if="showPreview" name="preview" />
-  <img v-if="source" v-bind="$attrs" :src="source" @load="imageLoaded" @error="imageFailed" />
+  <ThumbnailTile
+    v-if="preview"
+    :thumb="preview"
+    class="reader-frame-preview pointer-events-none opacity-70"
+    fill
+    aria-hidden="true"
+  />
+  <img
+    v-if="source && !broken"
+    :key="retryVersion"
+    v-bind="$attrs"
+    class="reader-page-image"
+    :class="{ invisible: !ready }"
+    :src="source"
+    :alt="'第 ' + frame.index + ' 页'"
+    loading="eager"
+    decoding="async"
+    draggable="false"
+    @load="imageLoaded"
+    @error="imageFailed"
+  />
+  <div
+    v-if="waiting && broken && !retryingImages.has(frame.href)"
+    class="frame-error relative top-4 mx-2 min-w-0 self-start rounded-ui border border-line bg-surface p-3 text-center text-muted"
+  >
+    <Message type="error" :text="imageRetryErrors.get(frame.href) ?? '图片加载失败。'" />
+    <div class="mt-2 flex flex-wrap justify-center gap-2">
+      <Button appearance="compact" text="重试图片" @click="retryImage(frame)" />
+      <Button v-if="frame.originalHref" appearance="compact" text="加载原图" @click="loadOriginalImage(frame)" />
+      <Button v-if="page.nativeLink" appearance="compact" text="打开原站" :href="page.nativeLink(frame.href)" />
+    </div>
+  </div>
+  <Message
+    v-else-if="waiting"
+    as="div"
+    class="frame-loading pointer-events-none absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-surface text-ink shadow-sm"
+  >
+    <LoadingSpinner :size="20" aria-hidden="true" />
+    <span class="sr-only">正在加载第 {{ frame.index }} 页图片</span>
+  </Message>
+  <span
+    v-if="!preload"
+    aria-hidden="true"
+    class="reader-page-label pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#101010d9] px-[7px] py-[3px] text-[11px] text-white tabular-nums"
+    >{{ frame.index }}</span
+  >
 </template>

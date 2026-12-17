@@ -157,17 +157,27 @@ export type ReadingLibraryChange =
     }
   | ReadingLibraryRemoval;
 
-// 阅读库三类数据可以各自使用浏览器存储或远端同步。
+/**
+ * 阅读库三类数据可以各自使用浏览器存储或远端同步。
+ */
 export type ReadingLibrarySection = "history" | "progress" | "later";
 
-// 单个画廊操作的回执。未收到回执的请求按原操作编号重试。
+/**
+ * 单个画廊操作的回执。未收到回执的请求按原操作编号重试。
+ */
 export type ReadingLibraryWriteStatus = "applied" | "conflict" | "unknown" | "unsent" | "failed";
 
-// 一次操作的逐项结果和远端快照状态。
+/**
+ * 一次操作的逐项结果和远端快照状态。
+ */
 export interface ReadingLibraryWriteResult {
-  // 画廊地址及其操作回执。
+  /**
+   * 画廊地址及其操作回执。
+   */
   items: ReadonlyMap<string, ReadingLibraryWriteStatus>;
-  // 本次写入后未能取全远端更新。
+  /**
+   * 本次写入后未能取全远端更新。
+   */
   refreshFailed?: boolean;
 }
 
@@ -181,12 +191,18 @@ export interface ReadingLibraryRepository {
    * @return 当前可读取的分区内容和本地存储状态。
    */
   read(): Promise<{
-    // 目前可以读取的阅读库状态。
+    /**
+     * 目前可以读取的阅读库状态。
+     */
     library: ReadingLibrary;
-    // 浏览器存储中的数据无法读取。
+    /**
+     * 浏览器存储中的数据无法读取。
+     */
     localUnavailable: boolean;
   }>;
-  // 当前从远端读取的数据分区。
+  /**
+   * 当前从远端读取的数据分区。
+   */
   remoteSections: readonly ReadingLibrarySection[];
   /**
    * 拉取远端变更，当前已可读取的数据由 read 提供。

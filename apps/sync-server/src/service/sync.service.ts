@@ -53,7 +53,9 @@ export class SyncService {
         const inherited = history?.entry;
         const unseenDelete = deletion > change.baseRevision && deletion <= latest;
         const status =
-          (change.initial && previousRevision > 0) || (key !== "" && (unseenDelete || (!entry && stale)))
+          (change.initial && previousRevision > 0) ||
+          (collection === "saved-searches" && stale) ||
+          (key !== "" && (unseenDelete || (!entry && stale)))
             ? "conflict"
             : "applied";
         if (status === "applied") {
@@ -76,7 +78,7 @@ export class SyncService {
           if (!previous || previous.entry !== merged.entry || (!key && collection === "search")) {
             entries.save({ collection, key, entry: merged.entry, revision: ++revision }, merged.progressAt, !entry);
           }
-          if (entry && collection !== "later") {
+          if (entry && collection !== "later" && collection !== "saved-searches") {
             checkCapacity.add(collection);
           }
         }
@@ -101,7 +103,13 @@ export class SyncService {
           Boolean(scope?.readingProgress && record.collection === "history" && entries.find("progress", record.key)),
         ),
       );
-      return { cursor: hasMore ? (entriesInPage.at(-1)?.revision ?? cursor) : revision, hasMore, records, outcomes };
+      return {
+        cursor: hasMore ? (entriesInPage.at(-1)?.revision ?? cursor) : revision,
+        hasMore,
+        records,
+        outcomes,
+        supportsSavedSearches: scope?.savedSearches || undefined,
+      };
     });
   }
 }

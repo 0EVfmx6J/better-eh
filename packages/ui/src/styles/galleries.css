@@ -7,11 +7,27 @@
 .catalog-controls {
   @apply ms-auto flex flex-wrap items-center justify-end gap-[8px];
 }
+.catalog-controls .select-field select {
+  @apply min-w-[104px] bg-surface text-[14px] font-medium;
+}
+@media (max-width: 520px) {
+  .catalog-controls:has(.select-field) {
+    @apply grid w-full items-center justify-items-start;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .catalog-controls .select-field {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+  .catalog-controls:has(.select-field) > div:last-child {
+    grid-column: 3;
+  }
+}
 .query {
   @apply mt-[7px] wrap-anywhere text-muted;
 }
 .catalog-result-summary {
-  @apply mt-2 text-sm wrap-anywhere text-muted;
+  @apply mt-[8px] text-[14px] wrap-anywhere text-muted;
 }
 .count,
 .muted {
@@ -389,32 +405,6 @@
 }
 .detail-tag-group [aria-expanded="true"] {
   @apply border-muted bg-panel;
-}
-.tag-search-popover {
-  @apply fixed m-0 text-ink;
-  inset: 0 auto auto 0;
-  @apply z-11;
-  inline-size: max-content;
-  max-inline-size: min(320px, calc(100vw - 24px));
-  @apply p-[10px];
-  border: 1px solid var(--line);
-  @apply rounded-ui bg-surface;
-  box-shadow: 0 8px 24px #0003;
-}
-.tag-search-popover p {
-  margin: 0 2px 8px;
-  @apply font-[650] wrap-anywhere;
-}
-.tag-search-add {
-  --add-hover: #d4e6ff;
-  @apply border-[#7393bd] bg-[#e4efff] text-(--link-text) transition-colors duration-150 ease-out;
-}
-[data-theme="dark"] .tag-search-add {
-  --add-hover: #2b4d78;
-  @apply border-[#567fb1] bg-[#233e62] text-[#c5dfff];
-}
-.tag-search-popover .tag-search-add:is(:hover, :active) {
-  @apply border-(--link-text) bg-(--add-hover);
 }
 .section-title {
   border-top: 1px solid var(--line);

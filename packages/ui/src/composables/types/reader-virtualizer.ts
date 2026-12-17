@@ -1,4 +1,4 @@
-import type { ReaderFrame } from "@better-eh/core";
+import type { ChapterFrame } from "../../utils/types/reader-frames";
 
 /**
  * 阅读器虚拟列表布局、预加载和滚动跟踪需要的数据。
@@ -17,12 +17,7 @@ export interface ReaderVirtualizerProps {
   /**
    * 当前已经加载的正文帧。
    */
-  frames: readonly (ReaderFrame & {
-    /**
-     * 帧所属章节在阅读队列中的索引。
-     */
-    chapter: number;
-  })[];
+  frames: readonly ChapterFrame[];
   /**
    * 阅读位置之后应保留或预加载的页数。
    */
@@ -60,10 +55,6 @@ export interface ReaderVirtualizerProps {
    * 是否正在执行返回顶部操作。
    */
   returningToTop: boolean;
-  /**
-   * 当前加载失败、等待重试的图片地址。
-   */
-  brokenImages: ReadonlySet<string>;
   /**
    * 加载前一页或上一章失败时显示的说明。
    */

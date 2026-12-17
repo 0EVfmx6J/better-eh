@@ -5,13 +5,19 @@ import Message from "./base/Message.vue";
 import type { FrameNotice } from "./types/native-frame";
 
 const props = defineProps<{
-  // 原站无法嵌入时可直接打开的地址。
+  /**
+   * 原站无法嵌入时可直接打开的地址。
+   */
   notice: FrameNotice;
-  // 关闭后触发按钮已离开页面时，改为聚焦当前视口。
+  /**
+   * 关闭后触发按钮已离开页面时，改为聚焦当前视口。
+   */
   viewport: HTMLElement | null;
 }>();
 const emit = defineEmits<{
-  // 通知挂载入口清除原站提示。
+  /**
+   * 通知挂载入口清除原站提示。
+   */
   dismiss: [];
 }>();
 const dismiss = useTemplateRef("dismiss");

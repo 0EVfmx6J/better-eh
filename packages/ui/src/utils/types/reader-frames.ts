@@ -1,4 +1,14 @@
-import type { ReaderPage } from "@better-eh/core";
+import type { ReaderFrame, ReaderPage } from "@better-eh/core";
+
+/**
+ * 阅读队列中已定位到章节的正文帧。
+ */
+export interface ChapterFrame extends ReaderFrame {
+  /**
+   * 章节在当前阅读队列中的索引，从零开始。
+   */
+  chapter: number;
+}
 
 /**
  * 阅读队列里已加载的一个章节及其正文数据。

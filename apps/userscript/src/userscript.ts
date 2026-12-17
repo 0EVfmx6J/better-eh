@@ -297,7 +297,9 @@ function install(): void {
     }
   }
 
-  // 先决定首个历史条目显示哪个界面，再监听浏览器的前进和后退。
+  /**
+   * 先决定首个历史条目显示哪个界面，再监听浏览器的前进和后退。
+   */
   function showInitialView(): void {
     const reveal = initial.searchParams.has(revealFlag);
     const original =

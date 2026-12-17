@@ -90,7 +90,9 @@ export function useReaderNavigation(
     return tail && anchor ? { anchor, tail, earlier: reader.earlierSections.value } : undefined;
   }
 
-  // 换到普通页面时清掉上一段阅读状态。恢复历史时则用快照还原已加载的章节。
+  /**
+   * 换到普通页面时清掉上一段阅读状态。恢复历史时则用快照还原已加载的章节。
+   */
   function syncReaderOnNavigation(
     entry: {
       /**
@@ -120,7 +122,7 @@ export function useReaderNavigation(
   }
 
   async function loadReaderImage(frame: ReaderFrame, signal: AbortSignal): Promise<ReaderFrame> {
-    const entry = await loader.load(frame.reloadHref ?? frame.href, signal, true);
+    const entry = await loader.load(frame.reloadHref ?? frame.href, signal, true, 0);
     if (
       entry.page.kind !== "reader" ||
       entry.page.index !== frame.index ||
@@ -134,10 +136,12 @@ export function useReaderNavigation(
   async function loadReaderThumbnails(chapter: number, index: number, signal: AbortSignal) {
     const section = reader.readerSections.value.find((section) => section.chapter === chapter);
     const href = section && readerGalleryUrl(section.page);
-    return href ? galleryThumbnails(new URL(href), index, signal) : [];
+    return href ? galleryThumbnails(new URL(href), index, signal, undefined, 3) : [];
   }
 
-  // 将阅读命令绑定到统一导航入口，继续复用其取消、重试和历史恢复机制。
+  /**
+   * 将阅读命令绑定到统一导航入口，继续复用其取消、重试和历史恢复机制。
+   */
   function controls(navigate: Navigate) {
     function returnToReaderStart(
       chapter = reader.readerChapter.value,

@@ -23,6 +23,7 @@ export function useReaderImages<T extends ReaderFrame>(
   const brokenImages = shallowReactive(new Set<string>());
   const imageRetryErrors = shallowReactive(new Map<string, string>());
   const requests = shallowReactive(new Map<string, AbortController>());
+  const sizes = shallowReactive(new Map<string, Pick<HTMLImageElement, "width" | "height">>());
   const replacements = shallowReactive(new Map<string, ReaderFrame>());
   const readerFrames = computed(() =>
     frames.value.map((frame) => {
@@ -47,6 +48,7 @@ export function useReaderImages<T extends ReaderFrame>(
       brokenImages.clear();
       imageRetryErrors.clear();
       replacements.clear();
+      sizes.clear();
     },
     { flush: "sync" },
   );
@@ -89,6 +91,7 @@ export function useReaderImages<T extends ReaderFrame>(
       height: number;
     },
   ): void {
+    sizes.set(frame.image, size);
     const candidate = replacements.get(frame.href);
     if (candidate?.image !== frame.image) {
       return;
@@ -104,7 +107,7 @@ export function useReaderImages<T extends ReaderFrame>(
   }
 
   function canRetry(href: string): boolean {
-    return brokenImages.has(href) && !requests.has(href) && viewActive?.value !== false;
+    return !requests.has(href) && viewActive?.value !== false;
   }
 
   function loadOriginalImage(frame: ReaderFrame): void {
@@ -152,6 +155,7 @@ export function useReaderImages<T extends ReaderFrame>(
 
   return {
     readerFrames,
+    sizes,
     brokenImages,
     imageRetryErrors,
     retryingImages: requests,

@@ -149,6 +149,7 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
   );
   return {
     kind: "catalog",
+    watched: section?.id === "watched",
     title: base.pathname === "/favorites.php" ? "收藏夹" : query ? "搜索结果" : (section?.label ?? "画廊索引"),
     query,
     resultSummary: resultSummary || undefined,

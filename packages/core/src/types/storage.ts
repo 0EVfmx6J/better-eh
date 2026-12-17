@@ -1,6 +1,7 @@
 import type { InitialPage, PageLoader } from "./navigation";
 import type { GalleryImageLoader, ReaderImageLoader } from "./reader-image-loader";
 import type { ReadingLibraryRepository } from "./reading-library";
+import type { SavedSearchRepository } from "./saved-searches";
 import type { SearchHistoryRepository } from "./search-history";
 import type { SiteAdapter } from "./site";
 
@@ -12,6 +13,10 @@ export interface Storage {
    * 负责搜索历史的读写与变更通知。
    */
   readonly searchHistory: SearchHistoryRepository;
+  /**
+   * 按站点保存和同步常用搜索。
+   */
+  readonly savedSearches: SavedSearchRepository;
   /**
    * 负责浏览历史、阅读进度和稍后阅读。
    */

@@ -17,7 +17,12 @@ export function useSitePageActions(
   route: ReturnType<typeof createNavigationState>["route"],
   loader: Pick<
     PageLoader,
-    "updateGalleryFavorite" | "submitTagChange" | "loadComments" | "refreshGalleryComments" | "loadGalleryCommentTotal"
+    | "load"
+    | "updateGalleryFavorite"
+    | "submitTagChange"
+    | "loadComments"
+    | "refreshGalleryComments"
+    | "loadGalleryCommentTotal"
   >,
   pageCache: Pick<PageCache, "update">,
   pageHistory: Pick<ReturnType<typeof useNavigationHistory>, "updateGalleryFavorite" | "clearCatalogs">,
@@ -54,6 +59,32 @@ export function useSitePageActions(
     return favorite;
   }
 
+  const tagsHref = adapter
+    .navigation?.(new URL(route.currentUrl.value))
+    .find((item) => item.id === "tags" && !item.native)?.href;
+  async function loadTagGroup(href: string, signal: AbortSignal) {
+    const entry = await loader.load(href, signal, true);
+    if (entry.page.kind !== "tags") {
+      throw new Error("请先在原站登录，再管理标签。");
+    }
+    const group = entry.page;
+    return {
+      group,
+      async save(change: TagChange) {
+        if (route.savingTags.value) {
+          throw new Error("正在保存其他标签。");
+        }
+        route.savingTags.value = true;
+        try {
+          await loader.submitTagChange(href, group, change);
+          pageHistory.clearCatalogs();
+        } finally {
+          route.savingTags.value = false;
+        }
+      },
+    };
+  }
+
   async function commitTagChange(change: TagChange): Promise<void> {
     const current = route.page.value;
     if (current.kind !== "tags") {
@@ -75,6 +106,8 @@ export function useSitePageActions(
   }
 
   return {
+    tagsHref,
+    loadTagGroup,
     updateGalleryFavorite,
     commitTagChange,
     loadGalleryComments: loader.loadComments,

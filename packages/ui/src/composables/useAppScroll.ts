@@ -19,13 +19,17 @@ export function useAppScroll(
 ) {
   const refreshBlocked = computed(
     () =>
-      page.value.kind === "sync-settings" || page.value.kind === "books" || Boolean(pending.value || savingTags.value),
+      page.value.kind === "preferences" ||
+      page.value.kind === "sync-settings" ||
+      page.value.kind === "books" ||
+      Boolean(pending.value || savingTags.value),
   );
   const pullRefreshBlocked = computed(() => refreshBlocked.value || hasPrevious.value || loadingPrevious.value);
   const virtual = computed(
     () =>
       page.value.kind !== "books" &&
       page.value.kind !== "tags" &&
+      page.value.kind !== "preferences" &&
       page.value.kind !== "sync-settings" &&
       page.value.kind !== "rate-limited",
   );

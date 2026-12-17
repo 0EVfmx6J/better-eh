@@ -8,6 +8,7 @@ import type { SyncSettings } from "./types/sync-settings";
 const storageKey = "better-eh-sync-pairing";
 const defaults: SyncFeatures = {
   searchHistory: true,
+  savedSearches: true,
   readingHistory: true,
   readingProgress: true,
   readLater: true,
@@ -63,7 +64,11 @@ export async function initializeSyncSettings(site: string, cacheRules: CacheRule
     return undefined;
   }
   const settings = await GM.getValue<SyncSettings | null>(storageKey, null).catch(() => null);
-  const features = { ...defaults, ...settings?.features };
+  const features = {
+    ...defaults,
+    savedSearches: settings?.features?.searchHistory ?? defaults.savedSearches,
+    ...settings?.features,
+  };
   const enabled = settings?.enabled ?? Boolean(settings?.server);
   const endpoint = storedEndpoint(settings?.server);
   const connection =

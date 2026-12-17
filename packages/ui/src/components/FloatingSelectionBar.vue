@@ -7,17 +7,27 @@ import Button from "./base/Button.vue";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
-  // 进入多选时显示，退出时播放离场动画。
+  /**
+   * 进入多选时显示，退出时播放离场动画。
+   */
   open: boolean;
-  // 选页表单支持在页码输入框按回车提交。
+  /**
+   * 选页表单支持在页码输入框按回车提交。
+   */
   as?: "div" | "form";
-  // 当前多选操作的关闭按钮名称。
+  /**
+   * 当前多选操作的关闭按钮名称。
+   */
   exitLabel: string;
-  // 批量操作提交期间禁止退出。
+  /**
+   * 批量操作提交期间禁止退出。
+   */
   busy?: boolean;
 }>();
 const emit = defineEmits<{
-  // 取消当前选择并把焦点交回入口。
+  /**
+   * 取消当前选择并把焦点交回入口。
+   */
   exit: [];
 }>();
 const viewport = inject(galleryViewportKey)?.viewport;

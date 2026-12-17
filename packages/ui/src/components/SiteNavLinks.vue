@@ -12,6 +12,7 @@ import {
   HardDriveDownload,
   House,
   Settings,
+  SlidersHorizontal,
   Tags,
   Upload,
 } from "@lucide/vue";
@@ -43,6 +44,7 @@ const icons: Record<string, Component> = {
   torrents: Download,
   favorites: Heart,
   settings: Settings,
+  preferences: SlidersHorizontal,
   uploads: Upload,
   tags: Tags,
   history: History,

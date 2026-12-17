@@ -10,10 +10,12 @@ import { createImageSync } from "./image-cache/sync";
 import { createPageLoader } from "./page-cache";
 import { createSharedPageCache } from "./page-cache/sync";
 import { createReadingLibrary } from "./reading-library";
+import { createSavedSearches } from "./saved-searches";
 import { createSearchHistory } from "./search-history";
 
 const disabled = {
   searchHistory: false,
+  savedSearches: false,
   readingHistory: false,
   readingProgress: false,
   readLater: false,
@@ -63,6 +65,7 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
   const features = connection?.features ?? disabled;
   const scope = {
     searchHistory: features.searchHistory,
+    savedSearches: features.savedSearches,
     readingHistory: features.readingHistory,
     readingProgress: features.readingProgress,
     readLater: features.readLater,
@@ -89,6 +92,7 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
   const reading = images && books && loaders && createReadingCache(books, loaders, images.rules, sync);
   const storage: Storage = {
     searchHistory: createSearchHistory(browser, features.searchHistory ? client : undefined),
+    savedSearches: createSavedSearches(browser, features.savedSearches ? client : undefined, connection),
     readingLibrary: createReadingLibrary(browser, scope, client),
     loadGalleryImage: reading?.loadGalleryImage,
     loadReaderImage: reading?.loadReaderImage,
@@ -109,8 +113,8 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
             adapter.galleryThumbnailPageUrl,
             sync,
           ),
-          async load(href, signal, refresh) {
-            const entry = await loader.load(href, signal, refresh);
+          async load(href, signal, refresh, priority) {
+            const entry = await loader.load(href, signal, refresh, priority);
             reading.observe(entry, adapter, refresh);
             return entry;
           },

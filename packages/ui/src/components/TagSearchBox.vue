@@ -5,11 +5,13 @@ import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vu
 import type { CompleteTags, SearchHistoryEntry, TagCompletion } from "@better-eh/core";
 import { useTagSuggestions } from "../composables/useTagSuggestions";
 import { useSearchHistoryStore } from "../stores/search-history";
+import { useSearchOptionsStore } from "../stores/search-options";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 
+const searchOptions = useSearchOptionsStore();
 const searchHistory = useSearchHistoryStore();
 const { recent, error: historyError, clearing } = storeToRefs(searchHistory);
 const props = defineProps<{
@@ -123,9 +125,13 @@ async function clearHistory(): Promise<void> {
 }
 
 function choose(option: SearchHistoryEntry | TagCompletion) {
+  if (pending.value) {
+    return;
+  }
   if ("term" in option) {
     emit("selectHistory", option.term);
   } else {
+    searchOptions.choose(query.value, caret.value, option.key);
     emit("add", option.query);
   }
 }
@@ -219,12 +225,16 @@ function submit(): void {
       <slot name="actions" />
     </div>
     <slot />
-    <div v-if="options.length" class="tag-suggestions" :inert="pending">
-      <div v-if="historyOptions.length" class="flex items-center justify-between gap-2 px-2.5 text-xs text-muted">
+    <div
+      v-if="options.length"
+      class="tag-suggestions"
+      :class="{ 'search-completion': !historyOptions.length }"
+      :inert="pending"
+    >
+      <div v-if="historyOptions.length" class="search-section-heading">
         <span>最近搜索</span>
         <Button
           appearance="plain"
-          class="min-h-11 rounded-md px-2 hover:bg-panel"
           aria-haspopup="dialog"
           @mousedown.prevent
           @click="confirmClearHistory = true"
@@ -259,11 +269,16 @@ function submit(): void {
         </li>
       </ul>
     </div>
-    <div v-else-if="canSuggest && query.trim() && (loading || failed)" class="tag-suggestions tag-suggestion-status">
+    <div
+      v-else-if="canSuggest && query.trim() && (loading || failed)"
+      class="tag-suggestions tag-suggestion-status search-completion"
+    >
       <Message :text="loading ? '正在加载标签词库…' : '标签词库加载失败'" />
       <Button appearance="compact" v-if="failed && !loading" @mousedown.prevent @click="retryTags" text="重试" />
     </div>
-    <p v-else-if="!query.trim() && !recent.length && !historyError" class="px-2.5 pt-5 text-muted">还没有搜索记录</p>
+    <p v-else-if="!query.trim() && !recent.length && !historyError" class="pt-[16px] text-[15px] text-muted">
+      还没有搜索记录
+    </p>
     <Message v-if="historyError && !confirmClearHistory" class="px-2.5 pt-2 text-muted" :text="historyError" />
     <ConfirmationDialog
       v-if="confirmClearHistory"

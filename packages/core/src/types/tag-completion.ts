@@ -3,6 +3,10 @@
  */
 export interface TagCompletion {
   /**
+   * 同级匹配时才使用个人偏好。
+   */
+  tier?: number;
+  /**
    * 用于查词或标记这条记录的稳定键。
    */
   key: string;

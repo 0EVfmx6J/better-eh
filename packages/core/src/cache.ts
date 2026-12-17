@@ -12,9 +12,13 @@ export type { CacheRules, SiteCacheRules } from "./types/cache.ts";
  * @return 页面快照及可选的首批缩略图清单路径。
  */
 export function pageCacheNames(address: CacheAddress): {
-  // 页面快照的相对路径。
+  /**
+   * 页面快照的相对路径。
+   */
   name: string;
-  // 首批缩略图清单的相对路径。
+  /**
+   * 首批缩略图清单的相对路径。
+   */
   thumbnails?: string;
 } {
   const gallery = address.site + "/gallery/" + address.galleryId;

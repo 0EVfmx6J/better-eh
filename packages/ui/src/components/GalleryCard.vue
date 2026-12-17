@@ -5,6 +5,7 @@ const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeS
 <script setup lang="ts">
 import { Image, Star } from "@lucide/vue";
 import { computed, shallowRef } from "vue";
+import { usePreferencesStore } from "../stores/preferences";
 import BookCacheButton from "./BookCacheButton.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 import GalleryCover from "./GalleryCover.vue";
@@ -12,32 +13,56 @@ import GalleryMoreButton from "./GalleryMoreButton.vue";
 import type { GalleryCardItem } from "./types/gallery-card";
 
 const props = defineProps<{
-  // 当前卡片的画廊及阅读进度。
+  /**
+   * 当前卡片的画廊及阅读进度。
+   */
   item: GalleryCardItem;
-  // 有分组标题时卡片标题下移一级。
+  /**
+   * 有分组标题时卡片标题下移一级。
+   */
   grouped: boolean;
-  // 多选期间暂停普通导航和快捷操作。
+  /**
+   * 多选期间暂停普通导航和快捷操作。
+   */
   selecting: boolean;
-  // 是否选中了当前画廊。
+  /**
+   * 是否选中了当前画廊。
+   */
   selected: boolean;
-  // 操作进行中时锁定复选框。
+  /**
+   * 操作进行中时锁定复选框。
+   */
   selectionBusy: boolean;
-  // 宽屏直接显示快捷操作，窄屏通过菜单展开。
+  /**
+   * 宽屏直接显示快捷操作，窄屏通过菜单展开。
+   */
   desktop: boolean;
-  // 当前画廊的操作面板是否打开。
+  /**
+   * 当前画廊的操作面板是否打开。
+   */
   expanded: boolean;
 }>();
 const emit = defineEmits<{
-  // 用户点击画廊链接。
+  /**
+   * 用户点击画廊链接。
+   */
   navigate: [event: MouseEvent];
-  // 请求显示当前卡片的操作。
+  /**
+   * 请求显示当前卡片的操作。
+   */
   openActions: [event: MouseEvent];
-  // 用户改变复选框状态。
+  /**
+   * 用户改变复选框状态。
+   */
   select: [event: Event];
 }>();
+const preferences = usePreferencesStore();
 const failedFlag = shallowRef<string>();
 const pageCount = computed(() => {
   const { progressIndex, pages } = props.item;
+  if (preferences.options.finished && pages && progressIndex === pages) {
+    return "已读完 · " + pages + " 页";
+  }
   if (progressIndex) {
     return pages >= progressIndex ? `${progressIndex}/${pages} 页` : `第 ${progressIndex} 页`;
   }
@@ -122,7 +147,11 @@ const pageCount = computed(() => {
             />
             <span v-else>{{ item.languageFlag.label[0] }}</span>
           </span>
-          {{ item.title }}
+          <span
+            v-if="item.fresh"
+            class="mr-[5px] rounded-[5px] bg-ink px-[6px] py-[2px] align-middle text-[12px] font-medium text-surface"
+            >新增</span
+          >{{ item.title }}
         </component>
         <time v-if="item.recordedAt !== undefined" class="posted" :datetime="new Date(item.recordedAt).toISOString()">
           {{ dateFormat.format(item.recordedAt) }}

@@ -166,6 +166,26 @@ export function useRouteNavigation(
     return readerTargetUrl(plan.current, index, signal);
   }
 
+  async function locateThumbnail(page: Page, index: number, signal: AbortSignal) {
+    if (page.kind !== "gallery") {
+      return;
+    }
+    let target = page.thumbnails.find((item) => item.index === index);
+    if (!target) {
+      const items = await resolver.galleryThumbnails(new URL(page.href), index, signal);
+      target = items.find((item) => item.index === index);
+      if (target?.galleryPageHref) {
+        const entry = await loader.load(target.galleryPageHref, signal);
+        if (entry.page.kind === "gallery") {
+          return { entry, href: target.href };
+        }
+      }
+    }
+    if (target) {
+      return { href: target.href };
+    }
+  }
+
   async function loadEntry(
     target: string,
     mode: NavigationMode,
@@ -174,6 +194,8 @@ export function useRouteNavigation(
     index?: number,
   ) {
     const { reload, readerSeek, fromStart, push } = plan;
+    const landing = route.galleryTarget.value;
+    route.galleryTarget.value = undefined;
     const local = localPage(target);
     // 前进或后退时优先使用条目自己的快照，保留之前连续加载的列表和阅读内容。
     const historyId = mode === "pop" ? readNavigationState()?.entryId : undefined;
@@ -191,7 +213,10 @@ export function useRouteNavigation(
       page: Page;
     } = local
       ? { url: target, page: local }
-      : (restored ?? (savedTail ? { url: target, page: savedTail.page } : await loader.load(target, signal, reload)));
+      : (restored ??
+        (savedTail
+          ? { url: target, page: savedTail.page }
+          : await loader.load(target, signal, reload, readerSeek ? 0 : 1)));
     if (signal.aborted) {
       return;
     }
@@ -208,10 +233,30 @@ export function useRouteNavigation(
       return;
     }
 
-    return { entry, restored, readerSnapshot };
+    const thumbnail =
+      landing?.href === target
+        ? await locateThumbnail(entry.page, landing.index, signal).catch(() => undefined)
+        : undefined;
+    return { entry: thumbnail?.entry ?? entry, restored, readerSnapshot, highlight: thumbnail?.href };
   }
 
-  // 切换地址前保存旧位置，等新页面挂载后再恢复滚动位置。
+  function restoreGallery(loaded: NonNullable<Awaited<ReturnType<typeof loadEntry>>>, mode: NavigationMode) {
+    const position =
+      loaded.restored ?? (mode === "pop" ? pageHistory.restoreScrollPosition(loaded.entry.url) : undefined);
+    viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: "instant" });
+    route.galleryRestoration.value = loaded.highlight
+      ? {
+          group: "thumbnails",
+          href: loaded.highlight,
+          offset: Math.max(120, (viewport.value?.clientHeight ?? 0) * 0.28),
+          highlight: true,
+        }
+      : position?.anchor;
+  }
+
+  /**
+   * 切换地址前保存旧位置，等新页面挂载后再恢复滚动位置。
+   */
   async function commitEntry(
     loaded: NonNullable<Awaited<ReturnType<typeof loadEntry>>>,
     mode: NavigationMode,
@@ -219,7 +264,7 @@ export function useRouteNavigation(
     signal: AbortSignal,
     source?: EventTarget | null,
   ) {
-    const { entry, restored, readerSnapshot } = loaded;
+    const { entry, readerSnapshot } = loaded;
     const { nextQueue, reload, push } = plan;
     const readerQueue = entry.page.kind === "reader" ? nextQueue : undefined;
     const scroll = viewport.value;
@@ -254,9 +299,7 @@ export function useRouteNavigation(
         return;
       }
     } else {
-      const position = restored ?? (mode === "pop" ? pageHistory.restoreScrollPosition(entry.url) : undefined);
-      viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: "instant" });
-      route.galleryRestoration.value = position?.anchor;
+      restoreGallery(loaded, mode);
     }
     if (!reload) {
       showPageEntrance();
@@ -325,7 +368,7 @@ export function useRouteNavigation(
     };
     onMounted(() => {
       const local = localPage(route.currentUrl.value);
-      if (local?.kind === "sync-settings" || local?.kind === "books") {
+      if (local?.kind === "preferences" || local?.kind === "sync-settings" || local?.kind === "books") {
         document.title = local.title + " · Better EH";
       }
       showPageEntrance();

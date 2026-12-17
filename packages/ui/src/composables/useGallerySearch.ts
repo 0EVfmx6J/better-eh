@@ -1,12 +1,30 @@
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
-import { searchTokens, type GalleryTag, type SiteAdapter } from "@better-eh/core";
+import { searchTokens, type SearchFilters, type GalleryTag, type SiteAdapter } from "@better-eh/core";
 import type AppHeader from "../components/AppHeader.vue";
+import { usePreferencesStore } from "../stores/preferences";
 import { useSearchHistoryStore } from "../stores/search-history";
+import { useSearchOptionsStore } from "../stores/search-options";
 import { useTagDirectoryStore } from "../stores/tag-directory";
 import { getFlightCenter } from "../utils/flight-geometry";
 import { isPrimaryClick } from "../utils/is-primary-click";
+import { mergeTerms, termKey } from "../utils/search-terms";
 import { useIconFlight } from "./useIconFlight";
 import type { useNavigation } from "./useNavigation";
+
+/**
+ * 详情页和搜索面板共用已添加的条件，当前列表的查询只在进入列表时用于初始化。
+ */
+function useSearchConditions(page: ReturnType<typeof useNavigation>["page"]) {
+  const appliedQuery = computed(() => (page.value.kind === "catalog" ? page.value.query : ""));
+  const search = shallowRef(appliedQuery.value);
+  const conditions = computed({
+    get: () => searchTokens(search.value).map(({ text }) => text),
+    set: (terms: string[]) => {
+      search.value = terms.join(" ");
+    },
+  });
+  return { search, conditions, appliedQuery };
+}
 
 /**
  * 管理标签搜索面板、搜索历史和画廊标签的快捷搜索。
@@ -32,7 +50,7 @@ export function useGallerySearch(
   const tagFlightElement = shallowRef<HTMLElement | null>(null);
   const tagFlight = useIconFlight(tagFlightElement, reducedMotion);
 
-  const search = shallowRef(page.value.kind === "catalog" ? page.value.query : "");
+  const { search, conditions, appliedQuery } = useSearchConditions(page);
   const uploader = computed(() => (page.value.kind === "gallery" ? page.value.uploader : ""));
   const uploaderTag = computed(() =>
     uploader.value ? adapter.uploaderSearch?.(new URL(currentUrl.value), uploader.value) : undefined,
@@ -55,18 +73,18 @@ export function useGallerySearch(
      */
     term: string;
   }>();
-  const remainingTerms = computed(() => {
-    const selected = tagSearch.value?.term.toLowerCase();
-    if (!selected) {
-      return undefined;
-    }
-    const terms = searchTokens(search.value);
-    const remaining = terms.filter(({ text }) => text.toLowerCase() !== selected);
-    if (remaining.length !== terms.length) {
-      return remaining;
-    }
+  const tagInSearch = computed(() => {
+    const selected = tagSearch.value?.term;
+    return selected && conditions.value.find((term) => termKey(term) === termKey(selected));
   });
-  const tagInSearch = computed(() => remainingTerms.value !== undefined);
+  const preferences = usePreferencesStore();
+  const settings = useSearchOptionsStore();
+  const filters = adapter.searchFilters;
+  const optional = Boolean(adapter.optionalTags);
+  function initialFilters() {
+    const explicit = filters?.(new URL(currentUrl.value));
+    return explicit ?? (preferences.options.rememberFilters ? settings.filters : {});
+  }
   const tags = useTagDirectoryStore();
   const { remember, refresh } = useSearchHistoryStore();
 
@@ -76,7 +94,7 @@ export function useGallerySearch(
       searchOpen.value = false;
       tagSearch.value = undefined;
       if (page.value.kind === "catalog") {
-        search.value = page.value.query;
+        search.value = appliedQuery.value;
       }
     });
 
@@ -100,15 +118,25 @@ export function useGallerySearch(
     return tags.prepareCompletion(adapter);
   }
 
-  function submitSearch(value = search.value) {
+  function submitSearch(value = search.value, advanced?: SearchFilters) {
     searchOpen.value = false;
     const query = value.trim();
     search.value = query;
     remember(query);
-    void navigate(adapter.search(new URL(currentUrl.value), query));
+    if (advanced && preferences.options.rememberFilters) {
+      settings.filters = { ...advanced, date: undefined };
+    }
+    void navigate(adapter.search(new URL(currentUrl.value), query, advanced));
   }
 
   function openTagSearch(event: MouseEvent, tag: GalleryTag): void {
+    if (tag.searchTerm && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && event.button === 0) {
+      event.preventDefault();
+      conditions.value = mergeTerms(conditions.value, "-" + tag.searchTerm);
+      tagSearch.value = undefined;
+      openSearch();
+      return;
+    }
     if (!isPrimaryClick(event) || !tag.href) {
       return;
     }
@@ -130,18 +158,19 @@ export function useGallerySearch(
     }
   }
 
-  async function toggleTagInSearch(): Promise<void> {
+  async function toggleTagInSearch(sign: string): Promise<void> {
     const selection = tagSearch.value;
     if (!selection) {
       return;
     }
     const { term, trigger } = selection;
-    const remaining = remainingTerms.value;
-    const start = remaining ? undefined : getFlightCenter(trigger);
+    const existing = tagInSearch.value;
+    const removing = sign === "remove";
+    const start = removing ? undefined : getFlightCenter(trigger);
     dismissTagSearch(true);
-    search.value = remaining
-      ? remaining.map(({ text }) => text).join(" ")
-      : [search.value.trimEnd(), term].filter(Boolean).join(" ");
+    conditions.value = removing
+      ? conditions.value.filter((item) => item !== existing)
+      : mergeTerms(conditions.value, sign + term);
     await nextTick();
     if (start) {
       tagFlight.fly(start, header.value?.searchIcon());
@@ -178,19 +207,31 @@ export function useGallerySearch(
   }
 
   watchSearchContext();
+  function tagActions() {
+    return {
+      tagsHref: navigation.tagsHref,
+      loadTagGroup: navigation.loadTagGroup,
+      tagSearch,
+      uploaderTag,
+      tagFlightElement,
+      tagInSearch,
+      openTagSearch,
+      dismissTagSearch,
+      toggleTagInSearch,
+      runTagSearch,
+    };
+  }
   return {
     search,
+    conditions,
+    appliedQuery,
+    optional,
+    filters,
+    initialFilters,
+    ...tagActions(),
     searchOpen,
-    tagSearch,
-    uploaderTag,
-    tagFlightElement,
-    tagInSearch,
     loadTags,
     submitSearch,
-    openTagSearch,
-    dismissTagSearch,
-    toggleTagInSearch,
-    runTagSearch,
     openSearch,
     closeSearch,
   };

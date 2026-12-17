@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import type { SiteAdapter, SiteNavigationItem } from "@better-eh/core";
+import { usePreferencesStore } from "../stores/preferences";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { librarySections, libraryUrl } from "../utils/reading-library-route";
 import { syncSettingsUrl } from "../utils/sync-settings-route";
@@ -33,13 +34,17 @@ export function useAppRouting(
   const { page, currentUrl, readNavigationState, readingQueue, navigate, activeReader: reader } = navigation;
   const { readerFrames, activeFramePosition } = readerUi;
   const { galleryProgress, readingGallery } = library;
+  const preferences = usePreferencesStore();
   const links = createLinks();
 
   function createLinks() {
     const activeUrl = computed(() => new URL(currentUrl.value));
     const home = computed(() => adapter.home(activeUrl.value));
     const nativeHref = computed(() =>
-      page.value.kind === "library" || page.value.kind === "sync-settings" || page.value.kind === "books"
+      page.value.kind === "library" ||
+      page.value.kind === "preferences" ||
+      page.value.kind === "sync-settings" ||
+      page.value.kind === "books"
         ? undefined
         : getNativeLink()?.(readerFrames.value[activeFramePosition.value]?.href ?? currentUrl.value),
     );
@@ -56,6 +61,7 @@ export function useAppRouting(
         ...(navigation.bookCache
           ? [{ id: "books", label: "整本缓存", href: new URL("#better-eh-books", home.value).href }]
           : []),
+        { id: "preferences", label: "Better EH 设置", href: new URL("#better-eh-settings", home.value).href },
         ...(canConfigureSync() ? [{ id: "sync-settings", label: "同步设置", href: syncSettingsUrl(home.value) }] : []),
       ];
     });
@@ -145,6 +151,9 @@ export function useAppRouting(
     event.preventDefault();
     if (location.href !== currentUrl.value) {
       return;
+    }
+    if (reader.value && !readingQueue.value && preferences.options.returnToPage && reader.value.gallery) {
+      navigation.galleryTarget.value = { href: destination.href, index: navigation.readerIndex.value };
     }
     if (destination.useHistory) {
       history.back();

@@ -5,13 +5,21 @@ import type { ReadingGallery } from "./reading-library";
  * 本机和服务器按同一份画廊清单统计的资源数。
  */
 export interface BookCounts {
-  // 已写入的详情分页数。
+  /**
+   * 已写入的详情分页数。
+   */
   details: number;
-  // 已缓存的缩略图页数，同一张拼图可以覆盖多页。
+  /**
+   * 已缓存的缩略图页数，同一张拼图可以覆盖多页。
+   */
   thumbnails: number;
-  // 已写入的阅读页数。
+  /**
+   * 已写入的阅读页数。
+   */
   readers: number;
-  // 已校验并写入的正文图片数。
+  /**
+   * 已校验并写入的正文图片数。
+   */
   images: number;
 }
 
@@ -19,30 +27,54 @@ export interface BookCounts {
  * 已写入当前站点本地数据库的整本缓存进度。
  */
 export interface BookProgress extends BookCounts {
-  // 画廊基本信息，包含规范地址和总页数。
+  /**
+   * 画廊基本信息，包含规范地址和总页数。
+   */
   gallery: ReadingGallery;
-  // 按原站每批大小推算的分页数，取完后为实际值。
+  /**
+   * 按原站每批大小推算的分页数，取完后为实际值。
+   */
   batches: number;
-  // 已成功保存封面。
+  /**
+   * 已成功保存封面。
+   */
   cover: boolean;
-  // 用户已主动发起整本缓存，可与普通阅读产生的部分缓存区分。
+  /**
+   * 用户已主动发起整本缓存，可与普通阅读产生的部分缓存区分。
+   */
   manual: boolean;
-  // 整本任务已开始但尚未遍历完毕，刷新后可继续。
+  /**
+   * 整本任务已开始但尚未遍历完毕，刷新后可继续。
+   */
   unfinished?: boolean;
-  // 普通阅读或整本任务遇到的失败资源，成功补回后移除对应页码。
+  /**
+   * 普通阅读或整本任务遇到的失败资源，成功补回后移除对应页码。
+   */
   skipped?: {
-    // 阅读页或正文图片失败的页码。
+    /**
+     * 阅读页或正文图片失败的页码。
+     */
     pages: number[];
-    // 缺失缩略图的页码，拼图按覆盖页码展开。
+    /**
+     * 缺失缩略图的页码，拼图按覆盖页码展开。
+     */
     thumbnails: number[];
-    // 封面下载或解码失败。
+    /**
+     * 封面下载或解码失败。
+     */
     cover: boolean;
   };
-  // 每次资源写入后递增，避免旧的校验结果覆盖新进度。
+  /**
+   * 每次资源写入后递增，避免旧的校验结果覆盖新进度。
+   */
   revision: number;
-  // 已保存的图片总字节数。
+  /**
+   * 已保存的图片总字节数。
+   */
   bytes: number;
-  // 已成功保存整本内容。
+  /**
+   * 已成功保存整本内容。
+   */
   complete: boolean;
 }
 
@@ -55,21 +87,37 @@ export type BookScope = "all" | "pages" | "images";
  * 同一同步服务中按画廊汇总的资源清单，页码和批次均从一开始。
  */
 export interface BookInventory {
-  // 能从服务端快照确定的总页数，未知时为零。
+  /**
+   * 能从服务端快照确定的总页数，未知时为零。
+   */
   pages: number;
-  // 服务端已知的详情分页总数，未知时为零。
+  /**
+   * 服务端已知的详情分页总数，未知时为零。
+   */
   batches: number;
-  // 快照或图片关联表中是否有封面记录。
+  /**
+   * 快照或图片关联表中是否有封面记录。
+   */
   hasCover: boolean;
-  // 封面文件是否有效。
+  /**
+   * 封面文件是否有效。
+   */
   cover: boolean;
-  // 有效详情批次。
+  /**
+   * 有效详情批次。
+   */
   details: number[];
-  // 拼图展开并去重后的缩略图页码。
+  /**
+   * 拼图展开并去重后的缩略图页码。
+   */
   thumbnails: number[];
-  // 已缓存的阅读页码。
+  /**
+   * 已缓存的阅读页码。
+   */
   readers: number[];
-  // 已缓存的正文图片页码。
+  /**
+   * 已缓存的正文图片页码。
+   */
   images: number[];
 }
 
@@ -82,29 +130,49 @@ export type BookPageIndex = Pick<BookInventory, "readers" | "images">;
  * 服务器确认的资源和当前操作阶段，仅对本次连接有效。
  */
 export interface ServerBookProgress extends BookCounts {
-  // 封面是否已写入服务器。
+  /**
+   * 封面是否已写入服务器。
+   */
   cover: boolean;
-  // 全部设备的资源目标，旧服务只能核对本机清单。
+  /**
+   * 全部设备的资源目标，旧服务只能核对本机清单。
+   */
   inventory?: Pick<BookInventory, "pages" | "batches" | "hasCover">;
-  // 旧版核对记录可能只有数量，不足以判断具体哪一页已缓存。
+  /**
+   * 旧版核对记录可能只有数量，不足以判断具体哪一页已缓存。
+   */
   pageIndex?: BookPageIndex;
-  // 通过复核确认未能写入的阅读页和图片，可单独补传。
+  /**
+   * 通过复核确认未能写入的阅读页和图片，可单独补传。
+   */
   failedPages?: number[];
-  // 只有在启用范围内全部核对成功后才标记已校验。
+  /**
+   * 只有在启用范围内全部核对成功后才标记已校验。
+   */
   phase: "checking" | "uploading" | "verifying" | "partial" | "verified" | "failed";
-  // 补传阶段显示已收到写入回执的文件数，复核后才计入缓存。
+  /**
+   * 补传阶段显示已收到写入回执的文件数，复核后才计入缓存。
+   */
   upload?: {
-    // 已收到写入回执的文件数。
+    /**
+     * 已收到写入回执的文件数。
+     */
     sent: number;
-    // 本轮需要补传的文件数。
+    /**
+     * 本轮需要补传的文件数。
+     */
     total: number;
   };
-  // 最近一次完成核对的本机时间。
+  /**
+   * 最近一次完成核对的本机时间。
+   */
   checkedAt?: number;
 }
 
 interface SavedBook extends BookProgress {
-  // 当前连接最后一次成功核对的结果。
+  /**
+   * 当前连接最后一次成功核对的结果。
+   */
   lastCheck?: ServerBookProgress;
 }
 
@@ -112,7 +180,9 @@ interface SavedBook extends BookProgress {
  * 提供整本缓存的读取、续传和清除操作。
  */
 export interface BookCache {
-  // 未开启远程缓存时仅保存本机内容。
+  /**
+   * 未开启远程缓存时仅保存本机内容。
+   */
   serverScope?: BookScope;
   /**
    * 读取本机当前站点保存的画廊。

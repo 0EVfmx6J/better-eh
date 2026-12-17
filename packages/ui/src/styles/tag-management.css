@@ -124,3 +124,91 @@
     @apply min-w-[44px];
   }
 }
+
+.tag-search-popover {
+  @apply fixed m-0 text-ink;
+  inset: 0 auto auto 0;
+  @apply z-11;
+  inline-size: min(320px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--masthead-height, 72px) - 12px);
+  @apply overflow-y-auto overscroll-contain rounded-ui border border-line bg-surface p-0;
+  box-shadow: 0 8px 24px #0003;
+}
+.tag-actions {
+  @apply px-[8px] pt-[4px] pb-[8px] text-[15px];
+}
+.tag-actions-heading {
+  @apply flex min-h-[44px] items-center gap-[8px] pl-[8px] text-[14px];
+}
+.tag-actions-heading h2:focus {
+  outline: none;
+}
+.tag-actions-heading button {
+  @apply inline-flex min-h-[44px] shrink-0 items-center gap-[5px] rounded-[8px] px-[8px] text-muted;
+}
+.tag-actions-heading button:hover,
+.tag-actions-heading button:active {
+  @apply text-ink;
+}
+.tag-direct-search.pill {
+  @apply mx-[4px] mt-[4px] mb-[6px] flex text-[15px];
+}
+.tag-conditions {
+  @apply mx-[4px] rounded-[9px] bg-paper;
+  border: 1px solid var(--line);
+}
+.tag-condition {
+  @apply grid min-h-[44px] w-full items-center gap-[9px] px-[10px] text-left first:rounded-t-[8px] last:rounded-b-[8px];
+  grid-template-columns: 18px auto minmax(0, 1fr) 17px;
+}
+.tag-condition + .tag-condition {
+  border-top: 1px solid var(--line);
+}
+.tag-condition-sign {
+  @apply text-center text-[20px] leading-none;
+}
+@media (hover: hover) {
+  .tag-condition:hover {
+    @apply bg-panel;
+  }
+}
+.tag-condition:active {
+  @apply bg-panel;
+}
+.tag-condition[aria-pressed="true"] {
+  color: var(--settings-accent);
+  background: var(--settings-tint);
+}
+.tag-condition[aria-pressed="true"] .text-muted {
+  color: inherit;
+}
+@media (max-height: 380px) {
+  .tag-actions {
+    @apply py-[4px];
+  }
+  .tag-direct-search.pill {
+    @apply my-0;
+  }
+}
+.tag-preferences {
+  @apply grid grid-cols-1 gap-[16px] p-[18px] text-[15px];
+}
+.tag-preferences .tags-editor {
+  @apply m-0 gap-[18px] border-0 p-0;
+}
+.tag-preferences .tags-editor:focus {
+  outline: none;
+}
+.tag-preferences .tags-fields {
+  @apply grid grid-cols-[minmax(0,1fr)_86px] items-center;
+}
+.tag-preferences .tags-field {
+  @apply gap-[7px] text-[15px] font-medium text-ink;
+}
+.tag-preferences .tags-fields :is(.tag-color-trigger, input[type="number"], .tags-check),
+.tag-preferences .pill {
+  @apply min-h-[44px] min-w-0 text-[15px];
+}
+.tag-preferences .tags-editor > div {
+  @apply flex-row-reverse;
+}

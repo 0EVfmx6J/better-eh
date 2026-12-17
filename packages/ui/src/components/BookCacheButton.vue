@@ -8,9 +8,13 @@ import { bookPercent } from "../utils/book-percent";
 import Button from "./base/Button.vue";
 
 const props = defineProps<{
-  // 目标画廊。
+  /**
+   * 目标画廊。
+   */
   gallery: ReadingGallery;
-  // 当前按钮所在的操作区域。
+  /**
+   * 当前按钮所在的操作区域。
+   */
   placement: "card" | "sheet" | "detail" | "task";
 }>();
 const cache = useBookCacheStore();

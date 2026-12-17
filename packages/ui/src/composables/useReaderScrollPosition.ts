@@ -57,7 +57,9 @@ export function useReaderScrollPosition(
     };
   }
 
-  // 用视口上三分之一的位置还原历史锚点，跳页时则避开固定的阅读菜单。
+  /**
+   * 用视口上三分之一的位置还原历史锚点，跳页时则避开固定的阅读菜单。
+   */
   function targetScrollTop(
     target: HTMLElement,
     viewport: HTMLElement,

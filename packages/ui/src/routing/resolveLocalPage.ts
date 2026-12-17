@@ -13,6 +13,9 @@ import type { Page } from "../utils/types/navigation-history";
  */
 export function resolveLocalPage(adapter: SiteAdapter, href: string): Page | undefined {
   const home = adapter.home(new URL(href));
+  if (href === new URL("#better-eh-settings", home).href) {
+    return { kind: "preferences", title: "Better EH 设置" };
+  }
   if (href === new URL("#better-eh-books", home).href) {
     return { kind: "books", title: "整本缓存" };
   }

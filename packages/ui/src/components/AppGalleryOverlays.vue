@@ -17,7 +17,15 @@ const props = defineProps<{
    */
   gallerySearch: Pick<
     ReturnType<typeof useGallerySearch>,
-    "tagSearch" | "tagFlightElement" | "tagInSearch" | "toggleTagInSearch" | "runTagSearch" | "dismissTagSearch"
+    | "optional"
+    | "tagsHref"
+    | "loadTagGroup"
+    | "tagSearch"
+    | "tagFlightElement"
+    | "tagInSearch"
+    | "toggleTagInSearch"
+    | "runTagSearch"
+    | "dismissTagSearch"
   >;
   /**
    * 画廊操作面板、删除确认和稍后阅读反馈。
@@ -69,6 +77,11 @@ const { current } = storeToRefs(messages);
     :anchor="tagSearch.trigger"
     :label="(tagSearch.tag.key && tags.translate?.(tagSearch.tag.key)) || tagSearch.tag.label"
     :href="tagSearch.href"
+    :term="tagSearch.term"
+    :optional="gallerySearch.optional"
+    :tag-key="tagSearch.tag.key"
+    :tags-href="gallerySearch.tagsHref"
+    :load-tag-group="gallerySearch.loadTagGroup"
     :in-search="tagInSearch"
     @toggle="toggleTagInSearch"
     @search="runTagSearch"

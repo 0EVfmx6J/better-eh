@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Cloud, CloudUpload, Download, HardDrive, ListChecks, RotateCw, X } from "@lucide/vue";
+import { CloudUpload, Download, ListChecks, RotateCw, X } from "@lucide/vue";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
 import type { GalleryPage } from "@better-eh/core";
 import { useThumbnailCache } from "../composables/useThumbnailCache";
@@ -10,23 +10,25 @@ import Message from "./base/Message.vue";
 import FloatingSelectionBar from "./FloatingSelectionBar.vue";
 import GalleryRows from "./GalleryRows.vue";
 import GalleryThumbnail from "./GalleryThumbnail.vue";
-import ViewSwitch from "./ViewSwitch.vue";
+import ThumbnailSources from "./ThumbnailSources.vue";
 
 const props = defineProps<{
-  // 当前画廊及已加载的缩略图批次。
+  /**
+   * 当前画廊及已加载的缩略图批次。
+   */
   page: GalleryPage;
-  // 标注虚拟列表的标题元素。
+  /**
+   * 标注虚拟列表的标题元素。
+   */
   heading: string;
 }>();
 const emit = defineEmits<{
-  // 通过图片进入阅读器。
+  /**
+   * 通过图片进入阅读器。
+   */
   navigate: [event: MouseEvent, href: string];
 }>();
 const cache = useBookCacheStore();
-const sources = [
-  { value: false, label: "本机", icon: HardDrive, size: 14 },
-  { value: true, label: "服务器", icon: Cloud, size: 14 },
-];
 const { remote, scope, failedThumbs, pageState, busy, failures, task } = useThumbnailCache(() => props.page);
 const selecting = shallowRef(false);
 const input = shallowRef("");
@@ -92,14 +94,7 @@ function submit() {
 
 <template>
   <div v-if="cache.available" class="thumbnail-toolbar">
-    <ViewSwitch
-      v-if="cache.serverScope"
-      v-model="remote"
-      :inert="selecting"
-      :options="sources"
-      aria-label="逐页缓存来源"
-      class="thumbnail-sources"
-    />
+    <ThumbnailSources v-if="cache.serverScope" v-model="remote" :inert="selecting" />
     <span v-if="remote && scope !== 'all'" class="muted">{{ scope === "pages" ? "仅阅读页" : "仅正文图片" }}</span>
     <div class="thumbnail-actions">
       <Button

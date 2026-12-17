@@ -1,0 +1,107 @@
+.settings-page {
+  --settings-padding: clamp(16px, 3vw, 28px);
+  max-width: 900px;
+  margin-inline: auto;
+}
+.settings-heading {
+  padding-bottom: 24px;
+}
+.settings-heading h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+.settings-heading h1:focus {
+  outline: none;
+}
+.settings-switch {
+  appearance: none;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.settings-switch::before {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 140ms ease;
+  content: "";
+}
+.settings-switch:checked {
+  background: var(--settings-accent);
+  border-color: var(--settings-accent);
+}
+.settings-switch:checked::before {
+  transform: translateX(18px);
+  background: var(--surface);
+}
+.settings-switch:disabled {
+  cursor: default;
+}
+.preferences .settings-heading {
+  @apply flex flex-wrap items-baseline justify-between gap-[8px];
+}
+.preferences .settings-heading p,
+.preferences .shortcut-help {
+  @apply text-[14px] text-muted;
+}
+.preferences-layout {
+  @apply grid grid-cols-2 rounded-ui bg-surface;
+  font-size: 15px;
+  border: 1px solid var(--line);
+}
+.preferences-layout > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.preferences-layout section {
+  padding: 20px var(--settings-padding);
+}
+.preferences-layout section + section {
+  border-top: 1px solid var(--line);
+}
+.preferences-layout h2 {
+  @apply mb-[10px] flex items-center gap-[9px] text-[17px] font-[680];
+}
+.preferences-layout h2 svg {
+  @apply text-muted;
+}
+.preferences-layout label,
+.setting-row {
+  @apply flex min-h-[48px] items-center justify-between gap-[10px] py-[4px];
+}
+.preferences-layout label:has(.settings-switch) {
+  cursor: pointer;
+}
+.preferences-layout .select-field {
+  flex: 0 0 146px;
+}
+.preferences-layout .select-field select {
+  @apply bg-surface;
+}
+.preferences .reader-mode {
+  margin: 16px 0 12px;
+}
+.preferences .keycap {
+  @apply w-[102px] cursor-pointer text-center font-semibold;
+}
+.shortcut-help {
+  margin-block: 4px 10px;
+}
+@media (max-width: 1050px) and (min-width: 960px), (max-width: 800px) {
+  .preferences-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preferences-layout > div + div {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+}

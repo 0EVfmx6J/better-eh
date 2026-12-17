@@ -16,7 +16,9 @@ export function useCachedImage() {
   let origin: string | undefined;
   let cacheImage: (() => void) | undefined;
 
-  // 从 watch 回调同步调用，切换图片、隐藏图源和卸载组件都会释放旧请求。
+  /**
+   * 从 watch 回调同步调用，切换图片、隐藏图源和卸载组件都会释放旧请求。
+   */
   async function load(url?: string, read?: ReadImage) {
     origin = url;
     cacheImage = undefined;

@@ -8,25 +8,43 @@ import FloatingSelectionBar from "./FloatingSelectionBar.vue";
 import GalleryCover from "./GalleryCover.vue";
 
 const props = defineProps<{
-  // 列表是否处于多选模式。
+  /**
+   * 列表是否处于多选模式。
+   */
   open: boolean;
-  // 当前列表中去重后选中的画廊，按列表顺序取前两本预览。
+  /**
+   * 当前列表中去重后选中的画廊，按列表顺序取前两本预览。
+   */
   items: readonly ReadingGallery[];
-  // 列表是否存在可选项。
+  /**
+   * 列表是否存在可选项。
+   */
   empty: boolean;
-  // 是否已选中全部加载的画廊。
+  /**
+   * 是否已选中全部加载的画廊。
+   */
   allSelected: boolean;
-  // 目录加入稍后阅读，阅读库则删除所选记录。
+  /**
+   * 目录加入稍后阅读，阅读库则删除所选记录。
+   */
   action: "save" | "delete";
-  // 批量操作提交期间锁定操作条。
+  /**
+   * 批量操作提交期间锁定操作条。
+   */
   busy: boolean;
 }>();
 const emit = defineEmits<{
-  // 退出多选并清空当前选择。
+  /**
+   * 退出多选并清空当前选择。
+   */
   exit: [];
-  // 全选或取消全选。
+  /**
+   * 全选或取消全选。
+   */
   toggleAll: [];
-  // 保留原始按钮事件用于书签动画和确认框焦点恢复。
+  /**
+   * 保留原始按钮事件用于书签动画和确认框焦点恢复。
+   */
   apply: [event: MouseEvent];
 }>();
 const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) => (cover ? [{ href, cover }] : [])));

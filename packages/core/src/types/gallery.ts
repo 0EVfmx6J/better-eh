@@ -20,16 +20,26 @@ export interface GallerySummary {
    * 列表卡片上的语言图标，由提供此标记的站点解析。
    */
   languageFlag?: {
-    // 原站的国旗图标地址。
+    /**
+     * 原站的国旗图标地址。
+     */
     src: string;
-    // 界面显示的语言名称。
+    /**
+     * 界面显示的语言名称。
+     */
     label: string;
   };
-  // 原站在列表里为当前用户高亮的标签。
+  /**
+   * 原站在列表里为当前用户高亮的标签。
+   */
   highlightedTags?: GalleryTag[];
-  // 列表显示的五星制评分，支持半星。
+  /**
+   * 列表显示的五星制评分，支持半星。
+   */
   stars?: number;
-  // 原站为整组星星指定的不透明度，未指定时按正常亮度显示。
+  /**
+   * 原站为整组星星指定的不透明度，未指定时按正常亮度显示。
+   */
   starOpacity?: number;
   /**
    * 原站给画廊标注的分类名。
@@ -96,9 +106,13 @@ export interface GalleryTag {
    * 显示给用户的文字。
    */
   label: string;
-  // 原站高亮标签使用的文字颜色。
+  /**
+   * 原站高亮标签使用的文字颜色。
+   */
   color?: string;
-  // 原站高亮标签使用的背景色。
+  /**
+   * 原站高亮标签使用的背景色。
+   */
   backgroundColor?: string;
   /**
    * 站点用于区分语言、人物或作品等标签的命名空间。
@@ -245,6 +259,8 @@ export interface GalleryPage extends GallerySummary, PageLinks {
    * 这个画廊可用的原站收藏操作。
    */
   favorite?: GalleryFavorite;
-  // 共享页面的收藏需要由当前原站会话确认。
+  /**
+   * 共享页面的收藏需要由当前原站会话确认。
+   */
   favoriteNeedsRefresh?: boolean;
 }

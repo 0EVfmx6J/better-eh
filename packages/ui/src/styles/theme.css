@@ -8,6 +8,8 @@
   --link-text: #1859b6;
   --selection: #1676cc;
   --success-text: #087352;
+  --settings-accent: #17634f;
+  --settings-tint: #e0f1ea;
   --danger-bg: #b42318;
   --danger-text: #fff;
   --danger-hover: #912018;
@@ -27,6 +29,8 @@
   --line: #303030;
   --link-text: #8cbaff;
   --success-text: #62d6ab;
+  --settings-accent: #95dbc5;
+  --settings-tint: #1e3931;
   --danger-bg: #f97066;
   --danger-text: #280b08;
   --danger-hover: #fda29b;

@@ -13,7 +13,9 @@ type Database = ReturnType<typeof createBookDatabase>;
 type Images = ReturnType<typeof createImageCacheLoaders>;
 type ImageResult = Awaited<ReturnType<Images["loadReaderImage"]>>;
 
-// 仅在获取单个资源时容错。取消、站点访问限制和数据库异常仍交给任务处理。
+/**
+ * 仅在获取单个资源时容错。取消、站点访问限制和数据库异常仍交给任务处理。
+ */
 async function loadResource<T>(signal: AbortSignal, load: () => Promise<T>) {
   signal.throwIfAborted();
   try {
@@ -105,7 +107,7 @@ function createTask(
     if (saved && !refresh) {
       return { entry: saved, refresh, saved: true };
     }
-    const load = async () => pageSnapshot(await loader.load(href, signal, refresh || retryDetail));
+    const load = async () => pageSnapshot(await loader.load(href, signal, refresh || retryDetail, 4));
     // 选页跨批次时，某一批请求失败只影响该批的目标页。
     const fetched = selected && (batch > 1 || saved) ? await loadResource(signal, load) : await load();
     retryDetail = false;
@@ -187,7 +189,7 @@ function createTask(
       retryReader = false;
     }
     const result = await loadResource(signal, async () => {
-      const entry = saved ?? pageSnapshot(await loader.load(href, signal, reload));
+      const entry = saved ?? pageSnapshot(await loader.load(href, signal, reload, 4));
       if (entry?.page.kind !== "reader" || entry.page.index !== index) {
         return;
       }
@@ -217,12 +219,14 @@ function createTask(
     if (asset && (await db.hasImage(gallery.href, asset.key))) {
       return true;
     }
-    let image = await loadImage(signal, () => images.loadReaderImage(frame, signal));
+    let image = await loadImage(signal, () => images.loadReaderImage(frame, signal, undefined, () => 4));
     if (!image && saved) {
       // 断点续传时旧的临时图址可能已失效，重新解析这一页再尝试一次。
       const fresh = await readReader(thumb, true);
       if (fresh) {
-        image = await loadImage(signal, () => images.loadReaderImage({ ...fresh.frame, recovering: true }, signal));
+        image = await loadImage(signal, () =>
+          images.loadReaderImage({ ...fresh.frame, recovering: true }, signal, undefined, () => 4),
+        );
       }
     }
     if (image) {

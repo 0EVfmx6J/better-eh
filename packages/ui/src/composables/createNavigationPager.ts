@@ -41,6 +41,7 @@ export function createNavigationPager(
     if (
       current.kind === "tags" ||
       current.kind === "library" ||
+      current.kind === "preferences" ||
       current.kind === "sync-settings" ||
       current.kind === "books" ||
       current.kind === "rate-limited" ||
@@ -71,7 +72,9 @@ export function createNavigationPager(
   type Load = NonNullable<ReturnType<typeof nextLoad>>;
   type Entry = Awaited<ReturnType<typeof loader.load>>;
 
-  // 先加载新章节的开头，再切换阅读器当前显示的章节。
+  /**
+   * 先加载新章节的开头，再切换阅读器当前显示的章节。
+   */
   async function appendChapter(load: Load, entry: Entry, signal: AbortSignal): Promise<boolean> {
     const { leading, chapter, routePage } = load;
     if (!chapter) {
@@ -155,7 +158,7 @@ export function createNavigationPager(
       const entry =
         prepend && chapter
           ? await lastReaderPage(chapter, request.signal)
-          : await loader.load(targetUrl, request.signal);
+          : await loader.load(targetUrl, request.signal, false, current.kind === "reader" ? 2 : 3);
       // 主页面可能在加载期间被导航或刷新替换，旧响应不能合并到新页面。
       if (request.signal.aborted || route.page.value !== routePage) {
         return;

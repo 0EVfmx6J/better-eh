@@ -10,8 +10,11 @@ import {
   type TagDirectory,
 } from "@better-eh/core";
 import { loadEhTagCounts } from "./load-eh-tag-counts";
+import { readTagSnapshot, saveTagSnapshot } from "./tag-snapshot";
 
-// EH 中文标签译名来自 EhTagTranslation Database v7.30120.1，协议为 CC BY-NC-SA 3.0 CN。
+/**
+ * EH 中文标签译名来自 EhTagTranslation Database v7.30120.1，协议为 CC BY-NC-SA 3.0 CN。
+ */
 const dictionaryPath = "EhTagTranslation/Database";
 const dictionaryRevision = "932608f817bcbe709a56248d2b7fd954b898b009";
 const dictionarySources = [
@@ -56,13 +59,13 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function makeDirectory(raw: unknown): Promise<TagDirectory> {
+type Row = [string, string, string, number];
+async function parseRows(raw: unknown) {
   if (!record(raw) || !Array.isArray(raw.data)) {
     throw new Error("标签词库格式有误。");
   }
 
-  const entries: ReturnType<typeof tagSearchEntry>[] = [];
-  const translations = new Map<string, ReturnType<typeof tagSearchEntry>>();
+  const rows: Row[] = [];
   for (const group of raw.data as unknown[]) {
     if (!record(group) || typeof group.namespace !== "string" || !record(group.data)) {
       continue;
@@ -79,13 +82,41 @@ async function makeDirectory(raw: unknown): Promise<TagDirectory> {
       }
       const label = item.name.trim();
       if (label) {
-        const entry = tagSearchEntry(namespace, namespace + ":" + term, term, label);
-        entries.push(entry);
-        translations.set(normalize(entry.key), entry);
+        rows.push([namespace, term, label, 0]);
       }
     });
   }
-  if (!entries.length) {
+  return rows;
+}
+
+async function makeDirectory(rows: unknown[], time = 0): Promise<TagDirectory> {
+  const entries: ReturnType<typeof tagSearchEntry>[] = [];
+  const translations = new Map<string, ReturnType<typeof tagSearchEntry>>();
+  const saved = new Map<string, number>();
+  await processTagRows(rows, (row) => {
+    if (!Array.isArray(row)) {
+      return;
+    }
+    const [ns, term, label, count] = row as unknown[];
+    if (
+      typeof ns !== "string" ||
+      !namespaces.has(ns) ||
+      typeof term !== "string" ||
+      !term ||
+      /["$\\\r\n]/.test(term) ||
+      typeof label !== "string" ||
+      !label
+    ) {
+      return;
+    }
+    const entry = tagSearchEntry(ns, ns + ":" + term, term, label);
+    entries.push(entry);
+    translations.set(normalize(entry.key), entry);
+    if (typeof count === "number" && Number.isSafeInteger(count) && count > 0) {
+      saved.set(entry.key, count);
+    }
+  });
+  if (!entries.length || entries.length !== rows.length) {
     throw new Error("标签词库为空。");
   }
   const index = await createTagIndex(entries);
@@ -111,12 +142,25 @@ async function makeDirectory(raw: unknown): Promise<TagDirectory> {
   let prepared: Promise<TagDirectory | undefined> | undefined;
   return {
     translate,
-    complete,
+    complete: (query, caret) => complete(query, caret, saved),
     prepareCompletion() {
+      if (saved.size && Date.now() - time < 7 * 86400000) {
+        return Promise.resolve(undefined);
+      }
       prepared ??= loadEhTagCounts()
         .then(async (csv) => {
           const frequencies = csv && (await readFrequencies(csv, translations));
           if (frequencies && frequencies.size) {
+            const compact: Row[] = [];
+            await processTagRows(entries, (entry) => {
+              compact.push([
+                entry.namespace,
+                entry.key.slice(entry.namespace.length + 1),
+                entry.label,
+                frequencies.get(entry.key) ?? 0,
+              ]);
+            });
+            void saveTagSnapshot(dictionaryRevision, Date.now(), compact);
             return { translate, complete: (query: string, caret: number) => complete(query, caret, frequencies) };
           }
         })
@@ -186,11 +230,72 @@ function completionContext(
 }
 
 /**
- * 按需加载站点的标签翻译词库。
- *
- * @return 加载完成后的标签翻译与补全词库。
- * @throws 所有词库来源都无法加载或解析时抛出。
+ * 初次打开时先提供基础查询，完整词库随后补全冷门词条。
  */
-export const loadTagDirectory = createTagDirectoryLoader(dictionarySources, async (response) =>
-  makeDirectory(await response.json()),
+const common = [
+  ["language", "chinese", "汉语"],
+  ["language", "english", "英语"],
+  ["language", "japanese", "日语"],
+  ["language", "korean", "韩语"],
+  ["language", "translated", "翻译"],
+  ["language", "spanish", "西班牙语"],
+  ["language", "french", "法语"],
+  ["language", "german", "德语"],
+  ["language", "russian", "俄语"],
+  ["other", "full color", "全彩"],
+  ["other", "story arc", "故事线"],
+  ["other", "anthology", "选集"],
+  ["other", "artbook", "画集"],
+  ["other", "comic", "西方漫画"],
+  ["other", "webtoon", "条漫"],
+  ["other", "animated", "动图"],
+] as const;
+const commonEntries = common.map(([namespace, term, label]) =>
+  tagSearchEntry(namespace, namespace + ":" + term, term, label),
 );
+
+/**
+ * 提供初次加载期间可立即使用的基础联想。
+ */
+export const starterTags: TagDirectory = {
+  translate: (key) => commonEntries.find((entry) => entry.key === key)?.label,
+  complete(query, caret) {
+    const contexts = searchCompletionRanges(query, caret).flatMap(
+      (range) => completionContext(query, caret, range) ?? [],
+    );
+    return completeTagEntries(commonEntries, contexts);
+  },
+};
+
+const download = createTagDirectoryLoader(dictionarySources, async (response) => {
+  const rows = await parseRows(await response.json());
+  const directory = await makeDirectory(rows);
+  void saveTagSnapshot(dictionaryRevision, 0, rows);
+  return directory;
+});
+let loading: Promise<TagDirectory> | undefined;
+async function restore() {
+  const cached = await readTagSnapshot(dictionaryRevision);
+  if (cached) {
+    try {
+      return await makeDirectory(cached.rows, cached.time);
+    } catch {
+      /* 无效快照重新从上游构建。 */
+    }
+  }
+  return download();
+}
+
+/**
+ * 按需读取固定版本的中文标签，合并同页并发加载。
+ *
+ * @return 可查找和翻译的标签词库。
+ * @throws 所有来源都不可用时抛出。
+ */
+export function loadTagDirectory() {
+  loading ??= restore().catch((cause: unknown) => {
+    loading = undefined;
+    throw cause;
+  });
+  return loading;
+}

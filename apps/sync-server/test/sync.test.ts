@@ -59,6 +59,43 @@ async function session(path = ":memory:") {
 const historyOnly = { searchHistory: false, readingHistory: true, readingProgress: false, readLater: false };
 const progressOnly = { ...historyOnly, readingHistory: false, readingProgress: true };
 
+test("常用搜索按站点独立同步，支持排序、删除、幂等重试与旧版本冲突检测", async (t) => {
+  const { app, desktop, phone, sync, request } = await session();
+  t.after(() => app.close());
+  const scope = { ...historyOnly, readingHistory: false, savedSearches: true };
+  const first = { name: "中文", query: "language:chinese$" };
+  const second = { name: "海岸", query: "ocean -tag:storm$" };
+  const save = (groups: (typeof first)[], baseRevision = 0): SyncChange => ({
+    id: randomUUID(),
+    type: "put-saved-searches",
+    baseRevision,
+    entry: { groups },
+  });
+  const put = save([first, second]);
+  const initial = await sync(desktop, 0, [put], site, scope);
+  assert.equal(initial.supportsSavedSearches, true);
+  assert.deepEqual((await sync(phone, 0, [], site, scope)).records[0]?.entry, { groups: [first, second] });
+  assert.deepEqual((await sync(phone)).records, []);
+  assert.deepEqual((await sync(phone, 0, [], "exhentai.org", scope)).records, []);
+  const clear = await sync(phone, initial.cursor, [
+    { type: "clear-search", baseRevision: initial.cursor, id: randomUUID() },
+  ]);
+  assert.deepEqual((await sync(phone, 0, [], site, scope)).records, initial.records);
+  const reordered = await sync(phone, clear.cursor, [save([second, first], initial.cursor)], site, scope);
+  assert.deepEqual(reordered.records[0]?.entry, { groups: [second, first] });
+  const stale = await sync(desktop, reordered.cursor, [save([first], initial.cursor)], site, scope);
+  assert.equal(stale.outcomes[0]?.status, "conflict");
+  const removed = await sync(desktop, reordered.cursor, [save([], reordered.cursor)], site, scope);
+  assert.deepEqual(removed.records[0]?.entry, { groups: [] });
+  const replay = await sync(desktop, 0, [put], site, scope);
+  assert.equal(replay.outcomes[0]?.status, "applied");
+  assert.deepEqual(replay.records, removed.records);
+  const duplicate = await request(phone, 0, [save([first, first])], site, scope);
+  assert.deepEqual(await duplicate.packet.openResponse(duplicate.response.rawPayload), { status: 400 });
+  const disabled = await request(phone, 0, [put], site, historyOnly);
+  assert.deepEqual(await disabled.packet.openResponse(disabled.response.rawPayload), { status: 400 });
+});
+
 test("浏览历史和旧续读记录可按开关分别读取", async (t) => {
   const { app, desktop, phone, sync } = await session();
   t.after(() => app.close());

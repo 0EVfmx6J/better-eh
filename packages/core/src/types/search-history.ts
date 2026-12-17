@@ -1,14 +1,22 @@
 import type { SyncDevice } from "./sync-device";
 
-// 最近搜索的一条词条及来源设备。
+/**
+ * 最近搜索的一条词条及来源设备。
+ */
 export interface SearchHistoryEntry {
-  // 用户提交的查询词。
+  /**
+   * 用户提交的查询词。
+   */
   term: string;
-  // 最近一次同步搜索发生的设备类型。
+  /**
+   * 最近一次同步搜索发生的设备类型。
+   */
   sourceDevice?: SyncDevice;
 }
 
-// 读取和修改最近搜索词的存储接口。
+/**
+ * 读取和修改最近搜索词的存储接口。
+ */
 export interface SearchHistoryRepository {
   /**
    * 读取最近搜索词。

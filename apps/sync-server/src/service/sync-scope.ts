@@ -14,6 +14,9 @@ export function scopedCollections(scope: SyncScope | undefined): SyncCollection[
   if (scope.searchHistory) {
     collections.push("search");
   }
+  if (scope.savedSearches) {
+    collections.push("saved-searches");
+  }
   if (scope.readingHistory || scope.readingProgress) {
     collections.push("history");
   }
@@ -42,6 +45,9 @@ export function scopeRecord(
   hasProgress: boolean,
 ): SyncRecord[] {
   const { collection, entry, key, revision } = record;
+  if (collection === "saved-searches") {
+    return scope?.savedSearches ? [record] : [];
+  }
   if (!scope) {
     return collection === "progress" ? [] : [record];
   }

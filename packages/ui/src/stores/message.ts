@@ -3,17 +3,29 @@ import { defineStore } from "pinia";
 import { shallowRef } from "vue";
 
 interface Toast {
-  // 当前操作的反馈文案。
+  /**
+   * 当前操作的反馈文案。
+   */
   text: string;
-  // 决定图标和播报优先级。
+  /**
+   * 决定图标和播报优先级。
+   */
   type: "success" | "error";
-  // 提示保留的毫秒数。
+  /**
+   * 提示保留的毫秒数。
+   */
   duration?: number;
-  // 可选的站内操作，例如查看刚保存的画廊。
+  /**
+   * 可选的站内操作，例如查看刚保存的画廊。
+   */
   action?: {
-    // 操作名称。
+    /**
+     * 操作名称。
+     */
     label: string;
-    // 可直接访问的目标地址。
+    /**
+     * 可直接访问的目标地址。
+     */
     href: string;
   };
 }

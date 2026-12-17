@@ -20,23 +20,41 @@ type Images = ReturnType<typeof createImageCacheLoaders>;
 type ImageResult = Awaited<ReturnType<ReaderImageLoader>>;
 
 interface ReadingBook {
-  // 当前画廊的规范地址。
+  /**
+   * 当前画廊的规范地址。
+   */
   href: string;
-  // 同一本书的事务按加载顺序提交，图片必须晚于所属页面。
+  /**
+   * 同一本书的事务按加载顺序提交，图片必须晚于所属页面。
+   */
   writes: Promise<void>;
-  // 最近一次本机提交。
+  /**
+   * 最近一次本机提交。
+   */
   progress?: BookProgress;
-  // 同一个详情批次的多个组件共用拼图清单。
+  /**
+   * 同一个详情批次的多个组件共用拼图清单。
+   */
   assets: Map<string, Map<string, BookAsset>>;
-  // 等待合并校验的资源。
+  /**
+   * 等待合并校验的资源。
+   */
   changes: Map<string, BookResource>;
-  // 等待短时间内到达的图片加载回调。
+  /**
+   * 等待短时间内到达的图片加载回调。
+   */
   timer?: number;
-  // 整本缓存或删除时停止本书的后台校验。
+  /**
+   * 整本缓存或删除时停止本书的后台校验。
+   */
   paused: boolean;
-  // 正在进行的校验请求。
+  /**
+   * 正在进行的校验请求。
+   */
   request?: AbortController;
-  // 最近一次服务器报告。
+  /**
+   * 最近一次服务器报告。
+   */
   server?: ServerBookProgress;
 }
 
@@ -247,8 +265,8 @@ export function createReadingCache(
     };
   }
 
-  const loadReaderImage: ReaderImageLoader = (frame, signal, onOrigin) =>
-    display(frame.href, images.loadReaderImage(frame, signal, onOrigin), signal, frame.recovering);
+  const loadReaderImage: ReaderImageLoader = (frame, signal, onOrigin, priority) =>
+    display(frame.href, images.loadReaderImage(frame, signal, onOrigin, priority), signal, frame.recovering);
   const loadGalleryImage: GalleryImageLoader = (url, signal, page, cover) =>
     display(page ?? cover, images.loadGalleryImage(url, signal, page), signal);
 

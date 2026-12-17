@@ -48,7 +48,9 @@ export class CacheIndex {
     this.track(key);
   }
 
-  // 老版本缓存首次使用时建立基准，以后的查询可以识别同长度的内容损坏。
+  /**
+   * 老版本缓存首次使用时建立基准，以后的查询可以识别同长度的内容损坏。
+   */
   verify(key: string, bytes: Uint8Array) {
     const saved = this.file(key);
     if (!saved) {

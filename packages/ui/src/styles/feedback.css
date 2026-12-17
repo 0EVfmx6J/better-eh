@@ -36,12 +36,8 @@
 .eh-app:has(+ .back-to-top) .loading-note {
   bottom: calc(max(16px, calc(env(safe-area-inset-bottom) + 8px)) + 56px);
 }
-.back-to-top.is-reader,
 .is-reader .loading-note {
-  bottom: calc(var(--reader-progress-bottom) + var(--reader-progress-height) + 8px);
-}
-.is-reader:has(+ .back-to-top) .loading-note {
-  bottom: calc(var(--reader-progress-bottom) + var(--reader-progress-height) + 64px);
+  bottom: calc(var(--reader-progress-bottom) + var(--reader-overlay-height, 0px) + 8px);
 }
 .card-action-sheet {
   @apply fixed;
@@ -122,10 +118,7 @@
   bottom: calc(max(16px, calc(env(safe-area-inset-bottom) + 8px)) + 56px);
 }
 .eh-app.is-reader .message-toast {
-  bottom: calc(var(--reader-progress-bottom) + var(--reader-progress-height) + 8px);
-}
-.eh-app.is-reader:has(+ .back-to-top) .message-toast {
-  bottom: calc(var(--reader-progress-bottom) + var(--reader-progress-height) + 64px);
+  bottom: calc(var(--reader-progress-bottom) + var(--reader-overlay-height, 0px) + 8px);
 }
 .message-toast p,
 .message-toast a {

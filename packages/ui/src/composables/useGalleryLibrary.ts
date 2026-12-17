@@ -117,7 +117,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     startReadingQueue,
   } = navigation;
   const readingLibrary = useReadingLibraryStore();
-  const { library, savingLibrary, bookmarksBusy, historyByGalleryHref, progressByGalleryHref, savedGalleryUrls } =
+  const { savingLibrary, bookmarksBusy, historyByGalleryHref, progressByGalleryHref, savedGalleryUrls } =
     storeToRefs(readingLibrary);
   const { changeLibrary } = readingLibrary;
   const selectingGalleries = shallowRef(false);
@@ -399,7 +399,9 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
        * 此次操作是否真正增加了新的记录。
        */
       added?: boolean;
-      // 保存失败或部分成功时的逐项反馈。
+      /**
+       * 保存失败或部分成功时的逐项反馈。
+       */
       message?: string;
     } = {},
   ): Promise<void> {
@@ -487,12 +489,12 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     });
   }
 
-  function readAll(): void {
+  function readAll(items: readonly ReadingGallery[]): void {
     const chapters = new Map<string, ReadingGallery>();
-    for (const { gallery } of library.value.later) {
-      const href = galleryKey(gallery.href);
+    for (const { href: url, title, cover, pages } of items) {
+      const href = galleryKey(url);
       if (!chapters.has(href)) {
-        chapters.set(href, { ...gallery, href });
+        chapters.set(href, { href, title, cover, pages });
       }
     }
     void startReadingQueue([...chapters.values()]);

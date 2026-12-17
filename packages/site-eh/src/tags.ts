@@ -141,7 +141,9 @@ async function saveTag(
   }
 }
 
-// EH 的新增、移动和删除标签共用一个原生表单。
+/**
+ * EH 的新增、移动和删除标签共用一个原生表单。
+ */
 function tagFormBody(
   page: Omit<TagsPage, "submit">,
   source: TagSource,

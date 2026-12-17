@@ -23,6 +23,21 @@
 .reader-frame-preview.thumbnail-image {
   @apply absolute inset-0;
 }
+.frame-error,
+.frame-loading {
+  margin-top: max(var(--masthead-height, 0px), env(safe-area-inset-top));
+}
+.right-page .frame-loading,
+.right-page .reader-page-label {
+  margin-right: env(safe-area-inset-right);
+}
+/* 只有靠窗口右侧的图标需要避让菜单，先扣除图片和窗口之间的留白。 */
+.reader-frame .frame-loading {
+  --frame-gutter: calc(50vw - 50%);
+}
+.is-reader:has(.reader-menu-toggle[aria-expanded="false"]) :is(.reader-frame, .right-page) .frame-loading {
+  margin-right: max(0px, 44px + max(14px, env(safe-area-inset-right)) - var(--frame-gutter, 0px));
+}
 .reader-page-image {
   @apply max-w-full;
   max-height: var(--reader-image-max-height);
@@ -45,4 +60,65 @@
   .reader-buffer {
     border-radius: 0;
   }
+}
+
+.eh-app.is-reader:has(.paged-reader) {
+  @apply overflow-hidden;
+}
+.reader-main:has(.paged-reader) {
+  @apply m-0 h-full w-full max-w-none p-0;
+}
+.paged-reader {
+  @apply absolute inset-0 touch-none overflow-hidden overscroll-contain bg-paper select-none;
+}
+.paged-sheet {
+  @apply flex h-full w-full items-center justify-center;
+}
+.paged-page {
+  @apply relative flex h-full min-w-0 flex-1 items-center justify-center;
+}
+.paged-reader.with-controls {
+  --page-controls-bottom: calc(var(--reader-progress-bottom) + var(--reader-overlay-height, 0px));
+}
+/* 外边距的百分比相对每页宽度，扣除等比缩放产生的留白，让页码落在图内。 */
+.paged-page .reader-page-label {
+  margin-bottom: max(var(--page-controls-bottom, env(safe-area-inset-bottom)), (100dvh - 100% / var(--page-ratio)) / 2);
+}
+.paged-reader:not(.reader-wide-image) .right-page .reader-page-label {
+  margin-right: max(env(safe-area-inset-right), (100% - 100dvh * var(--page-ratio)) / 2);
+}
+.reader-wide-image .reader-page-label {
+  /* 单页适宽时，长图滚动过程中仍能看到当前页码。 */
+  @apply fixed;
+}
+.paged-page .reader-page-image {
+  @apply block h-full max-h-full w-full object-contain;
+}
+.paged-sheet.paired {
+  --spread-gap: 2px;
+  gap: var(--spread-gap);
+  /* 双页按视口高度等比排列，宽度不足时会一起缩小至占满视口。 */
+  --frame-gutter: max(0px, (100vw - 100dvh * var(--spread-ratio) - var(--spread-gap)) / 2);
+}
+.paged-sheet.paired .paged-page {
+  /* 先按相同高度与各自宽高比排版，宽度不足时两页按比例一起收缩。 */
+  flex: 0 1 auto;
+  aspect-ratio: var(--page-ratio);
+}
+.is-reader:has(.paged-reader) .site-sidebar {
+  display: none;
+}
+.reader-wide-image {
+  @apply touch-pan-y overflow-y-auto;
+}
+.reader-wide-image .paged-sheet,
+.reader-wide-image .paged-page {
+  @apply h-auto min-h-full;
+}
+.reader-wide-image .paged-sheet {
+  /* 正文尚未加载时，绝对定位的预览图也要有一屏的展示空间。 */
+  @apply items-stretch;
+}
+.reader-wide-image .reader-page-image {
+  @apply h-auto max-h-none;
 }

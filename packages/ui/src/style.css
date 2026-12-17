@@ -3,6 +3,7 @@
 @import "./styles/foundation.css";
 @import "./styles/button.css";
 @import "./styles/header.css";
+@import "./styles/search.css";
 @import "./styles/tag-color-picker.css";
 @import "./styles/tag-management.css";
 @import "./styles/layout.css";
@@ -15,6 +16,7 @@
 @import "./styles/reader.css";
 @import "./styles/actions.css";
 @import "./styles/reader-pages.css";
+@import "./styles/preferences.css";
 
 /* 用户脚本编译后把这份样式注入自己的 Shadow DOM。 */
 @source './components';

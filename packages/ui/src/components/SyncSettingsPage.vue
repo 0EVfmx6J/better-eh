@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bookmark, Cable, Cloud, CloudOff, FileText, History, Image, MapPin, Search } from "@lucide/vue";
+import { Bookmark, Cable, Cloud, CloudOff, FileText, History, Image, MapPin, Search, Star } from "@lucide/vue";
 import { computed, onMounted, ref, useId, useTemplateRef } from "vue";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
@@ -37,6 +37,7 @@ const features = ref(props.settings && { ...props.settings.features });
 const active = computed(() => props.settings?.enabled && Object.values(props.settings.features).some(Boolean));
 const switches = [
   { key: "searchHistory", label: "搜索历史", icon: Search },
+  { key: "savedSearches", label: "常用搜索", icon: Star },
   { key: "readingHistory", label: "浏览历史", icon: History },
   { key: "readingProgress", label: "阅读进度", icon: MapPin },
   { key: "readLater", label: "稍后阅读", icon: Bookmark },
@@ -105,8 +106,8 @@ function changeDisconnectConfirmation(show: boolean): void {
 </script>
 
 <template>
-  <section class="sync-settings" :aria-labelledby="id + '-title'">
-    <header class="sync-heading">
+  <section class="settings-page sync-settings" :aria-labelledby="id + '-title'">
+    <header class="settings-heading">
       <h1 :id="id + '-title'" ref="title" tabindex="-1">同步设置</h1>
     </header>
 
@@ -135,6 +136,7 @@ function changeDisconnectConfirmation(show: boolean): void {
           <div v-for="field in fields" :key="field.key" class="sync-field">
             <label :for="id + '-' + field.key">{{ field.label }}</label>
             <input
+              class="form-field"
               :id="id + '-' + field.key"
               v-model="connection[field.key]"
               :type="field.type"
@@ -172,13 +174,13 @@ function changeDisconnectConfirmation(show: boolean): void {
           <h2 :id="id + '-scope'">同步内容</h2>
           <label class="sync-switch-row sync-switch-master">
             <span>启用同步</span>
-            <input v-model="enabled" class="sync-switch" type="checkbox" role="switch" :disabled="Boolean(busy)" />
+            <input v-model="enabled" class="settings-switch" type="checkbox" role="switch" :disabled="Boolean(busy)" />
           </label>
           <fieldset class="sync-feature-list" :disabled="!enabled || Boolean(busy)" aria-label="单项同步和缓存开关">
             <label v-for="{ key, label, icon } in switches" :key="key" class="sync-switch-row">
               <component :is="icon" :size="17" aria-hidden="true" />
               <span>{{ label }}</span>
-              <input v-model="features[key]" class="sync-switch" type="checkbox" role="switch" />
+              <input v-model="features[key]" class="settings-switch" type="checkbox" role="switch" />
             </label>
           </fieldset>
         </section>

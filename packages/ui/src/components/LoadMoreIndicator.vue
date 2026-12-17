@@ -42,7 +42,7 @@ const emit = defineEmits<{
         v-else-if="showHint"
         class="infinite-hint min-h-9 rounded-[9px] px-3 py-1.5 text-[12px] text-muted [border:1px_solid_var(--line)] active:[transform:scale(.97)]"
         @click="emit('load')"
-        text="继续下滑加载更多"
+        text="加载更多"
       />
     </div>
   </div>

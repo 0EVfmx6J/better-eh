@@ -24,6 +24,7 @@ import { useReader } from "./composables/useReader";
 import { useBookCacheStore } from "./stores/book-cache";
 import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
+import { useSavedSearchesStore } from "./stores/saved-searches";
 import { useSearchHistoryStore } from "./stores/search-history";
 import { galleryViewportKey } from "./utils/gallery-scroll";
 import { galleryImageLoaderKey } from "./utils/galleryImageLoaderKey";
@@ -54,7 +55,9 @@ const props = defineProps<{
    * 是否正在等待原站页面载入。
    */
   openingNative?: ShallowRef<boolean>;
-  // 嵌入原站失败后，供用户在新标签页打开的链接。
+  /**
+   * 嵌入原站失败后，供用户在新标签页打开的链接。
+   */
   frameNotice?: ShallowRef<FrameNotice | undefined>;
   /**
    * 提供搜索历史和阅读库的存储适配器。
@@ -105,6 +108,8 @@ readingLibrary.initialize(props.storage.readingLibrary);
 const { bookmarksBusy } = storeToRefs(readingLibrary);
 const { readLibrary } = readingLibrary;
 useSearchHistoryStore().initialize(props.storage.searchHistory);
+const savedSearches = useSavedSearchesStore();
+savedSearches.initialize(props.storage.savedSearches);
 onMounted(() => document.addEventListener("visibilitychange", refreshLibraryWhenVisible));
 onUnmounted(() => document.removeEventListener("visibilitychange", refreshLibraryWhenVisible));
 watch(
@@ -141,6 +146,8 @@ const readerUi = useReader({
 });
 const {
   chromeVisible,
+  paged,
+  visibility,
   readerProgressDragging,
   readerPreloadDirection,
   canPreloadAtBottom,
@@ -149,6 +156,10 @@ const {
   backToTopTitle,
   backToTop,
 } = readerUi;
+/**
+ * 翻页阅读通过预读方向补齐邻页，滚动列表的页尾提示只用于连续加载。
+ */
+const pagedReader = computed(() => Boolean(reader.value && paged.value));
 watch([chromeVisible, () => props.viewActive?.value], ([visible, active]) => {
   if (!visible || active === false) {
     void closeSearch(false);
@@ -179,6 +190,7 @@ const libraryRefreshing = computed(
 function refreshLibraryWhenVisible(): void {
   if (document.visibilityState === "visible" && props.viewActive?.value !== false) {
     void readLibrary();
+    void savedSearches.refresh();
   }
 }
 
@@ -201,19 +213,20 @@ function activate(event: MouseEvent, url: string | undefined) {
     content-as="main"
     :virtual="virtual"
     :refresh="refreshFromTop"
-    :refresh-blocked="searchOpen || pullRefreshBlocked || libraryRefreshing"
+    :refresh-blocked="pagedReader || searchOpen || pullRefreshBlocked || libraryRefreshing"
     :refreshing="refreshing || libraryRefreshing"
     :load-more="loadMore"
     :retry-load-more="retryLoadMore"
-    :loading-blocked="Boolean(pending || loadingPrevious || readerProgressDragging)"
-    :loading="loadingMore"
-    :has-more="hasMore"
-    :error="loadMoreFailure"
+    :loading-blocked="visibility !== 'visible' || Boolean(pending || loadingPrevious || readerProgressDragging)"
+    :loading="loadingMore && !pagedReader"
+    :has-more="hasMore && !pagedReader"
+    :error="pagedReader ? undefined : loadMoreFailure"
     :previous-error="loadPreviousFailure"
-    :reached-end="reachedEnd"
-    :has-previous="hasPrevious || loadingPrevious"
+    :reached-end="reachedEnd && !pagedReader"
+    :has-previous="!pagedReader && (hasPrevious || loadingPrevious)"
     :active="viewActive?.value !== false"
     :show-load-hint="page.kind !== 'reader'"
+    :preload-on-scroll="page.kind === 'catalog'"
     :preload-distance="reader ? 180 : 760"
     :load-interval="900"
     :can-preload="canPreloadAtBottom"
@@ -275,6 +288,7 @@ function activate(event: MouseEvent, url: string | undefined) {
     </template>
     <template #after="{ pullOffset }">
       <AppReaderControls
+        :viewport="app"
         :navigation="navigation"
         :reader-ui="readerUi"
         :reader-total="readerTotal"
@@ -310,8 +324,7 @@ function activate(event: MouseEvent, url: string | undefined) {
   />
   <!-- 在 iOS 上，点按正在惯性滚动的内容可能只会停住滚动，不会触发点击。 -->
   <BackToTopButton
-    :visible="showBackToTop"
-    :class="{ 'is-reader': reader }"
+    :visible="showBackToTop && !reader"
     :data-theme="theme"
     lang="zh-CN"
     :title="backToTopTitle"

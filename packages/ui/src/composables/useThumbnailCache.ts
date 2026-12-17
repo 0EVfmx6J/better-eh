@@ -14,7 +14,7 @@ function pageSets(index: BookPageIndex) {
  * @param gallery 当前详情，翻到下一批时会追加缩略图。
  * @return 当前缓存来源以及按页码查询状态的方法。
  */
-export function useThumbnailCache(gallery: () => GalleryPage) {
+export function useThumbnailCache(gallery: () => Pick<GalleryPage, "href" | "thumbnails">) {
   const cache = useBookCacheStore();
   const task = computed(() => cache.lookup(gallery().href));
   const local = shallowRef<ReturnType<typeof pageSets>>();

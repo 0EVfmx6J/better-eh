@@ -70,6 +70,10 @@ const props = withDefaults(
      */
     preloadDistance: number;
     /**
+     * 列表只在向下滚动或上拉触底后预加载，防止内容不足时连续翻页。
+     */
+    preloadOnScroll?: boolean;
+    /**
      * 两个连续加载请求之间的最小间隔。
      */
     loadInterval?: number;
@@ -230,6 +234,8 @@ const canLoad = computed(
 const showFooter = computed(() => props.hasMore || props.loading || props.error);
 const loadingPage = shallowRef(false);
 const preloadTimer = useTimeoutFn(checkPreload, () => props.loadInterval ?? 100, { immediate: false });
+let lastTop = 0;
+let scrollRequested = false;
 let disposed = false;
 onScopeDispose(() => {
   disposed = true;
@@ -252,7 +258,12 @@ async function requestMore(direction: Direction = "next", retry = false): Promis
 
 function checkPreload(): void {
   const element = viewport.value;
+  const requested = scrollRequested;
+  scrollRequested = false;
   if (!element?.clientHeight || !canLoad.value || props.loading || loadingPage.value) {
+    return;
+  }
+  if (props.preloadOnScroll && !requested) {
     return;
   }
   const pulling = edgePreload.value;
@@ -265,17 +276,36 @@ function checkPreload(): void {
   if (direction) {
     void requestMore(direction);
   } else if (
-    !preloadTimer.isPending.value &&
     props.canPreload &&
     props.hasMore &&
     !props.error &&
     element.scrollHeight - element.clientHeight - element.scrollTop <= props.preloadDistance + 1
   ) {
-    void requestMore();
+    // 等待请求间隔时记住这次滚动，加载结束后的计时器不能再自行触发下一页。
+    if (preloadTimer.isPending.value) {
+      scrollRequested = requested;
+    } else {
+      void requestMore();
+    }
   }
 }
 
-useEventListener(viewport, "scroll", checkPreload, { passive: true });
+useEventListener(
+  viewport,
+  "scroll",
+  () => {
+    const top = Math.max(0, viewport.value?.scrollTop ?? 0);
+    scrollRequested = top > lastTop;
+    lastTop = top;
+    checkPreload();
+  },
+  { passive: true },
+);
+watch(edgePreload, (direction) => {
+  if (direction === "next") {
+    scrollRequested = true;
+  }
+});
 useResizeObserver(() => [viewport.value, content.value], checkPreload);
 watch(
   () => [

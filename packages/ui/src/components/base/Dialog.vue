@@ -3,27 +3,45 @@ import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
 
 const props = withDefaults(
   defineProps<{
-    // 常驻面板通过 v-model:open 切换，按需挂载的对话框默认打开。
+    /**
+     * 常驻面板通过 v-model:open 切换，按需挂载的对话框默认打开。
+     */
     open?: boolean;
-    // 浮动菜单可使用非模态对话框，保留外部滚动和点击。
+    /**
+     * 浮动菜单可使用非模态对话框，保留外部滚动和点击。
+     */
     modal?: boolean;
-    // 允许点击遮罩关闭，移动端的全屏搜索仅使用返回和取消。
+    /**
+     * 允许点击遮罩关闭，移动端的全屏搜索仅使用返回和取消。
+     */
     closeOnBackdrop?: boolean;
-    // 提交期间禁止退出，避免丢失失败后的重试入口。
+    /**
+     * 提交期间禁止退出，避免丢失失败后的重试入口。
+     */
     busy?: boolean;
-    // 外部 Transition 移除节点前，保留顶层对话框及其遮罩以播放离场动画。
+    /**
+     * 外部 Transition 移除节点前，保留顶层对话框及其遮罩以播放离场动画。
+     */
     transition?: boolean;
   }>(),
   { open: true, modal: true, closeOnBackdrop: true, busy: undefined },
 );
 const emit = defineEmits<{
-  // 将取消请求同步到常驻面板的可见状态。
+  /**
+   * 将取消请求同步到常驻面板的可见状态。
+   */
   "update:open": [open: boolean];
-  // 通知按需挂载的调用方处理关闭操作。
+  /**
+   * 通知按需挂载的调用方处理关闭操作。
+   */
   dismiss: [];
-  // 原生对话框进入可见状态后可测量内容。
+  /**
+   * 原生对话框进入可见状态后可测量内容。
+   */
   opened: [];
-  // 原生面板关闭后可以把焦点交回触发按钮。
+  /**
+   * 原生面板关闭后可以把焦点交回触发按钮。
+   */
   closed: [];
 }>();
 const element = useTemplateRef("element");

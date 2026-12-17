@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight } from "@lucide/vue";
+import { ArrowRight, RotateCcw } from "@lucide/vue";
 import { computed, useId } from "vue";
 import type {
   GalleryComments as Comments,
@@ -44,7 +44,9 @@ const props = defineProps<{
    * 当前用于打开快捷搜索的画廊标签。
    */
   activeTag?: GalleryTag;
-  // 当前站点支持按上传者搜索时，复用标签的快捷菜单。
+  /**
+   * 当前站点支持按上传者搜索时，复用标签的快捷菜单。
+   */
   uploaderTag?: GalleryTag;
   /**
    * 组件目前可见，可以加载或响应操作。
@@ -92,6 +94,10 @@ const emit = defineEmits<{
    * 当前选中或正在编辑的站点标签。
    */
   tag: [event: MouseEvent, tag: GalleryTag];
+  /**
+   * 从已读完恢复到第一张。
+   */
+  resetProgress: [];
 }>();
 const metadata = computed(() => {
   const gallery = props.page;
@@ -201,6 +207,15 @@ const galleryTagGroups = computed(() => {
             :update-favorite="updateFavorite"
           />
         </div>
+        <Button
+          v-if="galleryReadHref && galleryProgress && galleryProgress.index === page.pages"
+          appearance="plain"
+          class="progress-reset"
+          :icon="RotateCcw"
+          :icon-size="16"
+          text="重置到第 1 页"
+          @click="emit('resetProgress')"
+        />
         <BookCacheProgress :href="page.href" />
       </div>
     </div>

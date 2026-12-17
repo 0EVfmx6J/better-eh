@@ -13,17 +13,24 @@
   @apply fixed;
   inset-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
   bottom: var(--reader-progress-bottom);
-  @apply z-11 grid;
-  width: min(460px, calc(100% - max(28px, env(safe-area-inset-left) + env(safe-area-inset-right))));
+  @apply z-11 flex flex-col;
+  width: min(544px, calc(100% - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right))));
   @apply mx-auto gap-[8px];
+  max-height: calc(100dvh - var(--masthead-height, 72px) - var(--reader-progress-bottom) - 8px);
+}
+.reader-dock {
+  @apply flex min-h-0 flex-col rounded-ui bg-surface;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 18px #0002;
 }
 .reader-progress-bar {
-  @apply flex;
-  min-height: var(--reader-progress-height);
-  @apply items-center gap-[12px] px-[14px];
-  border: 1px solid var(--line);
-  @apply rounded-ui bg-surface;
-  box-shadow: 0 4px 18px #0002;
+  @apply flex min-h-[50px] shrink-0 items-center gap-[12px] px-[14px];
+}
+.reader-count {
+  @apply rounded-[7px] px-[4px] text-[15px];
+}
+.reader-count:hover:not(:disabled) {
+  @apply bg-panel;
 }
 .reader-progress-error {
   @apply flex items-center justify-between gap-[8px] p-[8px];
@@ -82,9 +89,21 @@
   left: clamp(39px, calc(8px + (100% - 16px) * var(--reader-progress-ratio)), calc(100% - 39px));
   transform: translateX(-50%);
 }
-.reader-progress input {
+.reader-progress [dir="rtl"] .reader-progress-preview {
+  right: clamp(39px, calc(8px + (100% - 16px) * var(--reader-progress-ratio)), calc(100% - 39px));
+  left: auto;
+  transform: translateX(50%);
+}
+.reader-progress [dir="rtl"] {
+  --track-direction: to left;
+}
+.reader-progress input[type="range"] {
   --reader-progress-value: calc(var(--reader-progress-ratio) * 100%);
-  --reader-track: linear-gradient(to right, var(--ink) var(--reader-progress-value), var(--muted) 0);
+  --reader-track: linear-gradient(
+    var(--track-direction, to right),
+    var(--ink) var(--reader-progress-value),
+    var(--muted) 0
+  );
   @apply h-[44px] min-w-0 flex-1;
   appearance: none;
   background: transparent;
@@ -125,6 +144,12 @@
 .detail-with-cover .detail-actions {
   @apply grid;
   grid-template-columns: minmax(0, 1fr);
+}
+.progress-reset {
+  @apply inline-flex min-h-[44px] items-center justify-center gap-[7px] rounded-[9px] px-[10px] text-muted;
+}
+.progress-reset:hover {
+  @apply bg-panel text-ink;
 }
 .detail-reading,
 .detail-tools {
@@ -191,4 +216,122 @@
 }
 .reading-actions [aria-pressed="true"] svg {
   fill: currentColor;
+}
+
+.reader-mode button {
+  @apply flex min-h-[42px] flex-1 items-center justify-center gap-[6px] rounded-[8px] text-[15px] font-medium text-muted;
+}
+.reader-mode [aria-pressed="true"] {
+  @apply font-semibold text-ink;
+}
+
+.reader-tools {
+  @apply flex shrink-0 items-center justify-evenly gap-[2px];
+  margin: 0 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reader-tools .reader-mode {
+  flex: 1;
+  max-width: 232px;
+}
+.reader-tools .reader-mode button {
+  @apply min-h-[36px] text-[14px];
+}
+.reader-tools .select-field select {
+  @apply bg-surface pr-[24px] pl-[8px];
+}
+.reader-tools .select-field svg {
+  right: 6px;
+}
+.reader-tools .icon-button:is([aria-expanded="true"], [aria-pressed="true"]) {
+  @apply bg-panel;
+}
+.reader-more {
+  @apply grid gap-[6px] p-[16px];
+}
+.reader-more .pill {
+  @apply justify-start gap-[12px] border-0 text-[15px] font-medium;
+}
+.reader-more .pill:hover {
+  @apply bg-panel;
+}
+.rail {
+  @apply min-h-0 overflow-y-auto overscroll-contain;
+  padding: 10px 8px 0;
+}
+.rail-window {
+  scrollbar-width: thin;
+}
+.rail-pages {
+  @apply flex items-start;
+}
+.rail-item {
+  width: var(--cell);
+  @apply shrink-0 px-[4px] text-center text-[14px];
+}
+.rail-image {
+  @apply block w-full rounded-[8px] p-[2px];
+  border: 2px solid transparent;
+}
+.rail-image .thumbnail-image {
+  border-radius: 4px;
+}
+.rail-image:hover,
+.rail [data-state]:hover:not(:disabled) {
+  @apply bg-panel;
+}
+.rail-image[aria-current="page"] {
+  border-color: var(--ink);
+  font-weight: 700;
+}
+.rail [data-state]:disabled {
+  @apply text-muted opacity-100;
+}
+.rail [data-state="complete"]:disabled {
+  color: var(--success-text);
+}
+.rail [data-state="failed"] {
+  color: var(--danger-subtle-text);
+}
+.rail-dot {
+  @apply size-[6px] rounded-full bg-muted;
+}
+.rail-dot[data-image="已加载"] {
+  background: var(--success-text);
+}
+.rail-dot[data-image="加载失败"] {
+  background: var(--danger-bg);
+}
+.rail-dot[data-image="加载中"] {
+  background: var(--selection);
+}
+
+@media (max-width: 360px) {
+  .reader-tools {
+    gap: 0;
+    margin-inline: 4px;
+  }
+  .reader-tools .icon-button {
+    width: 40px;
+  }
+}
+
+@media (max-height: 450px) and (min-width: 580px) {
+  .is-reader .masthead:has(.header-compact-search) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .is-reader .header-inner.header-compact-search {
+    min-height: 56px;
+    padding-inline-end: 0;
+  }
+  .is-reader .reader-controls {
+    padding: 4px max(12px, env(safe-area-inset-right)) 4px 8px;
+  }
+  .rail-image > :first-child {
+    height: clamp(42px, 100dvh - 270px, 80px);
+    width: 100%;
+  }
 }

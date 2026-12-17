@@ -9,7 +9,7 @@
 }
 .is-reader {
   --reader-progress-bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
-  --reader-progress-height: 58px;
+  --reader-progress-height: 107px;
 }
 @media (max-width: 650px) {
   .shell {

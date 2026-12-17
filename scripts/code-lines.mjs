@@ -12,7 +12,9 @@ export function countMarkupLines(source) {
 }
 import { createRequire } from "node:module";
 
-// 使用用户脚本构建时已经安装的 Vue 和 TypeScript 解析器。
+/**
+ * 使用用户脚本构建时已经安装的 Vue 和 TypeScript 解析器。
+ */
 const requireFromApp = createRequire(new URL("../apps/userscript/package.json", import.meta.url));
 
 function countScriptLines(source, language) {
@@ -44,11 +46,11 @@ function countScriptLines(source, language) {
  * 统计整个 Vue 组件的代码行数，包括模板、样式和两种脚本块。
  *
  * @param source Vue 组件的完整源文本。
- * @return 文件的有效代码行数和是否含有可由 Oxlint 检查的脚本。
+ * @return 文件的有效代码行数、脚本状态和用于检查块间距的组件描述。
  */
 export function countVueLines(source) {
   const { parse } = requireFromApp("vue/compiler-sfc");
-  const { descriptor } = parse(source);
+  const { descriptor } = parse(source, { ignoreEmpty: false });
   const scripts = [descriptor.script, descriptor.scriptSetup].filter(Boolean);
   let markup = source;
   let codeLines = 0;
@@ -57,5 +59,9 @@ export function countVueLines(source) {
     markup = markup.slice(0, start.offset) + markup.slice(end.offset);
     codeLines += countScriptLines(script.content, script.lang);
   }
-  return { length: countMarkupLines(markup) + codeLines, hasScript: scripts.length > 0 };
+  return {
+    length: countMarkupLines(markup) + codeLines,
+    hasScript: scripts.some((script) => script.content.trim()),
+    descriptor,
+  };
 }

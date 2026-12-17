@@ -76,9 +76,15 @@ export function createReaderPageResolver(
     return target.href;
   }
 
-  async function galleryThumbnails(gallery: URL, index: number, signal: AbortSignal, firstPage?: GalleryPage) {
+  async function galleryThumbnails(
+    gallery: URL,
+    index: number,
+    signal: AbortSignal,
+    firstPage?: GalleryPage,
+    priority: 0 | 3 = 0,
+  ) {
     const batchUrl = adapter.galleryThumbnailPageUrl;
-    const page = firstPage ?? (await loader.load(batchUrl?.(gallery, 0) ?? gallery.href, signal)).page;
+    const page = firstPage ?? (await loader.load(batchUrl?.(gallery, 0) ?? gallery.href, signal, false, priority)).page;
     if (page.kind !== "gallery") {
       return [];
     }
@@ -92,7 +98,7 @@ export function createReaderPageResolver(
     if (!batchUrl || !pageSize || thumbnails[0]?.index !== 1 || index <= pageSize) {
       return [];
     }
-    const batch = await loader.load(batchUrl(gallery, Math.floor((index - 1) / pageSize)), signal);
+    const batch = await loader.load(batchUrl(gallery, Math.floor((index - 1) / pageSize)), signal, false, priority);
     return batch.page.kind === "gallery" ? batch.page.thumbnails : [];
   }
 

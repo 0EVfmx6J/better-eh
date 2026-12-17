@@ -36,9 +36,14 @@ const laterEntry = z.object({ gallery, savedAt: timestamp, sourceDevice }) satis
 const change = z.object({ id: z.uuid(), baseRevision: revision });
 const put = change.extend({ initial: z.boolean().optional() });
 
+const savedSearches = z
+  .array(z.object({ name: z.string().trim().min(1).max(40), query: z.string().trim().min(1) }))
+  .refine((groups) => new Set(groups.map((item) => item.name)).size === groups.length);
+
 const changes = z.discriminatedUnion("type", [
   put.extend({ type: z.literal("put-search"), term, searchedAt: timestamp, sourceDevice }),
   change.extend({ type: z.literal("clear-search") }),
+  change.extend({ type: z.literal("put-saved-searches"), entry: z.object({ groups: savedSearches }) }),
   put.extend({ type: z.literal("put-history"), entry: historyEntry }),
   change.extend({ type: z.literal("delete-history"), href: webUrl, keepProgress: z.boolean().optional() }),
   change.extend({
@@ -79,13 +84,18 @@ export const syncRequestSchema = z
     scope: z
       .object({
         searchHistory: z.boolean(),
+        savedSearches: z.boolean().optional(),
         readingHistory: z.boolean(),
         readingProgress: z.boolean(),
         readLater: z.boolean(),
       })
       .optional(),
   })
-  .superRefine(({ site, cursor, changes }, context) => {
+  .superRefine(({ site, cursor, changes, scope }, context) => {
+    const lists = changes.filter((change) => change.type === "put-saved-searches");
+    if (lists.length > 1 || (lists.length && !scope?.savedSearches)) {
+      context.addIssue({ code: "custom", path: ["changes"], message: "Expected one enabled saved search list" });
+    }
     const ids = new Set<string>();
     for (const [index, change] of changes.entries()) {
       if (

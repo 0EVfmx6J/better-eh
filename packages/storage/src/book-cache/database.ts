@@ -15,53 +15,91 @@ import type { BookAsset } from "../types/book-cache";
 import { coversBook } from "./inventory";
 
 interface BookRecord extends BookProgress {
-  // 单独同步页面或图片时，另一类资源的并发写入不会使本轮校验失效。
+  /**
+   * 单独同步页面或图片时，另一类资源的并发写入不会使本轮校验失效。
+   */
   changed?: Record<"pages" | "images", number>;
-  // 仅展示同一个配对服务和缓存范围下的上次核对结果。
+  /**
+   * 仅展示同一个配对服务和缓存范围下的上次核对结果。
+   */
   confirmation?: {
-    // 服务地址、配对与同步范围的摘要。
+    /**
+     * 服务地址、配对与同步范围的摘要。
+     */
     connection: string;
-    // 校验未启用的资源变化时保留上次结果。
+    /**
+     * 校验未启用的资源变化时保留上次结果。
+     */
     scope: BookScope;
-    // 保存时已经核对的进度。
+    /**
+     * 保存时已经核对的进度。
+     */
     server: ServerBookProgress;
   };
 }
 
 interface BookDatabase extends DBSchema {
-  // 进度记录只包含轻量的画廊信息。
+  /**
+   * 进度记录只包含轻量的画廊信息。
+   */
   books: {
-    // 画廊的规范地址。
+    /**
+     * 画廊的规范地址。
+     */
     key: string;
-    // 上一次成功写入后的进度。
+    /**
+     * 上一次成功写入后的进度。
+     */
     value: BookRecord;
   };
-  // 分页快照和图片分开读取，打开详情时无需加载整本图片。
+  /**
+   * 分页快照和图片分开读取，打开详情时无需加载整本图片。
+   */
   pages: {
-    // 画廊地址和分页键。
+    /**
+     * 画廊地址和分页键。
+     */
     key: [string, string];
-    // 包含索引字段的页面快照。
+    /**
+     * 包含索引字段的页面快照。
+     */
     value: CachedPage & Record<"key", string>;
-    // 支持从阅读地址直接定位页面。
+    /**
+     * 支持从阅读地址直接定位页面。
+     */
     indexes: Record<"byPage", string>;
   };
-  // 一个封面可以被多本画廊使用，每本独立持有、删除自己的副本。
+  /**
+   * 一个封面可以被多本画廊使用，每本独立持有、删除自己的副本。
+   */
   images: {
-    // 画廊地址和图片键。
+    /**
+     * 画廊地址和图片键。
+     */
     key: [string, string];
-    // 图片内容和索引字段。
+    /**
+     * 图片内容和索引字段。
+     */
     value: StoredImage;
-    // 支持独立读取封面、缩略图和正文图片。
+    /**
+     * 支持独立读取封面、缩略图和正文图片。
+     */
     indexes: Record<"byImage", string>;
   };
 }
 
 interface StoredImage {
-  // 与内存缓存共用的图片键。
+  /**
+   * 与内存缓存共用的图片键。
+   */
   key: string;
-  // 按字节保存，兼容无法直接写入 Blob 的 WebKit 存储环境。
+  /**
+   * 按字节保存，兼容无法直接写入 Blob 的 WebKit 存储环境。
+   */
   bytes: ArrayBuffer;
-  // 恢复图片时要用的媒体类型。
+  /**
+   * 恢复图片时要用的媒体类型。
+   */
   type: string;
 }
 

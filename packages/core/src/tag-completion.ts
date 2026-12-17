@@ -25,7 +25,7 @@ export function tagSearchEntry(namespace: string, key: string, name: string, lab
 }
 
 type TagEntry = ReturnType<typeof tagSearchEntry>;
-type TagIndex = (needle: string, prefixOnly: boolean) => readonly TagEntry[];
+type TagIndex = (needle: string, prefixOnly: boolean, initials?: boolean) => readonly TagEntry[];
 const limit = 8;
 
 /**
@@ -37,10 +37,21 @@ const limit = 8;
 export async function createTagIndex(entries: readonly TagEntry[]): Promise<TagIndex> {
   // 标准化后的片段没有空白，以换行分隔各个名称，也能用换行定位前缀。
   const parts: string[] = [""];
+  const abbreviations = new Map<string, TagEntry[]>();
   const ends = new Uint32Array(entries.length);
   let size = 0;
   let row = 0;
-  await processTagRows(entries, ({ name, translation }) => {
+  await processTagRows(entries, (entry) => {
+    const { name, translation } = entry;
+    if (name.text.includes(" ")) {
+      const initials = name.text
+        .split(" ")
+        .map((word) => word[0])
+        .join("");
+      const matches = abbreviations.get(initials) ?? [];
+      matches.push(entry);
+      abbreviations.set(initials, matches);
+    }
     parts.push(name.compact);
     size += name.compact.length + 1;
     if (name !== translation) {
@@ -50,7 +61,10 @@ export async function createTagIndex(entries: readonly TagEntry[]): Promise<TagI
     ends[row++] = size;
   });
   const text = parts.join("\n");
-  return (needle, prefixOnly) => {
+  return (needle, prefixOnly, initials) => {
+    if (initials) {
+      return abbreviations.get(needle) ?? [];
+    }
     const target = prefixOnly ? "\n" + needle : needle;
     const matches: TagEntry[] = [];
     let position = text.indexOf(target);
@@ -145,7 +159,7 @@ function rankTags(
       best.pop();
     }
   }
-  return best.map(({ option }) => option);
+  return best.map(({ option, tier }) => ({ ...option, tier }));
 }
 
 /**
@@ -177,6 +191,15 @@ export function completeTagEntries(
     const options = rankTags(candidates, context, term, frequencies);
     if (options.length) {
       return options;
+    }
+    if (typeof entries === "function" && !context.phrase && /^[a-z]{2,}$/.test(term.text)) {
+      const initials = entries(term.text, false, true);
+      const matching = initials.filter((entry) => !context.namespace || entry.namespace === context.namespace);
+      matching.sort((a, b) => (frequencies?.get(b.key) ?? 0) - (frequencies?.get(a.key) ?? 0));
+      const suggestions = matching.flatMap((entry) => context.replace(entry.key, entry.label) ?? []).slice(0, limit);
+      if (suggestions.length) {
+        return suggestions;
+      }
     }
   }
   return [];

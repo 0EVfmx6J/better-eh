@@ -3,9 +3,13 @@ const byteLimit = 48 * 1024 * 1024;
 const concurrency = 3;
 
 interface CacheWrite {
-  // 这次写入要保留的缓存字节数。
+  /**
+   * 这次写入要保留的缓存字节数。
+   */
   bytes: number;
-  // 将缓存写入远端的任务。
+  /**
+   * 将缓存写入远端的任务。
+   */
   write: () => Promise<void>;
 }
 

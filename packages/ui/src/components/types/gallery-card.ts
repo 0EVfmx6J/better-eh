@@ -7,10 +7,20 @@ export type GalleryCardItem = ReadingGallery &
   Partial<
     Pick<GallerySummary, "languageFlag" | "category" | "posted" | "highlightedTags" | "stars" | "starOpacity">
   > & {
-    // 阅读库记录时间。
+    /**
+     * 阅读库记录时间。
+     */
     recordedAt?: number;
-    // 可继续阅读的页码。
+    /**
+     * 可继续阅读的页码。
+     */
     progressIndex?: number;
-    // 上次产生阅读库记录的设备。
+    /**
+     * 关注列表本次新增。
+     */
+    fresh?: boolean;
+    /**
+     * 上次产生阅读库记录的设备。
+     */
     sourceDevice?: SyncDevice;
   };

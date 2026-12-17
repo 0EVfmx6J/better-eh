@@ -13,32 +13,58 @@ import type { GalleryCardItem } from "./types/gallery-card";
 import ViewSwitch from "./ViewSwitch.vue";
 
 const props = defineProps<{
-  // 当前页面标题。
+  /**
+   * 当前页面标题。
+   */
   title: string;
-  // 当前搜索词。
+  /**
+   * 当前搜索词。
+   */
   query?: string;
-  // 原站提供的匹配与过滤数量。
+  /**
+   * 原站提供的匹配与过滤数量。
+   */
   resultSummary?: string;
-  // 主列表的画廊。
+  /**
+   * 主列表的画廊。
+   */
   items: readonly Item[];
-  // 主列表的分组标题。
+  /**
+   * 主列表的分组标题。
+   */
   itemsTitle?: string;
-  // 原站额外返回的推荐分组。
+  /**
+   * 原站额外返回的推荐分组。
+   */
   featured?: {
-    // 推荐分组标题。
+    /**
+     * 推荐分组标题。
+     */
     title: string;
-    // 可能和普通列表重复的推荐项。
+    /**
+     * 可能和普通列表重复的推荐项。
+     */
     items: readonly Item[];
   };
-  // 切换列表时重建虚拟滚动区域的标识。
+  /**
+   * 切换列表时重建虚拟滚动区域的标识。
+   */
   listKey: string;
-  // 宽屏时直接展示卡片操作。
+  /**
+   * 宽屏时直接展示卡片操作。
+   */
   desktop: boolean;
-  // 当前已打开操作面板的画廊地址。
+  /**
+   * 当前已打开操作面板的画廊地址。
+   */
   openActionHref?: string;
-  // 批量加入稍后阅读或移出当前分组。
+  /**
+   * 批量加入稍后阅读或移出当前分组。
+   */
   bulkAction: "save" | "delete";
-  // 批量写入时禁止重复提交。
+  /**
+   * 批量写入时禁止重复提交。
+   */
   selectionBusy: boolean;
 }>();
 const { layout } = storeToRefs(usePreferencesStore());
@@ -48,27 +74,47 @@ const layouts = [
 ];
 const selecting = defineModel<boolean>("selecting", { required: true });
 const emit = defineEmits<{
-  // 打开选中的画廊。
+  /**
+   * 打开选中的画廊。
+   */
   navigate: [event: MouseEvent, href: string];
-  // 在窄屏上打开画廊的操作面板。
+  /**
+   * 在窄屏上打开画廊的操作面板。
+   */
   openActions: [event: MouseEvent, item: Item];
-  // 提交所选画廊并允许上层解除已处理项的选中状态。
+  /**
+   * 提交所选画廊并允许上层解除已处理项的选中状态。
+   */
   applySelection: [items: Item[], event: MouseEvent, deselect: (hrefs: readonly string[]) => void];
 }>();
 defineSlots<{
-  // 列表标题旁的附加操作。
+  /**
+   * 列表标题旁的附加操作。
+   */
   controls?: () => unknown;
-  // 布局按钮旁的筛选开关。
+  /**
+   * 布局按钮旁的筛选开关。
+   */
   "view-options"?: () => unknown;
-  // 目录筛选项。
+  /**
+   * 目录筛选项。
+   */
   filters?: () => unknown;
-  // 列表读取或保存反馈。
+  /**
+   * 列表读取或保存反馈。
+   */
   notice?: () => unknown;
-  // 没有画廊时显示的内容。
+  /**
+   * 没有画廊时显示的内容。
+   */
   empty: () => unknown;
-  // 宽屏卡片上的收藏或移除操作。
+  /**
+   * 宽屏卡片上的收藏或移除操作。
+   */
   quickAction?: (props: {
-    // 保留目录或阅读库特有的条目字段。
+    /**
+     * 保留目录或阅读库特有的条目字段。
+     */
     item: Item;
   }) => unknown;
 }>();

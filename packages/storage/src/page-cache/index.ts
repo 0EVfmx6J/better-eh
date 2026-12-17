@@ -14,6 +14,7 @@ import {
   type TagsPage,
 } from "@better-eh/core";
 import type { createBookDatabase } from "../book-cache/database";
+import { createRequestQueue } from "../request-queue";
 import { createLocalPageCache } from "./local";
 import { createPageOrigin } from "./origin";
 
@@ -83,19 +84,12 @@ export function createPageLoader(
   const cache = createLocalPageCache();
   const read = createPageOrigin(initialPage.kind === "rate-limited");
   const initial = pageUrl(initialUrl);
-  let tail: Promise<unknown> = Promise.resolve();
+  const enqueue = createRequestQueue(1);
   const favorites = new Map<string, GalleryFavorite | undefined>();
   const refreshing = new Map<string, Promise<unknown>>();
   let tagWrite: Promise<TagsPage> | undefined;
   if (initialPage.kind !== "rate-limited") {
     remember(initial, { url: initialUrl, page: initialPage });
-  }
-
-  function enqueue<T>(run: () => Promise<T>): Promise<T> {
-    const task = tail.then(run);
-    // 本次请求报错仍要交给调用者，但不能因此阻塞后面的请求。
-    tail = task.catch(() => undefined);
-    return task;
   }
 
   function trackRefresh<T>(key: string, task: Promise<T>): Promise<T> {
@@ -145,7 +139,7 @@ export function createPageLoader(
     }
   }
 
-  function load(href: string, signal: AbortSignal, refresh = false): Promise<PageEntry> {
+  function load(href: string, signal: AbortSignal, refresh = false, priority = 1): Promise<PageEntry> {
     const url = pageUrl(href);
     if (url.origin !== location.origin) {
       return Promise.reject(new Error("此链接需要在原站打开。"));
@@ -158,37 +152,41 @@ export function createPageLoader(
         return Promise.resolve(cached);
       }
     }
-    const task = enqueue(async () => {
-      signal.throwIfAborted();
-      const cached = cache.get(group, url.href);
-      if (cached && !refresh) {
-        return cached;
-      }
-      if (!refresh) {
-        const shared = await readShared(url, group.kind, signal);
-        if (shared) {
-          cache.set(group, url.href, shared);
-          return shared;
+    const task = enqueue(
+      async () => {
+        signal.throwIfAborted();
+        const cached = cache.get(group, url.href);
+        if (cached && !refresh) {
+          return cached;
         }
-      }
-      const entry = await read(url, signal, refresh, (html, finalUrl) => {
-        // 只在未挂载的片段里读取原站 HTML，不执行页面脚本。
-        const template = document.createElement("template");
-        template.innerHTML = html;
-        const page = adapter.parse(template.content, finalUrl);
-        if (!page) {
-          throw new Error("无法读取此页面，可以从原站打开。");
+        if (!refresh) {
+          const shared = await readShared(url, group.kind, signal);
+          if (shared) {
+            cache.set(group, url.href, shared);
+            return shared;
+          }
         }
-        if (page.kind === "catalog") {
-          page.items = uniqBy(page.items, (item) => item.href);
-        }
-        return { url: finalUrl.href, page };
-      });
-      // 缓存按请求地址查找，页面里的相对链接则按重定向后的地址解析。
-      signal.throwIfAborted();
-      remember(url, entry);
-      return entry;
-    });
+        const entry = await read(url, signal, refresh, (html, finalUrl) => {
+          // 只在未挂载的片段里读取原站 HTML，不执行页面脚本。
+          const template = document.createElement("template");
+          template.innerHTML = html;
+          const page = adapter.parse(template.content, finalUrl);
+          if (!page) {
+            throw new Error("无法读取此页面，可以从原站打开。");
+          }
+          if (page.kind === "catalog") {
+            page.items = uniqBy(page.items, (item) => item.href);
+          }
+          return { url: finalUrl.href, page };
+        });
+        // 缓存按请求地址查找，页面里的相对链接则按重定向后的地址解析。
+        signal.throwIfAborted();
+        remember(url, entry);
+        return entry;
+      },
+      () => priority,
+      signal,
+    );
     if (!refresh) {
       return task;
     }

@@ -71,7 +71,9 @@ export interface PageCache {
  * 页面缓存管道和同源页面操作。
  */
 export interface PageLoader {
-  // 与站内导航共用页面加载队列的整本缓存。
+  /**
+   * 与站内导航共用页面加载队列的整本缓存。
+   */
   bookCache?: BookCache;
   /**
    * 当前界面的页面缓存。
@@ -83,9 +85,10 @@ export interface PageLoader {
    * @param href 页面地址。
    * @param signal 导航的取消信号。
    * @param refresh 是否直接请求原站。
+   * @param priority 当前页、交互、相邻页、预览及后台下载的顺序。
    * @return 加载后的页面。
    */
-  load(href: string, signal: AbortSignal, refresh?: boolean): Promise<PageEntry>;
+  load(href: string, signal: AbortSignal, refresh?: boolean, priority?: 0 | 1 | 2 | 3 | 4): Promise<PageEntry>;
   /**
    * 获取指定地址的评论。
    *

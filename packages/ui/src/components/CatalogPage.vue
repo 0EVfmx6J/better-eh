@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { useLocalStorage } from "@vueuse/core";
+import { computed, shallowRef, watch } from "vue";
 import type { CatalogPage, GallerySummary } from "@better-eh/core";
+import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import BookmarkButton from "./BookmarkButton.vue";
 import GalleryList from "./GalleryList.vue";
@@ -85,6 +87,31 @@ const emit = defineEmits<{
    */
   openActions: [event: MouseEvent, gallery: GallerySummary];
 }>();
+const preferences = usePreferencesStore();
+const seen = useLocalStorage<string[]>("better-eh-watched-seen", [], { deep: false });
+const watching = computed(() => props.page.watched && preferences.options.watched);
+const baseline = shallowRef(new Set<string>());
+watch(
+  [() => props.listKey, watching],
+  () => {
+    baseline.value = new Set(seen.value);
+  },
+  { immediate: true },
+);
+watch(
+  [watching, () => props.page.items],
+  ([enabled, items]) => {
+    if (enabled && items.length) {
+      seen.value = [...new Set([...items.map((item) => item.href), ...seen.value])].slice(0, 3000);
+    }
+  },
+  { immediate: true },
+);
+const mainItems = computed(() =>
+  watching.value && baseline.value.size
+    ? props.items.map((item) => ({ ...item, fresh: !baseline.value.has(item.href) }))
+    : props.items,
+);
 const filtersPending = computed(() =>
   Boolean(props.pendingUrl && props.pendingUrl === props.page.defaultFilters?.href),
 );
@@ -110,7 +137,7 @@ function toggleFilters(event: MouseEvent): void {
     :title="page.title"
     :query="page.query"
     :result-summary="page.resultSummary"
-    :items="items"
+    :items="mainItems"
     :items-title="page.itemsTitle"
     :featured="featured"
     :list-key="listKey"

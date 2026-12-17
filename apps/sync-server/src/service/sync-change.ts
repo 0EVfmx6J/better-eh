@@ -21,6 +21,8 @@ export function identifyChange(change: SyncChange) {
   switch (change.type) {
     case "put-search":
       return target("search", change.term, { searchedAt: change.searchedAt, sourceDevice: change.sourceDevice });
+    case "put-saved-searches":
+      return target("saved-searches", "groups", change.entry);
     case "clear-search":
       return target("search", "", null);
     case "put-history":
@@ -48,7 +50,9 @@ export function identifyChange(change: SyncChange) {
 export function mergeEntry(
   entry: SyncEntry,
   previous?: SyncRecord & {
-    // 历史记录最后一次写入具体阅读页的时间。
+    /**
+     * 历史记录最后一次写入具体阅读页的时间。
+     */
     progressAt: number | null;
   },
 ) {

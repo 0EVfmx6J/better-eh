@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PagedReader from "../components/PagedReader.vue";
 import ReaderPages from "../components/ReaderPages.vue";
 import { usePageContent } from "../composables/usePageContent";
 
@@ -11,7 +12,6 @@ const {
   restoringReader,
   loadPreviousFailure,
   retryLoadMore,
-  loadReaderThumbnails,
   showReaderFrame,
 } = props.navigation;
 const {
@@ -22,46 +22,30 @@ const {
   readerPagesBehind,
   readerProgressDragging,
   readerBuffer,
-  brokenImages,
-  imageRetryErrors,
-  retryingImages,
-  markBroken,
-  rememberImage,
-  retryImage,
-  loadOriginalImage,
 } = props.readerUi;
 </script>
 
 <template>
+  <PagedReader v-if="activeReader && props.readerUi.paged.value" ref="readerPages" :key="readerRevision" />
   <ReaderPages
-    v-if="activeReader"
+    v-else-if="activeReader"
     :key="readerRevision"
     ref="readerPages"
     :title="activeReader.title"
     :frames="readerFrames"
+    :active-position="props.readerUi.activeFramePosition.value"
     :viewport="props.viewport"
     :preserve-edge-position="props.preserveEdgePosition"
-    :active="props.active"
-    :load-thumbnails="loadReaderThumbnails"
-    :load-reader-image="props.loadReaderImage"
     :scroll-top="scrollY"
     :track-position="!pending && !restoringReader"
     :returning-to-top="returningToTop"
     :pages-ahead="readerPagesAhead"
     :pages-behind="readerPagesBehind"
-    :preload-paused="readerProgressDragging"
+    :preload-paused="readerProgressDragging || props.readerUi.visibility.value !== 'visible' || !props.active"
     :buffer="readerBuffer"
     :busy="props.busy"
-    :broken-images="brokenImages"
-    :image-retry-errors="imageRetryErrors"
-    :retrying-images="retryingImages"
     :load-previous-failure="loadPreviousFailure"
-    :native-link="props.nativeLink"
     @retry-previous="retryLoadMore('previous')"
-    @image-error="markBroken"
-    @image-load="rememberImage"
-    @retry-image="retryImage"
-    @load-original-image="loadOriginalImage"
     @show-page="showReaderFrame"
   />
 </template>

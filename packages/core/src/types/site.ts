@@ -10,6 +10,56 @@ import type { TagsPage } from "./tags";
 export type SiteDocument = Document | DocumentFragment;
 
 /**
+ * 搜索面板与支持高级查询的站点共享的筛选项。
+ */
+export interface SearchFilters {
+  /**
+   * 最低评分。
+   */
+  rating?: string;
+  /**
+   * 页数下限。
+   */
+  min?: string;
+  /**
+   * 页数上限。
+   */
+  max?: string;
+  /**
+   * 定位到日期。
+   */
+  date?: string;
+  /**
+   * 仅看有种子的画廊。
+   */
+  torrent?: boolean;
+  /**
+   * 搜索标题。
+   */
+  title?: boolean;
+  /**
+   * 搜索标签。
+   */
+  tags?: boolean;
+  /**
+   * 搜索描述。
+   */
+  description?: boolean;
+  /**
+   * 忽略语言过滤。
+   */
+  language?: boolean;
+  /**
+   * 忽略上传者过滤。
+   */
+  uploader?: boolean;
+  /**
+   * 忽略标签过滤。
+   */
+  excluded?: boolean;
+}
+
+/**
  * 同类内容可继续加载的两个方向。
  */
 export interface PageLinks {
@@ -129,9 +179,21 @@ export interface SiteAdapter {
    *
    * @param url 当前站点页面地址。
    * @param query 用户提交的查询。
+   * @param filters 显式选择的筛选项。
    * @return 可以打开的搜索结果页地址。
    */
-  search: (url: URL, query: string) => string;
+  search: (url: URL, query: string, filters?: SearchFilters) => string;
+  /**
+   * 站点支持的高级筛选，显式参数优先。
+   *
+   * @param url 站点列表地址。
+   * @return 显式指定的筛选项。
+   */
+  searchFilters?: (url: URL) => SearchFilters | undefined;
+  /**
+   * 支持用波浪线连接可选标签。
+   */
+  optionalTags?: boolean;
   /**
    * 根据详情页记录的上传者名称生成快捷搜索入口。
    *
@@ -147,6 +209,10 @@ export interface SiteAdapter {
    * @throws 所有词库来源都无法读取时抛出。
    */
   loadTagDirectory?: () => Promise<TagDirectory>;
+  /**
+   * 完整词库读取期间用于补全的常用标签。
+   */
+  starterTags?: TagDirectory;
   /**
    * 异步补全标签，信号取消后可停止查询。
    */

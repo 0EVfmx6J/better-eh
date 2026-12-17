@@ -11,6 +11,10 @@ const props = defineProps<{
    */
   tag?: ManagedTag;
   /**
+   * 详情页传入的标签名称。
+   */
+  initialName?: string;
+  /**
    * 未单独指定标签颜色时使用的分组颜色。
    */
   defaultColor: string;
@@ -34,7 +38,7 @@ const emit = defineEmits<{
   cancel: [];
 }>();
 const form = useTemplateRef("form");
-const name = ref("");
+const name = ref(props.initialName ?? "");
 const preferences = reactive<TagPreferences>({
   color: props.tag?.color ?? "",
   weight: props.tag?.weight ?? 10,
@@ -68,9 +72,9 @@ function submit(): void {
     tabindex="-1"
     @submit.prevent="submit"
   >
-    <h2 v-if="!tag">添加标签</h2>
+    <h2 v-if="!tag && !initialName">添加标签</h2>
     <fieldset class="tags-fields" :disabled="saving">
-      <label v-if="!tag" class="tags-field">
+      <label v-if="!tag && !initialName" class="tags-field">
         标签名称
         <input v-model="name" placeholder="namespace:tag" required />
       </label>

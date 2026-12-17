@@ -5,13 +5,21 @@ import { cacheRules } from "../sites.ts";
 import { pageCachePath } from "./cache-path.ts";
 
 interface Files {
-  // 按画廊定位实际存在的文件及图片关联。
+  /**
+   * 按画廊定位实际存在的文件及图片关联。
+   */
   index: CacheIndex;
-  // 读取并验证页面或首批清单。
+  /**
+   * 读取并验证页面或首批清单。
+   */
   read: (key: string) => Promise<Buffer | undefined>;
-  // 返回有效阅读页报告的总页数，零表示未知。
+  /**
+   * 返回有效阅读页报告的总页数，零表示未知。
+   */
   readerTotal: (key: string, page: number) => Promise<number | undefined>;
-  // 检查图片文件与上次写入的摘要。
+  /**
+   * 检查图片文件与上次写入的摘要。
+   */
   image: (key: string) => Promise<boolean>;
 }
 

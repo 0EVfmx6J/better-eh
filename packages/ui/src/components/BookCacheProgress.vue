@@ -10,7 +10,9 @@ import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 
 const props = defineProps<{
-  // 关联任务的画廊地址。
+  /**
+   * 关联任务的画廊地址。
+   */
   href: string;
 }>();
 const cache = useBookCacheStore();

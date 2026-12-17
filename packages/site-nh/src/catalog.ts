@@ -28,7 +28,9 @@ function catalogTitle(doc: SiteDocument, url: URL): string | undefined {
   }
 }
 
-// 优先使用 NH 卡片上的国旗标记，缺少标记时按完整的语言标签编号匹配。
+/**
+ * 优先使用 NH 卡片上的国旗标记，缺少标记时按完整的语言标签编号匹配。
+ */
 const languages = [
   { code: "cn", tag: "29963", label: "中文" },
   { code: "jp", tag: "6346", label: "日文" },

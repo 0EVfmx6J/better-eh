@@ -4,9 +4,13 @@ import { dirname, join } from "node:path";
 import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
 
 interface StyleNotices {
-  // 参与这份样式的依赖目录。
+  /**
+   * 参与这份样式的依赖目录。
+   */
   directories: Set<string>;
-  // 从样式语法树移出的原文声明。
+  /**
+   * 从样式语法树移出的原文声明。
+   */
   notices: Set<string>;
 }
 

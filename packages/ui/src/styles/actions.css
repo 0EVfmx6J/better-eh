@@ -21,3 +21,32 @@
 .card-quick-action > .action-button-danger-subtle:focus-visible {
   outline-color: var(--delete-text);
 }
+
+.form-field {
+  @apply min-h-[44px] w-full min-w-0 rounded-[9px] bg-paper text-[16px] text-ink;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+}
+.form-field::placeholder {
+  @apply text-muted;
+}
+.select-field {
+  @apply relative inline-flex min-w-0 items-center;
+}
+.select-field select {
+  appearance: none;
+  font-family: inherit;
+  padding-inline-end: 32px;
+  cursor: pointer;
+}
+.select-field select:disabled {
+  @apply cursor-default opacity-50;
+}
+.select-field svg {
+  @apply pointer-events-none absolute right-[10px] text-muted;
+}
+@media (hover: hover) {
+  .form-field:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+}

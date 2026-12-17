@@ -2,17 +2,27 @@
 import { ArrowLeft, X } from "@lucide/vue";
 import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
-import { searchTokens, type CompleteTags } from "@better-eh/core";
+import { searchTokens, type SearchFilters, type CompleteTags } from "@better-eh/core";
+import { mergeTerms, searchSigns } from "../utils/search-terms";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
+import SearchExtras from "./SearchExtras.vue";
 import TagSearchBox from "./TagSearchBox.vue";
 
 const props = defineProps<{
   /**
-   * 当前搜索条件的原始文本。
+   * 清空条件后仍可提交空查询，取消当前列表已应用的搜索。
    */
-  query: string;
+  hasAppliedQuery: boolean;
+  /**
+   * 站点支持的可选语法。
+   */
+  optional: boolean;
+  /**
+   * 本次查询的筛选初始值。
+   */
+  filters?: SearchFilters;
   /**
    * 当前窗口是否采用桌面布局。
    */
@@ -34,13 +44,56 @@ const emit = defineEmits<{
   /**
    * 根据输入生成站点的搜索结果地址。
    */
-  search: [query: string];
+  search: [query: string, filters?: SearchFilters];
 }>();
 const panel = useTemplateRef("panel");
 const searchBox = useTemplateRef("searchBox");
 const draft = shallowRef("");
-const conditions = shallowRef(searchTokens(props.query).map(({ text }) => text));
-const canSearch = computed(() => Boolean(conditions.value.length || draft.value.trim() || props.query));
+const conditions = defineModel<string[]>("conditions", { required: true });
+const filters = shallowRef(props.filters && { ...props.filters });
+const expression = computed(() => [...conditions.value, draft.value.trim()].filter(Boolean).join(" "));
+function applyGroup(query: string) {
+  const terms = draft.value.trim() ? mergeTerms(conditions.value, draft.value) : conditions.value;
+  conditions.value = mergeTerms(terms, query, true);
+  draft.value = "";
+}
+const invalid = computed(() => {
+  const { min, max } = filters.value ?? {};
+  if ([min, max].some((value) => value && (!Number.isSafeInteger(Number(value)) || Number(value) < 1))) {
+    return "页数需要填写正整数。";
+  }
+  return min && max && Number(min) > Number(max) ? "最少页数不能超过最多页数。" : "";
+});
+const canSearch = computed(
+  () =>
+    !invalid.value &&
+    Boolean(
+      expression.value ||
+      props.hasAppliedQuery ||
+      (filters.value &&
+        (Object.values(filters.value).some(Boolean) || Object.values(props.filters ?? {}).some(Boolean))),
+    ),
+);
+const chips = computed(() =>
+  conditions.value.map((term) => {
+    const signs = searchSigns(term, props.optional);
+    const sign = term.match(/^[-~]/)?.[0] ?? "";
+    const current = signs.findIndex((item) => item.sign === sign);
+    const next = signs[current + 1] ?? signs[0];
+    const value = term.slice(sign.length);
+    return {
+      term,
+      sign,
+      label: signs[current]?.label ?? "可选",
+      text: value.replace(/^([\w-]+:)"([^"]+)\$"$/, "$1$2") || term,
+      next: next.label,
+      replacement: next.sign + value,
+    };
+  }),
+);
+function cycle(index: number, replacement: string) {
+  conditions.value = conditions.value.map((value, i) => (index === i ? replacement : value));
+}
 const confirmClear = shallowRef(false);
 const viewport = window.visualViewport;
 useEventListener(viewport, ["resize", "scroll"], fitViewport);
@@ -57,8 +110,7 @@ function fitViewport(): void {
 }
 
 function addConditions(query: string): void {
-  const added = searchTokens(query).map(({ text }) => text);
-  conditions.value = [...conditions.value, ...added];
+  conditions.value = mergeTerms(conditions.value, query);
   draft.value = "";
 }
 
@@ -82,7 +134,7 @@ function search(): void {
   if (!canSearch.value) {
     return;
   }
-  emit("search", [...conditions.value, draft.value.trim()].filter(Boolean).join(" "));
+  emit("search", expression.value, filters.value);
 }
 </script>
 
@@ -103,7 +155,7 @@ function search(): void {
       >
         <Button appearance="icon" label="返回" @click="emit('close')" :icon="ArrowLeft" :icon-size="22" />
         <h2 id="better-eh-gallery-search-title" class="grow text-[17px] font-[650]">搜索画廊</h2>
-        <Button class="min-h-11 px-4" variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
+        <Button variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
       </div>
       <TagSearchBox
         ref="searchBox"
@@ -124,12 +176,11 @@ function search(): void {
           <Button variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
           <Button appearance="icon" label="关闭搜索" tooltip @click="emit('close')" :icon="X" />
         </template>
-        <div v-if="conditions.length" class="my-3">
-          <div class="mb-2 flex items-center justify-between gap-2 px-2.5 text-xs text-muted">
-            <h3 id="better-eh-search-conditions" class="font-medium">搜索条件</h3>
+        <div v-if="conditions.length">
+          <div class="search-section-heading">
+            <h3 id="better-eh-search-conditions" class="font-semibold">搜索条件</h3>
             <Button
               appearance="plain"
-              class="min-h-11 rounded-md px-2 hover:bg-panel"
               label="清空全部搜索条件"
               aria-haspopup="dialog"
               @mousedown.prevent
@@ -137,20 +188,36 @@ function search(): void {
               text="清空全部"
             />
           </div>
-          <ul class="m-0 flex list-none flex-wrap gap-2 p-0" aria-labelledby="better-eh-search-conditions">
-            <li v-for="(term, index) in conditions" :key="index" class="max-w-full min-w-0">
+          <ul class="search-chips m-0 list-none p-0" aria-labelledby="better-eh-search-conditions">
+            <li v-for="(chip, index) in chips" :key="index" class="search-condition" :data-sign="chip.sign">
               <Button
                 appearance="plain"
-                class="search-condition flex min-h-11 max-w-full touch-manipulation items-center gap-2 rounded-xl text-left text-[13px] font-[550]"
-                :label="'移除 ' + term"
-                @click="removeCondition(index)"
+                class="search-condition-toggle"
+                :label="chip.label + ' ' + chip.text + '，切换为' + chip.next"
+                :title="chip.term + ' · 点击切换为' + chip.next"
+                @click="cycle(index, chip.replacement)"
               >
-                <span class="min-w-0 wrap-anywhere">{{ term }}</span>
-                <X :size="16" class="shrink-0 text-muted" aria-hidden="true" />
+                <span class="search-condition-label">{{ chip.label }}</span>
+                <span class="min-w-0 wrap-anywhere">{{ chip.text }}</span>
               </Button>
+              <Button
+                appearance="plain"
+                class="search-condition-remove"
+                :label="'移除 ' + chip.text"
+                @click="removeCondition(index)"
+                :icon="X"
+                :icon-size="16"
+              />
             </li>
           </ul>
         </div>
+        <SearchExtras
+          :conditions="conditions"
+          @apply="applyGroup"
+          v-model:filters="filters"
+          :expression="expression"
+          :invalid="invalid"
+        />
       </TagSearchBox>
     </div>
     <ConfirmationDialog

@@ -14,6 +14,8 @@
     "project/control-block-lines": "error",
     "project/function-lines": "error",
     "project/export-comments": "error",
+    "project/declaration-comments": "error",
+    "project/import-spacing": "error",
     "project/export-type-location": "error",
     "project/composable-exports": "error",
     "project/function-doc": "error",

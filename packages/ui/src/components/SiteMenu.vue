@@ -10,7 +10,9 @@ defineProps<{
    * 当前响应中已经解析出的条目。
    */
   items: SiteNavigationItem[];
-  // 当前站点菜单是否展开。
+  /**
+   * 当前站点菜单是否展开。
+   */
   open: boolean;
   /**
    * 当前浏览中的页面地址，用来同步导航高亮。

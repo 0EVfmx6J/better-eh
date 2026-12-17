@@ -7,25 +7,43 @@ import Button from "./base/Button.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<{
-  // 可直接进入阅读器的缩略图。
+  /**
+   * 可直接进入阅读器的缩略图。
+   */
   thumb: Thumbnail;
-  // 当前缓存来源的单页进度。
+  /**
+   * 当前缓存来源的单页进度。
+   */
   state?: ThumbnailCacheStatus;
-  // 本机缩略图失败，与正文状态和服务器视图相互独立。
+  /**
+   * 本机缩略图失败，与正文状态和服务器视图相互独立。
+   */
   previewFailed: boolean;
-  // 选中服务器后，补齐本机并按开关同步。
+  /**
+   * 选中服务器后，补齐本机并按开关同步。
+   */
   remote: boolean;
-  // 是否允许单独处理该页。
+  /**
+   * 是否允许单独处理该页。
+   */
   actionable: boolean;
-  // 批量选择时整张卡片用于勾选。
+  /**
+   * 批量选择时整张卡片用于勾选。
+   */
   selecting: boolean;
-  // 这一页是否在本次选择中。
+  /**
+   * 这一页是否在本次选择中。
+   */
   selected: boolean;
 }>();
 const emit = defineEmits<{
-  // 正常浏览时点击图片进入阅读器。
+  /**
+   * 正常浏览时点击图片进入阅读器。
+   */
   navigate: [event: MouseEvent];
-  // 触发单页下载或更改当前勾选。
+  /**
+   * 触发单页下载或更改当前勾选。
+   */
   choose: [];
 }>();
 const action = computed(() => {

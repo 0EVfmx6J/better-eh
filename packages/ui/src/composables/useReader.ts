@@ -1,10 +1,13 @@
 import { useScroll, useTimeoutFn } from "@vueuse/core";
 import { computed, nextTick, onMounted, shallowRef, watch, type Ref } from "vue";
+import { usePreferencesStore } from "../stores/preferences";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { readerPageFrames } from "../utils/reader-frames";
 import { stopScrollMomentum } from "../utils/stop-scroll-momentum";
 import type { useNavigation } from "./useNavigation";
 import { useReaderImages } from "./useReaderImages";
+import { useReaderPlayback } from "./useReaderPlayback";
+import { useReaderPreviews } from "./useReaderPreviews";
 
 interface ReaderOptions {
   /**
@@ -111,7 +114,9 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
       failure.value = undefined;
     }
     cancelReaderSeek();
-    scheduleReaderSeek();
+    if (!readerProgressDragging.value) {
+      scheduleReaderSeek();
+    }
   }
 
   async function commitReaderSeek(): Promise<void> {
@@ -125,6 +130,14 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
       readerPreview.value = undefined;
     }
   }
+
+  watch(readerProgressDragging, (dragging) => {
+    if (dragging) {
+      stopReaderSeek();
+    } else if (readerPreview.value !== undefined) {
+      void commitReaderSeek();
+    }
+  });
 
   function toggleReaderChrome(): void {
     readerChrome.value = !readerChrome.value;
@@ -143,7 +156,7 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
   }
 
   function tapReader(event: MouseEvent): void {
-    if (!reader.value || desktopNavigation.value || !isPrimaryClick(event)) {
+    if (!reader.value || desktopNavigation.value || !isPrimaryClick(event) || event.defaultPrevented) {
       return;
     }
     if (event.target instanceof Element && !event.target.closest("a, button, input, [role='alert']")) {
@@ -262,7 +275,7 @@ function useReaderScroll(
 
 function useReaderBuffer({ navigation, viewActive }: ReaderOptions) {
   const images = createReaderImages(navigation, viewActive);
-  return { ...images, ...createReaderPreload(navigation, images.readerFrames) };
+  return { ...images, ...useReaderPreviews(navigation), ...createReaderPreload(navigation, images.readerFrames) };
 }
 
 function createReaderImages(navigation: Navigation, viewActive: ReaderOptions["viewActive"]) {
@@ -399,6 +412,35 @@ export function useReader(options: ReaderOptions) {
   const scroll = useReaderScroll(options, controls);
   const buffer = useReaderBuffer(options);
   const preloads = useReaderPreloadDirection(navigation, controls, buffer);
+  const playback = useReaderPlayback(
+    navigation,
+    buffer.readerFrames,
+    buffer.sizes,
+    app,
+    options.viewActive,
+    controls.clearReaderPreview,
+  );
+  watch(controls.readerProgressDragging, (dragging) => {
+    if (dragging) {
+      playback.playing.value = false;
+    }
+  });
+  const prefs = usePreferencesStore();
+  const retried = new Set<string>();
+  watch(navigation.readerRevision, () => retried.clear(), { flush: "sync" });
+  watch(
+    () => playback.visibleFrames.value.filter((frame) => buffer.brokenImages.has(frame.href)),
+    (frames) => {
+      for (const frame of frames) {
+        if (frame.reloadHref && prefs.options.retry && !retried.has(frame.href) && !frame.recovering) {
+          retried.add(frame.href);
+          void buffer.retryImage(frame);
+        } else if (!buffer.retryingImages.has(frame.href)) {
+          playback.playing.value = false;
+        }
+      }
+    },
+  );
   onMounted(async () => {
     await nextTick();
     if (document.activeElement === document.body) {
@@ -406,5 +448,5 @@ export function useReader(options: ReaderOptions) {
     }
   });
 
-  return { ...controls, ...scroll, ...buffer, ...preloads };
+  return { ...controls, ...scroll, ...buffer, ...preloads, ...playback };
 }

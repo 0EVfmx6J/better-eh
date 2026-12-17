@@ -80,6 +80,10 @@ export type { SearchCompletionRange } from "./types/search-query";
  */
 export type { SearchHistoryEntry, SearchHistoryRepository } from "./types/search-history";
 /**
+ * 公开常用搜索组合和存储接口。
+ */
+export type { SavedSearch, SavedSearchRepository } from "./types/saved-searches";
+/**
  * 公开应用使用的存储接口。
  */
 export type { Storage } from "./types/storage";
@@ -106,7 +110,15 @@ export type * from "./types/sync-crypto";
 /**
  * 公开站点适配器、通用页面和站内导航所用的类型。
  */
-export type { PageCacheGroup, PageLinks, SiteAdapter, SiteDocument, SiteNavigationItem, SitePage } from "./types/site";
+export type {
+  PageCacheGroup,
+  PageLinks,
+  SearchFilters,
+  SiteAdapter,
+  SiteDocument,
+  SiteNavigationItem,
+  SitePage,
+} from "./types/site";
 /**
  * 公开标签补全所用的上下文、候选项和词库接口。
  */

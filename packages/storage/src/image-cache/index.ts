@@ -5,6 +5,7 @@ import { createCacheWrites } from "../cache-writes";
 import { createLocalImageCache } from "./local";
 import { downloadImage } from "./origin";
 import { shareGalleryImageLoads } from "./share-gallery-image-loads";
+import { shareReaderImages } from "./share-reader-images";
 import { createImageSync } from "./sync";
 
 type ImageResource = Parameters<ReturnType<typeof createImageSync>["read"]>[0];
@@ -135,7 +136,7 @@ export function createImageCacheLoaders(
     return cached ? { key, image: cached } : download({ image: source.href }, key, signal, resource);
   };
   return {
-    loadReaderImage,
+    loadReaderImage: shareReaderImages(loadReaderImage),
     loadGalleryImage: shareGalleryImageLoads(loadGalleryImage),
     readerResource,
     galleryResource,

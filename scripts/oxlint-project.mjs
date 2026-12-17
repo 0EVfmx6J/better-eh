@@ -98,23 +98,41 @@ function checkFunctionLines(context) {
   };
 }
 
+function leadingComment(sourceCode, node) {
+  const comment = sourceCode.getCommentsBefore(node).at(-1);
+  if (!comment || node.loc.start.line - comment.loc.end.line > 1) {
+    return;
+  }
+  if (comment.type === "Line" && sourceCode.getTokenBefore(comment)?.loc.end.line === comment.loc.start.line) {
+    return;
+  }
+  return comment;
+}
+
+function isJsdoc(comment) {
+  return comment.type === "Block" && comment.value.startsWith("*");
+}
+
 function checkExportComments(context) {
-  const { sourceCode } = context;
-  function check(node, description) {
-    const comment = sourceCode.getCommentsBefore(node).at(-1);
-    const follows = comment && node.loc.start.line - comment.loc.end.line <= 1;
-    const allowed = comment && (comment.type === "Line" || comment.value.startsWith("*"));
-    if (!follows || !allowed || !/\p{Script=Han}/u.test(comment.value)) {
+  function check(node, description, requireJsdoc) {
+    const comment = leadingComment(context.sourceCode, node);
+    if (!comment || !/\p{Script=Han}/u.test(comment.value)) {
       context.report({ node, message: `请用中文说明${description}。` });
+    } else if (!isJsdoc(comment) && (requireJsdoc || comment.type !== "Line")) {
+      context.report({ loc: comment.loc, message: `请用多行 JSDoc 说明${description}。` });
     }
   }
 
   function checkExport(node) {
-    check(node, "这个导出的用途");
+    const typeExport =
+      node.exportKind === "type" ||
+      isTypeDeclaration(node.declaration) ||
+      node.specifiers?.some((specifier) => specifier.exportKind === "type");
+    check(node, "这个导出的用途", typeExport);
   }
 
   function checkField(node) {
-    check(node, "这个类型字段的用途");
+    check(node, "这个类型字段的用途", true);
   }
 
   return {
@@ -123,7 +141,51 @@ function checkExportComments(context) {
     ExportAllDeclaration: checkExport,
     TSPropertySignature: checkField,
     TSMethodSignature: checkField,
+    TSIndexSignature: checkField,
   };
+}
+
+function checkDeclarationComments(context) {
+  function check(node) {
+    if (node.parent.type === "ExportNamedDeclaration" || node.parent.type === "ExportDefaultDeclaration") {
+      return;
+    }
+    const comment = leadingComment(context.sourceCode, node);
+    if (!comment || isJsdoc(comment) || /^\s*(?:@ts-|(?:oxlint|eslint|oxfmt)-|#(?:end)?region\b)/.test(comment.value)) {
+      return;
+    }
+    context.report({ loc: comment.loc, message: "内部声明可以省略注释，已有说明请使用多行 JSDoc。" });
+  }
+
+  return {
+    TSInterfaceDeclaration: check,
+    TSTypeAliasDeclaration: check,
+    TSEnumDeclaration: check,
+    TSDeclareFunction: check,
+    FunctionDeclaration: check,
+    ClassDeclaration: check,
+    MethodDefinition: check,
+    PropertyDefinition: check,
+    VariableDeclaration(node) {
+      if (
+        node.parent.type === "Program" ||
+        node.declarations.some(
+          ({ init }) => init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression",
+        )
+      ) {
+        check(node);
+      }
+    },
+    Property(node) {
+      if (node.method) {
+        check(node);
+      }
+    },
+  };
+}
+
+function isTypeDeclaration(node) {
+  return node?.type === "TSInterfaceDeclaration" || node?.type === "TSTypeAliasDeclaration";
 }
 
 function checkExportTypeLocation(context) {
@@ -137,10 +199,6 @@ function checkExportTypeLocation(context) {
   const typePath = ui ? /^[^/]+\/types\/[^/]+\.ts$/ : /^types\/[^/]+\.ts$/;
   if (typePath.test(sourcePath)) {
     return {};
-  }
-
-  function isTypeDeclaration(node) {
-    return node?.type === "TSInterfaceDeclaration" || node?.type === "TSTypeAliasDeclaration";
   }
 
   function check(node, localTypes) {
@@ -243,7 +301,7 @@ function checkFunctionDoc(context) {
   }
 
   function check(node, params, description) {
-    const comment = context.sourceCode.getCommentsBefore(node).at(-1);
+    const comment = leadingComment(context.sourceCode, node);
     const lines = comment?.value.split(/\r?\n/) ?? [];
     const names = lines.flatMap((line) => {
       const tag = /^\s*\*\s+@param\s+(\w+)\s+(.+)$/.exec(line);
@@ -347,12 +405,18 @@ function checkMultilineJsdoc(context) {
   return {
     Program() {
       for (const comment of context.sourceCode.getAllComments()) {
-        if (comment.type !== "Block" || !comment.value.startsWith("*")) {
+        if (!isJsdoc(comment)) {
           continue;
         }
         const lines = comment.value.split(/\r?\n/);
-        if (lines.length < 3 || lines[0].trim() !== "*" || lines.at(-1).trim()) {
-          context.report({ loc: comment.loc, message: "JSDoc 的开头、正文和结尾需要分行书写。" });
+        const body = lines.slice(1, -1);
+        if (
+          lines[0].trim() !== "*" ||
+          lines.at(-1).trim() ||
+          !body.some((line) => /^\s*\*\s+\S/.test(line)) ||
+          body.some((line) => !/^\s*\*(?:\s|$)/.test(line))
+        ) {
+          context.report({ loc: comment.loc, message: "多行 JSDoc 的 /** 和 */ 各占一行，正文每行用 * 开头。" });
         }
       }
     },
@@ -369,6 +433,32 @@ function checkStringQuotes(context) {
   };
 }
 
+function isImport(node) {
+  return node.type === "ImportDeclaration" || node.type === "TSImportEqualsDeclaration";
+}
+
+function checkImportSpacing(context) {
+  return {
+    Program({ body }) {
+      for (const [index, statement] of body.entries()) {
+        const next = body[index + 1];
+        if (!isImport(statement) || !next || isImport(next)) {
+          continue;
+        }
+        let last = statement;
+        let token = context.sourceCode.getTokenAfter(last, { includeComments: true });
+        while (token?.loc.start.line === last.loc.end.line && (token.type === "Line" || token.type === "Block")) {
+          last = token;
+          token = context.sourceCode.getTokenAfter(last, { includeComments: true });
+        }
+        if (token && token.loc.start.line !== last.loc.end.line + 2) {
+          context.report({ node: statement, message: "最后一条 import 与后面的代码或注释之间需要留一个空行。" });
+        }
+      }
+    },
+  };
+}
+
 function checkFileLines(context) {
   return {
     Program(node) {
@@ -379,7 +469,7 @@ function checkFileLines(context) {
       }
       const code = linesWithCode(context.sourceCode);
       for (const statement of node.body) {
-        if (statement.type === "ImportDeclaration" || statement.type === "TSImportEqualsDeclaration") {
+        if (isImport(statement)) {
           code.fill(false, statement.loc.start.line - 1, statement.loc.end.line);
         }
       }
@@ -403,6 +493,8 @@ export default {
     "control-block-lines": { create: checkControlBlocks },
     "function-lines": { create: checkFunctionLines },
     "export-comments": { create: checkExportComments },
+    "declaration-comments": { create: checkDeclarationComments },
+    "import-spacing": { create: checkImportSpacing },
     "export-type-location": { create: checkExportTypeLocation },
     "composable-exports": { create: checkComposableExports },
     "function-doc": { create: checkFunctionDoc },

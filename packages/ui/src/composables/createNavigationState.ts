@@ -6,7 +6,7 @@ import { readNavigationState } from "../utils/navigation-history";
 import { firstReaderIndex, queuedReaderPage } from "../utils/reader-frames";
 import type { GalleryScrollAnchor } from "../utils/types/gallery-scroll";
 import type { Page, QueuePosition } from "../utils/types/navigation-history";
-import type { ReaderSection } from "../utils/types/reader-frames";
+import type { ReaderHistoryAnchor, ReaderSection } from "../utils/types/reader-frames";
 import type { NavigationMode } from "./types/navigation";
 
 /**
@@ -59,6 +59,7 @@ export function createNavigationState(adapter: SiteAdapter, initialPage: Initial
     seekingReader: ref(false),
     restoringReader: ref(false),
     savingTags: ref(false),
+    galleryTarget: shallowRef<Pick<ReaderHistoryAnchor, "href" | "index">>(),
     galleryRestoration: shallowRef<GalleryScrollAnchor>(),
   };
   return { route, reader: createReaderState(page, initialPage, initialUrl, initialQueue), localPage };
@@ -92,7 +93,10 @@ function createReaderState(
   return {
     readerIndex: ref(initialPage.kind === "reader" ? initialPage.index : 0),
     readerRevision: ref(0),
-    readerPages: shallowRef<InstanceType<typeof ReaderPages> | null>(null),
+    readerPages: shallowRef<Pick<
+      InstanceType<typeof ReaderPages>,
+      "scrollToPage" | "captureHistoryAnchor" | "restoreHistoryAnchor"
+    > | null>(null),
     readingQueue,
     readerChapter,
     tailChapter,

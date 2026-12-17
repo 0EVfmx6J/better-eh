@@ -1,8 +1,16 @@
 <script setup lang="ts">
+import { Check, Search, SlidersHorizontal, Tag, Upload, X } from "@lucide/vue";
 import { onClickOutside, useEventListener, useResizeObserver } from "@vueuse/core";
-import { computed, onMounted, toRef, useTemplateRef } from "vue";
+import { computed, onMounted, toRef, useTemplateRef, shallowRef, onScopeDispose } from "vue";
+import type { TagChange } from "@better-eh/core";
+import type { useNavigation } from "../composables/useNavigation";
+import { useMessageStore } from "../stores/message";
+import { searchSigns } from "../utils/search-terms";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
+import Message from "./base/Message.vue";
+import Select from "./base/Select.vue";
+import TagEditor from "./TagEditor.vue";
 
 const props = defineProps<{
   /**
@@ -18,15 +26,35 @@ const props = defineProps<{
    */
   href: string;
   /**
-   * 这个标签是否已经在当前搜索条件里。
+   * 搜索框中与当前标签匹配的完整条件，含包含、排除或可选标记。
    */
-  inSearch: boolean;
+  inSearch?: string;
+  /**
+   * 搜索表达式。
+   */
+  term: string;
+  /**
+   * 站点支持可选标签。
+   */
+  optional: boolean;
+  /**
+   * 原站标签标识。
+   */
+  tagKey?: string;
+  /**
+   * 我的标签入口。
+   */
+  tagsHref?: string;
+  /**
+   * 获取当前分组及其保存操作。
+   */
+  loadTagGroup: ReturnType<typeof useNavigation>["loadTagGroup"];
 }>();
 const emit = defineEmits<{
   /**
    * 用户要求切换当前控件对应的状态。
    */
-  toggle: [];
+  toggle: [sign: string];
   /**
    * 根据输入生成站点的搜索结果地址。
    */
@@ -36,14 +64,66 @@ const emit = defineEmits<{
    */
   dismiss: [restoreFocus: boolean];
 }>();
+const uploader = computed(() => /^uploader:/i.test(props.term));
+const selectedSign = computed(() => props.inSearch?.match(/^[-~]?/)?.[0]);
+const editor = shallowRef(false);
+const loaded = shallowRef<Awaited<ReturnType<typeof props.loadTagGroup>>>();
+const error = shallowRef("");
+const busy = shallowRef(false);
+const messages = useMessageStore();
+const existing = computed(() =>
+  loaded.value?.group.tags.find((item) => item.name.toLowerCase() === props.tagKey?.toLowerCase()),
+);
+const writable = computed(() => (existing.value ? loaded.value?.group.canEdit : loaded.value?.group.canAdd));
+let request: AbortController | undefined;
+onScopeDispose(() => request?.abort());
+async function manage(href: string) {
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  editor.value = true;
+  error.value = "";
+  loaded.value = undefined;
+  try {
+    const group = await props.loadTagGroup(href, controller.signal);
+    if (!controller.signal.aborted) {
+      loaded.value = group;
+    }
+  } catch {
+    if (!controller.signal.aborted) {
+      error.value = "无法加载我的标签，请检查登录状态。";
+    }
+  }
+}
+async function save(change: TagChange) {
+  if (!loaded.value || busy.value) {
+    return;
+  }
+  busy.value = true;
+  error.value = "";
+  try {
+    await loaded.value.save(change);
+    messages.success("标签偏好已保存");
+    emit("dismiss", true);
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : "保存失败，请重试。";
+  } finally {
+    busy.value = false;
+  }
+}
 const dialog = useTemplateRef("dialog");
 const panel = computed(() => dialog.value?.element);
-const toggleButton = useTemplateRef("toggleButton");
+function selectGroup(id: string) {
+  const href = loaded.value?.group.groups.find((group) => group.id === id)?.href;
+  if (href) {
+    void manage(href);
+  }
+}
 
-function place(): boolean {
+function place(): void {
   const popup = panel.value;
   if (!popup) {
-    return false;
+    return;
   }
   const anchor = props.anchor.getBoundingClientRect();
   const header = props.anchor.closest(".eh-app")?.querySelector(".masthead");
@@ -53,32 +133,30 @@ function place(): boolean {
   const topEdge = Math.max(gutter, header?.getBoundingClientRect().bottom ?? 0);
   const bottomEdge = window.innerHeight - gutter;
   if (!props.anchor.isConnected || anchor.bottom <= topEdge || anchor.top >= bottomEdge) {
-    emit("dismiss", false);
-    return false;
+    if (!editor.value) {
+      emit("dismiss", false);
+    }
+    return;
   }
   const below = anchor.bottom + gap;
-  const above = anchor.top - gap - height;
-  const top = below + height <= bottomEdge ? below : above;
+  const spaceBelow = bottomEdge - below;
+  const spaceAbove = anchor.top - gap - topEdge;
+  const top = height <= spaceBelow || spaceBelow >= spaceAbove ? below : anchor.top - gap - height;
   popup.style.left = Math.max(gutter, Math.min(anchor.left, window.innerWidth - width - gutter)) + "px";
   popup.style.top = Math.max(topEdge, Math.min(top, bottomEdge - height)) + "px";
-  return true;
 }
 
 function onFocusout(event: FocusEvent): void {
-  if (event.relatedTarget instanceof Node && !panel.value?.contains(event.relatedTarget)) {
+  if (!editor.value && event.relatedTarget instanceof Node && !panel.value?.contains(event.relatedTarget)) {
     emit("dismiss", false);
   }
 }
 
-onMounted(() => {
-  if (place()) {
-    toggleButton.value?.focus({ preventScroll: true });
-  }
-});
-onClickOutside(panel, () => emit("dismiss", false), { ignore: [toRef(props, "anchor")] });
+onMounted(place);
+onClickOutside(panel, () => !editor.value && emit("dismiss", false), { ignore: [toRef(props, "anchor")] });
 useEventListener(() => props.anchor.closest(".eh-app"), "scroll", place, { passive: true });
 useEventListener(window, "resize", place);
-useResizeObserver(panel, place);
+useResizeObserver(() => [props.anchor, panel.value], place);
 </script>
 
 <template>
@@ -91,16 +169,99 @@ useResizeObserver(panel, place);
     @dismiss="emit('dismiss', true)"
     @focusout="onFocusout"
   >
-    <p id="gallery-tag-search-label">{{ label }}</p>
-    <div class="tag-search-popover-actions flex flex-wrap gap-2" @mousedown.prevent>
+    <div class="tag-actions" @mousedown.prevent>
+      <div class="tag-actions-heading">
+        <component :is="uploader ? Upload : Tag" :size="17" aria-hidden="true" />
+        <h2
+          id="gallery-tag-search-label"
+          tabindex="-1"
+          autofocus
+          class="min-w-0 flex-1 text-[16px] font-[650] wrap-anywhere"
+        >
+          {{ label }}
+        </h2>
+        <Button
+          v-if="tagKey && tagsHref"
+          appearance="plain"
+          :icon="SlidersHorizontal"
+          :icon-size="15"
+          aria-haspopup="dialog"
+          @click="manage(tagsHref)"
+          text="管理标签"
+        />
+      </div>
       <Button
-        ref="toggleButton"
-        :class="{ 'tag-search-add': !inSearch }"
-        :variant="inSearch ? 'danger-subtle' : 'secondary'"
-        @click="emit('toggle')"
-        :text="inSearch ? '从搜索框移除' : '添加到搜索框'"
+        class="tag-direct-search"
+        variant="primary"
+        :icon="Search"
+        :icon-size="17"
+        :href="href"
+        @click="emit('search', $event)"
+        :text="uploader ? '查看该用户上传的画廊' : '立即搜索此标签'"
       />
-      <Button variant="primary" :href="href" @click="emit('search', $event)" text="直接搜索" />
+      <div class="tag-actions-heading">
+        <h3 id="tag-search-conditions" class="flex-1 font-semibold">{{ inSearch ? "已加入搜索框" : "加入搜索框" }}</h3>
+        <Button
+          v-if="inSearch"
+          appearance="plain"
+          :icon="X"
+          :icon-size="15"
+          label="从搜索框移除"
+          text="移除"
+          @click="emit('toggle', 'remove')"
+        />
+      </div>
+      <div class="tag-conditions" role="group" aria-labelledby="tag-search-conditions">
+        <Button
+          v-for="item in searchSigns(term, optional)"
+          :key="item.label"
+          class="tag-condition"
+          appearance="plain"
+          :label="item.label"
+          :aria-describedby="'tag-hint-' + item.label"
+          :aria-pressed="selectedSign === item.sign"
+          @click="emit('toggle', item.sign)"
+        >
+          <span class="tag-condition-sign" aria-hidden="true">{{ item.sign === "-" ? "−" : item.sign || "+" }}</span>
+          <span class="font-semibold">{{ item.label }}</span>
+          <span :id="'tag-hint-' + item.label" class="text-[14px] text-muted">{{ item.hint }}</span>
+          <Check v-if="selectedSign === item.sign" :size="17" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  </Dialog>
+  <Dialog
+    v-if="editor && tagKey && tagsHref"
+    class="confirmation-dialog"
+    :busy="busy"
+    aria-label="管理标签"
+    @dismiss="editor = false"
+  >
+    <div class="tag-preferences confirmation-content">
+      <h2 class="wrap-anywhere">{{ tagKey }}</h2>
+      <Select
+        v-if="loaded?.group.groups.length"
+        aria-label="标签组"
+        :disabled="busy"
+        :model-value="loaded.group.activeGroup"
+        @update:model-value="selectGroup"
+      >
+        <option v-for="group in loaded.group.groups" :key="group.id" :value="group.id">{{ group.label }}</option>
+      </Select>
+      <TagEditor
+        v-if="loaded && writable"
+        :tag="existing"
+        :initial-name="tagKey"
+        :default-color="loaded.group.defaultColor"
+        :saving="busy"
+        :error="error"
+        @save="save"
+        @cancel="editor = false"
+      />
+      <template v-else>
+        <Message :text="error || (loaded ? '当前分组无法编辑，请检查原站权限。' : '正在读取我的标签…')" />
+        <Button v-if="error" text="重试" @click="manage(tagsHref)" /><Button text="关闭" @click="editor = false" />
+      </template>
     </div>
   </Dialog>
 </template>

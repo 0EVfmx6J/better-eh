@@ -1,3 +1,5 @@
+import type { SearchFilters } from "@better-eh/core";
+
 /**
  * 匹配画廊详情路径并提取画廊编号。
  */
@@ -39,17 +41,69 @@ export function galleryThumbnailPageUrl(gallery: URL, batch: number): string {
   return url.href;
 }
 
+const textFilters = { rating: "f_srdd", min: "f_spf", max: "f_spt", date: "seek" } as const;
+const flags = {
+  torrent: "f_sto",
+  title: "f_sname",
+  tags: "f_stags",
+  description: "f_sdesc",
+  language: "f_sfl",
+  uploader: "f_sfu",
+  excluded: "f_sft",
+} as const;
+const textKeys = Object.keys(textFilters) as (keyof typeof textFilters)[];
+const flagKeys = Object.keys(flags) as (keyof typeof flags)[];
+
+/**
+ * 从 EH 链接恢复显式筛选条件。
+ *
+ * @param url 站点列表地址。
+ * @return 链接携带的筛选项，缺省时沿用本机偏好。
+ */
+export function searchFilters(url: URL): SearchFilters | undefined {
+  const params = url.searchParams;
+  if (![...Object.values(textFilters), ...Object.values(flags)].some((key) => params.has(key))) {
+    return;
+  }
+  const filters: SearchFilters = {};
+  for (const key of textKeys) {
+    filters[key] = params.get(textFilters[key]) ?? "";
+  }
+  for (const key of flagKeys) {
+    filters[key] = params.get(flags[key]) === "on";
+  }
+  return filters;
+}
+
 /**
  * 按站点查询语法生成搜索结果地址。
  *
  * @param base 当前站点的页面地址。
  * @param query 要附到搜索地址上的查询文本。
+ * @param filters 搜索面板提供的筛选项。
  * @return 当前站点上可以直接打开的搜索地址。
  */
-export function searchUrl(base: URL, query: string): string {
+export function searchUrl(base: URL, query: string, filters?: SearchFilters): string {
   const target = new URL("/", base);
   if (query) {
     target.searchParams.set("f_search", query);
+  }
+  if (filters) {
+    for (const key of textKeys) {
+      const value = filters[key];
+      if (value) {
+        target.searchParams.set(textFilters[key], String(value));
+      }
+    }
+    for (const key of flagKeys) {
+      if (filters[key]) {
+        target.searchParams.set(flags[key], "on");
+      }
+    }
+    if (base.pathname === "/" && base.searchParams.has("f_cats")) {
+      target.searchParams.set("f_cats", base.searchParams.get("f_cats") ?? "");
+    }
+    return target.href;
   }
   for (const key of defaultFilterParams) {
     if (base.searchParams.get(key) === "on") {

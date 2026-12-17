@@ -9,17 +9,20 @@ import type { SiteAdapter, TagDirectory } from "@better-eh/core";
  */
 export const useTagDirectoryStore = defineStore("tag-directory", () => {
   const directory = shallowRef<TagDirectory>();
+  const fallback = shallowRef<TagDirectory>();
+  const suggestionsDirectory = computed(() => directory.value ?? fallback.value);
   const loading = shallowRef(false);
   const failed = shallowRef(false);
   let pending: Promise<void> | undefined;
 
-  async function load(adapter: Pick<SiteAdapter, "loadTagDirectory">): Promise<void> {
+  async function load(adapter: Pick<SiteAdapter, "loadTagDirectory" | "starterTags">): Promise<void> {
     if (!adapter.loadTagDirectory || directory.value) {
       return;
     }
     if (pending) {
       return pending;
     }
+    fallback.value = adapter.starterTags;
     loading.value = true;
     failed.value = false;
     pending = adapter
@@ -37,7 +40,7 @@ export const useTagDirectoryStore = defineStore("tag-directory", () => {
     return pending;
   }
 
-  async function prepareCompletion(adapter: Pick<SiteAdapter, "loadTagDirectory">): Promise<void> {
+  async function prepareCompletion(adapter: Pick<SiteAdapter, "loadTagDirectory" | "starterTags">): Promise<void> {
     await load(adapter);
     const current = directory.value;
     const prepared = await current?.prepareCompletion?.().catch(() => undefined);
@@ -48,5 +51,5 @@ export const useTagDirectoryStore = defineStore("tag-directory", () => {
 
   const translate = computed(() => directory.value?.translate);
 
-  return { directory, loading, failed, load, prepareCompletion, translate };
+  return { directory, suggestionsDirectory, loading, failed, load, prepareCompletion, translate };
 });

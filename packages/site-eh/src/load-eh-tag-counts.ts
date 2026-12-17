@@ -4,7 +4,9 @@ import { ehTagCountUrl } from "./metadata";
 const maxCompressedBytes = 4 * 1024 * 1024;
 const maxUncompressedBytes = 16 * 1024 * 1024;
 
-// 优先流式解压，避免首次输入时在主线程一次性展开整张频次表。
+/**
+ * 优先流式解压，避免首次输入时在主线程一次性展开整张频次表。
+ */
 async function decompress(buffer: ArrayBuffer, size: number) {
   const bytes = new Uint8Array(size);
   if (typeof DecompressionStream === "undefined") {

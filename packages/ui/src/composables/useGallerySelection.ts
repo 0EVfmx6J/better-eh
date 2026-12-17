@@ -10,11 +10,17 @@ import type { ReadingGallery } from "@better-eh/core";
  */
 export function useGallerySelection<Item extends ReadingGallery>(
   props: {
-    // 当前目录或阅读库条目。
+    /**
+     * 当前目录或阅读库条目。
+     */
     items: readonly Item[];
-    // 推荐画廊同样参与全选。
+    /**
+     * 推荐画廊同样参与全选。
+     */
     featured?: {
-      // 与主列表按地址去重的条目。
+      /**
+       * 与主列表按地址去重的条目。
+       */
       items: readonly Item[];
     };
   },

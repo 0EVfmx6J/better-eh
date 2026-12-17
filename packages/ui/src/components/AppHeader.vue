@@ -191,7 +191,7 @@ defineExpose({
         appearance="plain"
         v-if="!compactSearch || (!isReader && !back)"
         ref="searchToggle"
-        class="search-form flex min-h-11 w-full items-center gap-2.5 rounded-xl text-left"
+        class="search-form flex min-h-[44px] w-full items-center gap-[10px] rounded-[12px] text-left"
         label="搜索画廊或标签"
         aria-haspopup="dialog"
         :aria-controls="searchOpen ? 'better-eh-gallery-search' : undefined"

@@ -23,7 +23,17 @@ const props = defineProps<{
    */
   searchPanel: Pick<
     ReturnType<typeof useGallerySearch>,
-    "search" | "searchOpen" | "openSearch" | "closeSearch" | "loadTags" | "submitSearch"
+    | "search"
+    | "conditions"
+    | "appliedQuery"
+    | "searchOpen"
+    | "openSearch"
+    | "closeSearch"
+    | "loadTags"
+    | "submitSearch"
+    | "filters"
+    | "initialFilters"
+    | "optional"
   >;
   /**
    * 当前站点可选的远程标签补全方法。
@@ -84,7 +94,8 @@ const emit = defineEmits<{
    */
   toggleBookmark: [event: MouseEvent];
 }>();
-const { search, searchOpen, openSearch, closeSearch, loadTags, submitSearch } = props.searchPanel;
+const { search, conditions, appliedQuery, searchOpen, openSearch, closeSearch, loadTags, submitSearch } =
+  props.searchPanel;
 const { home, nativeHref, navigationItems, activeUrl, back, goBack, refreshPage } = props.routing;
 const header = useTemplateRef("header");
 const menuOpen = shallowRef(false);
@@ -164,7 +175,10 @@ defineExpose({
   >
     <GallerySearchPanel
       v-if="searchOpen"
-      :query="search"
+      v-model:conditions="conditions"
+      :has-applied-query="Boolean(appliedQuery)"
+      :optional="searchPanel.optional"
+      :filters="searchPanel.filters ? searchPanel.initialFilters() : undefined"
       :desktop="!compactSearch"
       :complete-tags="completeTags"
       @close="closeSearch"

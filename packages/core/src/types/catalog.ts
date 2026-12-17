@@ -24,6 +24,10 @@ export interface Category {
  */
 export interface CatalogPage extends PageLinks {
   /**
+   * 站点关注的画廊列表。
+   */
+  watched?: boolean;
+  /**
    * 区分页面类型或要执行的操作。
    */
   kind: "catalog";

@@ -1,6 +1,7 @@
 import { storeToRefs } from "pinia";
 import { shallowRef, watch, type Ref } from "vue";
 import type { CompleteTags, TagCompletion, TagDirectory } from "@better-eh/core";
+import { useSearchOptionsStore } from "../stores/search-options";
 import { useTagDirectoryStore } from "../stores/tag-directory";
 
 /**
@@ -18,7 +19,8 @@ export function useTagSuggestions(
   enabled: Readonly<Ref<boolean>>,
   completeTags: () => CompleteTags | undefined,
 ) {
-  const { directory, loading, failed } = storeToRefs(useTagDirectoryStore());
+  const { suggestionsDirectory: directory, loading, failed } = storeToRefs(useTagDirectoryStore());
+  const searchOptions = useSearchOptionsStore();
   const suggestions = shallowRef<TagCompletion[]>([]);
   const pending = shallowRef(false);
 
@@ -44,7 +46,7 @@ export function useTagSuggestions(
         clearTimeout(timer);
         lookup = undefined;
         const local = tags.complete(text, position);
-        suggestions.value = local;
+        suggestions.value = searchOptions.rank(text, position, local);
         if (local.length || !remote) {
           pending.value = false;
           return;
@@ -61,7 +63,7 @@ export function useTagSuggestions(
         try {
           const options = await complete(text, position, request.signal);
           if (!request.signal.aborted) {
-            suggestions.value = options.map((option) => ({
+            suggestions.value = searchOptions.rank(text, position, options).map((option) => ({
               ...option,
               label: dictionary.translate(option.key) ?? option.label,
             }));

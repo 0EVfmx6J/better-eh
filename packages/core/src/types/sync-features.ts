@@ -7,6 +7,10 @@ export interface SyncFeatures {
    */
   searchHistory: boolean;
   /**
+   * 同步常用搜索的名称、条件和排列顺序。
+   */
+  savedSearches: boolean;
+  /**
    * 同步浏览历史。
    */
   readingHistory: boolean;

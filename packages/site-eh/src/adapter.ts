@@ -3,9 +3,16 @@ import { parseCatalog } from "./catalog";
 import { parseGallery } from "./gallery";
 import { ehNavigation, ehPageCacheGroup, isNativePage } from "./navigation";
 import { parseReader } from "./reader";
-import { loadTagDirectory } from "./tag-directory";
+import { loadTagDirectory, starterTags } from "./tag-directory";
 import { parseTags } from "./tags";
-import { canonicalGalleryUrl, galleryPath, galleryThumbnailPageUrl, readerPath, searchUrl } from "./urls";
+import {
+  canonicalGalleryUrl,
+  galleryPath,
+  galleryThumbnailPageUrl,
+  readerPath,
+  searchFilters,
+  searchUrl,
+} from "./urls";
 
 /**
  * 把 E-Hentai 和 ExHentai 的页面转换成 Better EH 使用的结构。
@@ -18,7 +25,10 @@ export const ehAdapter: SiteAdapter = {
   galleryThumbnailPageUrl,
   navigation: ehNavigation,
   loadTagDirectory,
+  starterTags,
   search: searchUrl,
+  searchFilters,
+  optionalTags: true,
   uploaderSearch(url, uploader) {
     if (/"/.test(uploader)) {
       return undefined;

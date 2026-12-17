@@ -149,7 +149,7 @@ export function createReadingLibrary(
       listeners.add(onChange);
       const offLocal = local.subscribe(onChange);
       const offSync = syncLibrary?.subscribe((changes) => {
-        if (changes.some(({ collection }) => collection !== "search")) {
+        if (changes.some(({ collection }) => collection !== "search" && collection !== "saved-searches")) {
           onChange();
         }
       });

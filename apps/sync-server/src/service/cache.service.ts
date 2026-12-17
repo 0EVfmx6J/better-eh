@@ -15,15 +15,25 @@ import { bookInventory } from "./book-inventory.ts";
 import { cacheFileKey, imageCachePath, pageCachePath } from "./cache-path.ts";
 
 interface CacheEntry {
-  // 缓存根目录内的相对文件名。
+  /**
+   * 缓存根目录内的相对文件名。
+   */
   name: string;
-  // 已保存的图片字节数。
+  /**
+   * 已保存的图片字节数。
+   */
   size: number;
-  // 文件的写入时间，替换时保留淘汰顺序。
+  /**
+   * 文件的写入时间，替换时保留淘汰顺序。
+   */
   writtenAt: number;
-  // 上次核对通过的磁盘文件状态，文件改变后重新读取并计算摘要。
+  /**
+   * 上次核对通过的磁盘文件状态，文件改变后重新读取并计算摘要。
+   */
   verifiedAt?: number;
-  // 阅读页校验通过后只保存总页数，后续汇总无需重复解析正文快照。
+  /**
+   * 阅读页校验通过后只保存总页数，后续汇总无需重复解析正文快照。
+   */
   readerTotal?: number;
 }
 
@@ -73,7 +83,9 @@ export class CacheService implements OnModuleInit {
   private readonly entries = new Map<string, CacheEntry>();
   private totalBytes = 0;
   private lastWrite = 0;
-  // 分批核对时，写入或淘汰会使已经核对的结果失效。
+  /**
+   * 分批核对时，写入或淘汰会使已经核对的结果失效。
+   */
   private revision = randomUUID();
   private queue = Promise.resolve();
 

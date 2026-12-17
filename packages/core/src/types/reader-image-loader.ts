@@ -27,7 +27,9 @@ interface OriginImage {
  * 可用于显示的正文图片及可选的缓存写入操作。
  */
 interface CachedImageResult {
-  // 图片在内存和本地整本缓存中共用的键。
+  /**
+   * 图片在内存和本地整本缓存中共用的键。
+   */
   key: string;
   /**
    * 下载或从同步缓存读取的图片。
@@ -47,12 +49,14 @@ interface CachedImageResult {
  * @param frame 需要读取的正文帧。
  * @param signal 图片加载的取消信号。
  * @param onOrigin 即将请求原站时调用。
+ * @param priority 根据当前阅读位置动态确定请求顺序。
  * @return 图片数据和显示成功后可调用的回填方法，或回退到原站直连的空值。
  */
 export type ReaderImageLoader = (
   frame: ReaderFrame,
   signal: AbortSignal,
   onOrigin?: () => void,
+  priority?: () => number,
 ) => Promise<CachedImageResult | undefined>;
 
 /**

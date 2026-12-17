@@ -48,7 +48,7 @@
   @apply grid h-[35px] w-[35px] place-items-center rounded-[9px] bg-ink text-surface;
 }
 .search-box {
-  @apply relative min-w-0 rounded-xl bg-panel;
+  @apply relative min-w-0 rounded-[12px] bg-panel;
   padding: 0 5px 0 14px;
 }
 .header-inner > button.search-form {
@@ -115,7 +115,7 @@
   @apply mt-3 list-none;
 }
 .tag-suggestions [role="option"] {
-  @apply grid min-h-12 content-center;
+  @apply grid min-h-[48px] content-center text-[15px];
   padding: 5px 10px;
   @apply cursor-pointer rounded-[7px] wrap-anywhere;
 }
@@ -130,7 +130,7 @@
 }
 .tag-suggestions small,
 .tag-suggestion-status {
-  @apply text-[12px] text-muted;
+  @apply text-[14px] text-muted;
 }
 .tag-suggestion-status {
   @apply flex min-h-[44px] items-center justify-between gap-[8px];
@@ -138,9 +138,6 @@
 }
 .tag-suggestion-status button {
   @apply min-h-[36px];
-}
-.search-condition {
-  @apply border border-line bg-panel px-3 active:bg-line;
 }
 .header-back:active {
   @apply bg-panel;
@@ -232,7 +229,7 @@
     border-inline-end: 1px solid var(--line);
     @apply bg-surface;
   }
-  .site-nav-toggle {
+  .eh-app:not(:has(.paged-reader)) .site-nav-toggle {
     @apply hidden;
   }
 }
@@ -281,7 +278,7 @@
 }
 @media (min-width: 960px) {
   .header-inner > button.search-form {
-    @apply min-h-12 text-[15px];
+    @apply min-h-[48px] text-[15px];
   }
   .reader-header {
     @apply w-full;
@@ -304,7 +301,7 @@
   .is-reader .site-sidebar {
     @apply fixed;
     inset: var(--masthead-height, 71px) auto 0 0;
-    @apply z-9 h-auto w-[216px];
+    @apply z-9 h-auto w-[216px] self-stretch;
   }
 }
 .icon-button.reader-menu-toggle {

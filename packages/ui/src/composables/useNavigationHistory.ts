@@ -19,7 +19,9 @@ export function useNavigationHistory() {
   const scrollPositions = new Map<
     string,
     GalleryScrollPosition & {
-      // 用于读取或恢复此位置的页面地址。
+      /**
+       * 用于读取或恢复此位置的页面地址。
+       */
       url: string;
     }
   >();
@@ -77,7 +79,9 @@ export function useNavigationHistory() {
     entryId = nextId;
   }
 
-  // 滚过章节边界时更新当前地址，后退仍然回到进入阅读器之前的页面。
+  /**
+   * 滚过章节边界时更新当前地址，后退仍然回到进入阅读器之前的页面。
+   */
   function replaceReadingChapter(url: string, readingQueue: QueuePosition): void {
     history.replaceState({ ...readNavigationState(), readingQueue }, "", url);
   }

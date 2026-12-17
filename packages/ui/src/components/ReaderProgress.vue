@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp } from "@lucide/vue";
-import { useEventListener, useTimeoutFn } from "@vueuse/core";
+import { useEventListener, useResizeObserver, useTimeoutFn } from "@vueuse/core";
 import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
 import type { ReadingGallery, Thumbnail } from "@better-eh/core";
 import { useThumbnailBatch } from "../composables/useThumbnailBatch";
@@ -22,6 +22,14 @@ const props = defineProps<{
    * 进度条当前显示的页码，也可能是尚未提交的预览。
    */
   currentPage: number;
+  /**
+   * 双页模式实际显示的页码范围。
+   */
+  pageRange?: string;
+  /**
+   * 从右向左翻页时，起点和缩略图预览都跟随滑块方向。
+   */
+  rtl: boolean;
   /**
    * 用于进度条上限的总页数。
    */
@@ -61,6 +69,10 @@ const emit = defineEmits<{
    */
   retry: [];
   /**
+   * 直接输入页码。
+   */
+  jump: [];
+  /**
    * 用户移动进度条时递交的预览事件。
    */
   preview: [event: Event];
@@ -71,6 +83,15 @@ const emit = defineEmits<{
 }>();
 const chaptersOpen = defineModel<boolean>("chaptersOpen", { required: true });
 const dragging = defineModel<boolean>("dragging", { required: true });
+const dock = useTemplateRef("dock");
+// 缩略图和章节的高度会变化，让加载提示与消息始终避开阅读面板。
+useResizeObserver(dock, ([entry]) => {
+  if (entry) {
+    const viewport = entry.target.closest<HTMLElement>(".eh-app");
+    viewport?.style.setProperty("--reader-overlay-height", entry.contentRect.height + "px");
+  }
+});
+onScopeDispose(() => dock.value?.closest<HTMLElement>(".eh-app")?.style.removeProperty("--reader-overlay-height"));
 const chapterToggle = useTemplateRef("chapterToggle");
 const chapterList = useTemplateRef("chapterList");
 const pointer = shallowRef<number>();
@@ -120,10 +141,18 @@ function stopDrag(): void {
 
 useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => {
   if (event.pointerId === pointer.value) {
+    if (event.type === "pointercancel") {
+      emit("cancelPreview");
+    }
     stopDrag();
   }
 });
-useEventListener(window, "blur", stopDrag);
+useEventListener(window, "blur", () => {
+  if (dragging.value) {
+    emit("cancelPreview");
+    stopDrag();
+  }
+});
 watch(previewPage, (index) => {
   if (index !== undefined) {
     scheduleThumbnail();
@@ -169,7 +198,7 @@ async function selectReaderChapter(chapter: number): Promise<void> {
 </script>
 
 <template>
-  <div id="better-eh-reader-progress" class="reader-progress">
+  <div ref="dock" id="better-eh-reader-progress" class="reader-progress">
     <Message as="div" type="error" v-if="error" class="reader-progress-error">
       <span>{{ error }}</span>
       <Button appearance="compact" @click="emit('retry')" text="重试" />
@@ -206,50 +235,63 @@ async function selectReaderChapter(chapter: number): Promise<void> {
         </li>
       </ol>
     </section>
-    <div class="reader-progress-bar">
-      <div class="relative flex min-w-0 flex-1" :style="{ '--reader-progress-ratio': progress }">
+    <div class="reader-dock">
+      <slot v-if="!chaptersOpen && !dragging" />
+      <div class="reader-progress-bar">
         <div
-          v-if="previewPage !== undefined"
-          class="reader-progress-preview pointer-events-none absolute bottom-[calc(100%+16px)] z-1 w-[108px] overflow-hidden rounded-ui border border-solid border-line bg-surface shadow-lg"
-          aria-hidden="true"
+          class="relative flex min-w-0 flex-1"
+          :style="{ '--reader-progress-ratio': progress }"
+          :dir="rtl ? 'rtl' : 'ltr'"
         >
-          <div class="grid h-[min(132px,28dvh)] place-items-center bg-panel text-muted">
-            <ThumbnailTile v-if="thumbnail" :thumb="thumbnail" fill />
-            <span v-else-if="failedPage === previewPage || thumbnails?.has(previewPage)" class="text-xs"
-              >暂无缩略图</span
-            >
-            <LoadingSpinner v-else :size="20" />
+          <div
+            v-if="previewPage !== undefined"
+            dir="ltr"
+            class="reader-progress-preview pointer-events-none absolute bottom-[calc(100%+16px)] z-1 w-[108px] overflow-hidden rounded-ui border border-solid border-line bg-surface shadow-lg"
+            aria-hidden="true"
+          >
+            <div class="grid h-[min(132px,28dvh)] place-items-center bg-panel text-muted">
+              <ThumbnailTile v-if="thumbnail" :thumb="thumbnail" fill />
+              <span v-else-if="failedPage === previewPage || thumbnails?.has(previewPage)" class="text-[14px]"
+                >暂无缩略图</span
+              >
+              <LoadingSpinner v-else :size="20" />
+            </div>
+            <div class="px-2 py-1 text-center text-[14px] font-semibold tabular-nums">
+              {{ previewPage }} / {{ totalPages }} 页
+            </div>
           </div>
-          <div class="px-2 py-1 text-center text-xs font-semibold tabular-nums">
-            {{ previewPage }} / {{ totalPages }} 页
-          </div>
+          <input
+            type="range"
+            min="1"
+            :max="Math.max(1, totalPages)"
+            :value="currentPage"
+            :disabled="disabled"
+            aria-label="阅读进度"
+            :aria-valuetext="`第 ${currentPage} 页${totalPages ? `，共 ${totalPages} 页` : ''}`"
+            @input="emit('preview', $event)"
+            @pointerdown="startDrag"
+            @pointercancel="emit('cancelPreview')"
+          />
         </div>
-        <input
-          type="range"
-          min="1"
-          :max="Math.max(1, totalPages)"
-          :value="currentPage"
+        <Button
+          appearance="plain"
+          class="reader-count min-h-[44px] shrink-0 text-center font-semibold tabular-nums"
+          :label="'跳到指定页，当前第 ' + currentPage + ' 页'"
           :disabled="disabled"
-          aria-label="阅读进度"
-          :aria-valuetext="`第 ${currentPage} 页${totalPages ? `，共 ${totalPages} 页` : ''}`"
-          @input="emit('preview', $event)"
-          @pointerdown="startDrag"
-          @pointercancel="emit('cancelPreview')"
+          @click="emit('jump')"
+          >{{ pageRange || currentPage }} / {{ totalPages || "—" }} 页</Button
+        >
+        <Button
+          appearance="icon"
+          v-if="chapters"
+          ref="chapterToggle"
+          :label="chaptersOpen ? '收起章节列表' : '展开章节列表'"
+          :aria-expanded="chaptersOpen"
+          aria-controls="better-eh-reader-chapters"
+          @click="toggleChapterList"
+          :icon="chaptersOpen ? ChevronDown : ChevronUp"
         />
       </div>
-      <output class="reader-count min-w-[58px] text-center font-[650] whitespace-nowrap tabular-nums"
-        >{{ currentPage }} / {{ totalPages || "—" }} 页</output
-      >
-      <Button
-        appearance="icon"
-        v-if="chapters"
-        ref="chapterToggle"
-        :label="chaptersOpen ? '收起章节列表' : '展开章节列表'"
-        :aria-expanded="chaptersOpen"
-        aria-controls="better-eh-reader-chapters"
-        @click="toggleChapterList"
-        :icon="chaptersOpen ? ChevronDown : ChevronUp"
-      />
     </div>
   </div>
 </template>

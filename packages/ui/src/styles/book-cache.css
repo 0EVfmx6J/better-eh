@@ -166,7 +166,7 @@
   color: var(--danger-subtle-text);
 }
 .thumbnail-sources button {
-  @apply flex min-h-11 items-center gap-1 rounded-[7px] px-2.5 text-muted;
+  @apply flex min-h-[40px] items-center gap-[5px] rounded-[7px] px-[10px] text-muted;
 }
 .thumbnail-sources button[aria-pressed="true"] {
   @apply text-ink;
@@ -249,8 +249,8 @@ button.thumbnail-caption:is(:hover, :active) {
   }
 }
 @media (max-width: 520px) {
-  .thumbnail-actions .pill,
-  .thumbnail-sources button {
+  .thumbnail-toolbar .thumbnail-actions .pill,
+  .thumbnail-toolbar .thumbnail-sources button {
     @apply gap-1 px-2 text-[12px];
   }
   .thumbnail-toolbar:has(.thumbnail-retry) .thumbnail-actions .pill:not(.thumbnail-retry) svg {

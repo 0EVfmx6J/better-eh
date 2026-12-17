@@ -21,42 +21,72 @@ type Images = ReturnType<typeof createImageCacheLoaders>;
 type ImageSource = Pick<Awaited<ReturnType<Images["galleryResource"]>>, "key" | "resource">;
 
 interface PageResource {
-  // 使用页面缓存的资源类型。
+  /**
+   * 使用页面缓存的资源类型。
+   */
   kind: "page";
-  // 详情或阅读页的站内地址。
+  /**
+   * 详情或阅读页的站内地址。
+   */
   pageHref: string;
 }
 
 interface BookItem {
-  // 同一页重新解析或同一图片替换时覆盖之前的确认。
+  /**
+   * 同一页重新解析或同一图片替换时覆盖之前的确认。
+   */
   key: string;
-  // 进度栏与一份资源对应的逻辑页数。
+  /**
+   * 进度栏与一份资源对应的逻辑页数。
+   */
   counter: keyof BookCounts | "cover";
-  // 拼图按覆盖页数计数。
+  /**
+   * 拼图按覆盖页数计数。
+   */
   count: number;
-  // 仅发送资源定位信息和内容摘要。
+  /**
+   * 仅发送资源定位信息和内容摘要。
+   */
   check: {
-    // 服务器复用已有的页面和图片定位规则。
+    /**
+     * 服务器复用已有的页面和图片定位规则。
+     */
     resource: NonNullable<ImageSource["resource"]> | PageResource;
-    // 主文件摘要。
+    /**
+     * 主文件摘要。
+     */
     digest: string;
-    // 首批缩略图清单的摘要。
+    /**
+     * 首批缩略图清单的摘要。
+     */
     manifest?: string;
   };
-  // 只在需要补传图片时按键取回字节。
+  /**
+   * 只在需要补传图片时按键取回字节。
+   */
   imageKey?: string;
-  // 单独同步图片时需要随校验提交的封面或缩略图归属。
+  /**
+   * 单独同步图片时需要随校验提交的封面或缩略图归属。
+   */
   galleryHref?: string;
-  // 本张图片覆盖的实际缩略图页码。
+  /**
+   * 本张图片覆盖的实际缩略图页码。
+   */
   indexes?: number[];
 }
 
 interface Connection {
-  // 配对服务的同步接口地址。
+  /**
+   * 配对服务的同步接口地址。
+   */
   endpoint: string;
-  // 当前设备的配对材料。
+  /**
+   * 当前设备的配对材料。
+   */
   pairingCode: string;
-  // 按设备设置限定上传和校验范围。
+  /**
+   * 按设备设置限定上传和校验范围。
+   */
   features: SyncFeatures;
 }
 
@@ -107,9 +137,13 @@ async function pageItem(entry: CachedPage, rules: CacheRules): Promise<BookItem>
 }
 
 interface SyncOptions {
-  // 连续浏览时自上次校验起的资源变更。
+  /**
+   * 连续浏览时自上次校验起的资源变更。
+   */
   changes?: Iterable<BookResource>;
-  // 主动选页时只校验指定页及关联的详情和拼图。
+  /**
+   * 主动选页时只校验指定页及关联的详情和拼图。
+   */
   selected?: ReadonlySet<number>;
 }
 

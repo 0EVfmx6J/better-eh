@@ -56,11 +56,13 @@ export function createSyncClient(
   const sourceDevice: SyncDevice = mobile ? "mobile" : "desktop";
   const records = {
     search: new Map<string, SyncRecord>(),
+    "saved-searches": new Map<string, SyncRecord>(),
     history: new Map<string, SyncRecord>(),
     progress: new Map<string, SyncRecord>(),
     later: new Map<string, SyncRecord>(),
   };
   const listeners = new Set<(changes: SyncRecord[]) => void>();
+  let supportsSavedSearches = false;
   let cursor = 0;
   let queue = Promise.resolve();
   let pendingRead: Promise<void> | undefined;
@@ -81,6 +83,7 @@ export function createSyncClient(
   }
 
   async function finishRead(response: SyncResponse, keepReceived = false): Promise<void> {
+    supportsSavedSearches = response.supportsSavedSearches === true;
     const updates = [...response.records];
     try {
       while (response.hasMore) {
@@ -112,7 +115,7 @@ export function createSyncClient(
     const previous = key && unconfirmed.get(key);
     return previous && previous.type === mutation.type
       ? previous
-      : { ...mutation, id: crypto.randomUUID(), baseRevision: cursor };
+      : { baseRevision: cursor, ...mutation, id: crypto.randomUUID() };
   }
 
   async function sendBatch(changes: SyncChange[]) {
@@ -182,12 +185,16 @@ export function createSyncClient(
 
   const enabled = {
     search: scope.searchHistory,
+    "saved-searches": scope.savedSearches,
     history: scope.readingHistory,
     progress: scope.readingProgress,
     later: scope.readLater,
   };
   return {
     records,
+    get supportsSavedSearches() {
+      return supportsSavedSearches;
+    },
     sourceDevice,
     run,
     write,
