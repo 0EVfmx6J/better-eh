@@ -6,6 +6,7 @@ import {
   type GallerySummary,
   type SiteDocument,
 } from "@better-eh/core";
+import { siteLabels } from "@better-eh/core/messages";
 import { positiveInteger } from "./dom";
 import { favoritesPath, galleryPath, galleryUrl, tagPath } from "./urls";
 
@@ -14,17 +15,17 @@ const searchPath = /^\/search(?:\/popular(?:-(?:today|week|month))?)?\/?$/;
 function catalogTitle(doc: SiteDocument, url: URL): string | undefined {
   const path = url.pathname.replace(/\/$/, "");
   if (path === "") {
-    return "画廊索引";
+    return siteLabels["site.catalog.title"];
   }
   if (path === favoritesPath) {
-    return "收藏夹";
+    return siteLabels["site.menu.favorites"];
   }
   if (searchPath.test(path)) {
-    return "搜索结果";
+    return siteLabels["site.catalog.results"];
   }
   const section = path.replace(/\/popular(?:-(?:today|week|month))?$/, "");
   if (tagPath.test(path) || tagPath.test(section)) {
-    return text(doc.querySelector("#content h1, .index-container h1")) || "标签画廊";
+    return text(doc.querySelector("#content h1, .index-container h1")) || siteLabels["site.catalog.tagGalleries"];
   }
 }
 
@@ -32,9 +33,9 @@ function catalogTitle(doc: SiteDocument, url: URL): string | undefined {
  * 优先使用 NH 卡片上的国旗标记，缺少标记时按完整的语言标签编号匹配。
  */
 const languages = [
-  { code: "cn", tag: "29963", label: "中文" },
-  { code: "jp", tag: "6346", label: "日文" },
-  { code: "gb", tag: "12227", label: "英文" },
+  { code: "cn", tag: "29963", label: siteLabels["site.language.chinese"] },
+  { code: "jp", tag: "6346", label: siteLabels["site.language.japanese"] },
+  { code: "gb", tag: "12227", label: siteLabels["site.language.english"] },
 ];
 
 function languageFlag(card: Element, base: URL): GallerySummary["languageFlag"] {
@@ -124,9 +125,9 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
     title,
     query,
     resultSummary,
-    emptyMessage: favorites && !query ? "收藏夹暂无画廊。" : undefined,
-    featured: featured.size ? { title: "当前热门", items: [...featured.values()] } : undefined,
-    itemsTitle: home ? "最新上传" : undefined,
+    emptyMessage: favorites && !query ? siteLabels["site.catalog.emptyFavorites"] : undefined,
+    featured: featured.size ? { title: siteLabels["site.catalog.trending"], items: [...featured.values()] } : undefined,
+    itemsTitle: home ? siteLabels["site.catalog.latest"] : undefined,
     items: [...entries.values()],
     categories: [],
     previous: paginationLink(doc, base, ".pagination a.previous, .pagination a[rel~='prev']"),

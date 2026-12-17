@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Bookmark } from "@lucide/vue";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import GalleryCardAction from "./GalleryCardAction.vue";
 
@@ -33,19 +34,19 @@ const emit = defineEmits<{
   <GalleryCardAction
     v-if="catalogTitle !== undefined"
     :title="catalogTitle"
-    :label="saved ? '从稍后阅读移除' : '稍后阅读'"
+    :label="saved ? t('library.bookmark.remove') : t('library.section.later')"
     :pressed="saved"
     :destructive="saved"
     :busy="busy"
     @click="emit('toggle', $event)"
   >
-    {{ saved ? "从稍后阅读移除" : "添加到稍后阅读" }}
+    {{ saved ? t("library.bookmark.remove") : t("library.bookmark.add") }}
   </GalleryCardAction>
   <Button
     appearance="icon"
     v-else-if="compact"
     :variant="saved ? 'danger-subtle' : 'secondary'"
-    :label="saved ? '从稍后阅读移除' : '稍后阅读'"
+    :label="saved ? t('library.bookmark.remove') : t('library.section.later')"
     tooltip
     :aria-pressed="saved"
     :aria-haspopup="saved ? 'dialog' : undefined"
@@ -59,15 +60,15 @@ const emit = defineEmits<{
     :icon-size="17"
     v-else
     :variant="saved ? 'danger-subtle' : 'secondary'"
-    :label="saved ? '从稍后阅读移除' : undefined"
+    :label="saved ? t('library.bookmark.remove') : undefined"
     :aria-pressed="saved"
     :aria-haspopup="saved ? 'dialog' : undefined"
     :disabled="busy"
     @click="emit('toggle', $event)"
     ><template v-if="saved">
-      <span class="max-[650px]:hidden">从稍后阅读移除</span>
-      <span class="hidden max-[650px]:inline">移出稍后阅读</span>
+      <span class="max-[650px]:hidden">{{ t("library.bookmark.remove") }}</span>
+      <span class="hidden max-[650px]:inline">{{ t("library.bookmark.removeShort") }}</span>
     </template>
-    <template v-else>稍后阅读</template>
+    <template v-else>{{ t("library.section.later") }}</template>
   </Button>
 </template>

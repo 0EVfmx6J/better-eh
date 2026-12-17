@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
 import { posix } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { rolldown } from "rolldown";
-import type { Plugin, Rolldown } from "vite";
+import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
 import { userscriptLicenses } from "./userscript-licenses.ts";
 
 type Metadata = Record<string, string | string[] | boolean | Record<string, string>>;
@@ -26,11 +29,39 @@ function userscriptHeader(metadata: Metadata): string {
   return [...lines, "// ==/UserScript=="].join("\n");
 }
 
+function inlineStyle(code: string) {
+  const statement = parseSync("style.js", code).program.body[0];
+  if (
+    statement?.type === "ExportDefaultDeclaration" &&
+    statement.declaration.type === "Literal" &&
+    typeof statement.declaration.value === "string"
+  ) {
+    return statement.declaration.value;
+  }
+  throw new Error("无法读取 Vite 生成的内联样式。");
+}
+
+/**
+ * 两种独立安装包都内嵌四种语言和样式，复用标签词库已经引入的解压能力。
+ */
+function packResource(code: string, id: string) {
+  const resource = normalizePath(id);
+  const locale = resource.includes("/packages/ui/src/locales/") && resource.endsWith(".json");
+  if (!locale && !resource.endsWith("/packages/ui/src/style.css?inline")) {
+    return;
+  }
+  const text = locale ? JSON.stringify(JSON.parse(readFileSync(id, "utf8"))) : inlineStyle(code);
+  const packed = gzipSync(text, { level: 9 }).toString("base64");
+  const helper = normalizePath(fileURLToPath(new URL("../src/unpack-text.ts", import.meta.url)));
+  const decoded = `unpackText("${packed}")`;
+  return `import { unpackText } from ${JSON.stringify(helper)}; export default ${locale ? "JSON.parse(" + decoded + ")" : decoded};`;
+}
+
 async function linkScript(
   entry: string,
   modules: Map<string, Rolldown.OutputChunk>,
   outputOptions: Rolldown.OutputOptions,
-  externalVendor?: string,
+  externalVendor?: Rolldown.OutputChunk,
 ) {
   const linked = await rolldown({
     input: entry,
@@ -40,10 +71,16 @@ async function linkScript(
       {
         name: "better-eh-generated-chunks",
         resolveId(source, importer) {
-          const id = importer ? posix.join(posix.dirname(importer), source) : source;
-          return id === externalVendor ? { id: "vendor", external: true } : id;
+          return importer ? posix.join(posix.dirname(importer), source) : source;
         },
         load(id) {
+          if (id === externalVendor?.fileName) {
+            // 共享依赖只解构一次，避免每个 Vue 模板调用都生成相同的命名空间访问。
+            const bindings = externalVendor.exports.map((name) => "_" + name);
+            const fields = externalVendor.exports.map((name, index) => name + ": " + bindings[index]);
+            const exports = externalVendor.exports.map((name, index) => bindings[index] + " as " + name);
+            return `const { ${fields.join(", ")} } = BetterEhVendor; export { ${exports.join(", ")} };`;
+          }
           return modules.get(id)?.code ?? this.error(`用户脚本引用了未打包的模块：${id}`);
         },
       },
@@ -68,15 +105,14 @@ async function linkUserscripts(entry: Rolldown.OutputChunk, chunks: Rolldown.Out
     entry.fileName,
     modules,
     {
-      globals: { vendor: "BetterEhVendor" },
       minify: {
         compress: { target: targets, keepNames: { function: true, class: true }, joinVars: false, sequences: false },
         mangle: false,
         codegen: { removeWhitespace: false },
       },
-      comments: { legal: true },
+      comments: { legal: true, annotation: false, jsdoc: false },
     },
-    vendor?.fileName,
+    vendor,
   );
   if (!vendor) {
     return { readable: main, compressed };
@@ -84,7 +120,7 @@ async function linkUserscripts(entry: Rolldown.OutputChunk, chunks: Rolldown.Out
   const dependencies = await linkScript(vendor.fileName, modules, {
     name: "BetterEhVendor",
     minify,
-    comments: { legal: true },
+    comments: { legal: true, annotation: false, jsdoc: false },
   });
   return { readable: `(function () {\n"use strict";\n${dependencies}\n${main}\n})();\n`, compressed };
 }
@@ -104,6 +140,7 @@ export function singleFileUserscript(metadata: Metadata, attribution: string, ta
     {
       name: "better-eh-single-file",
       enforce: "post",
+      transform: packResource,
       async generateBundle(_options, bundle) {
         const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
         const entry = chunks.find((chunk) => chunk.isEntry);

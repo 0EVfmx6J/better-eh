@@ -5,6 +5,7 @@ import {
   type ReaderPage,
   type SiteDocument,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { positiveInteger } from "./dom";
 import { galleryPath, galleryUrl, readerPath, readerUrl } from "./urls";
 
@@ -42,7 +43,7 @@ export function parseReader(doc: SiteDocument, base: URL, id: string, index: num
   );
   return {
     kind: "reader",
-    title: text(heading) || documentTitle || `画廊 #${id}`,
+    title: text(heading) || documentTitle || t("site.reader.gallery", { id }),
     image,
     width: positiveInteger(element?.getAttribute("width")) || undefined,
     height: positiveInteger(element?.getAttribute("height")) || undefined,

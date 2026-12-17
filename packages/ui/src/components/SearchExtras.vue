@@ -12,6 +12,7 @@ import {
 } from "@lucide/vue";
 import { computed, onMounted, shallowRef } from "vue";
 import { searchTokens, type SearchFilters } from "@better-eh/core";
+import { t } from "../i18n";
 import { useSavedSearchesStore } from "../stores/saved-searches";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
@@ -55,19 +56,36 @@ const query = shallowRef("");
 const conflict = computed(() =>
   saved.groups.some((group) => group.name !== original.value && group.name === name.value.trim()),
 );
-const scopes = [
-  { title: "搜索范围", choices: { title: "标题", tags: "标签", description: "描述" } },
-  { title: "忽略过滤", choices: { language: "语言", excluded: "标签", uploader: "上传者" } },
-] as const;
-const flags = {
-  torrent: "仅有种子",
-  title: "搜索标题",
-  tags: "搜索标签",
-  description: "搜索描述",
-  language: "忽略语言过滤",
-  uploader: "忽略上传者过滤",
-  excluded: "忽略标签过滤",
-};
+const scopes = computed(
+  () =>
+    [
+      {
+        title: t("search.scope.label"),
+        choices: {
+          title: t("search.scope.title"),
+          tags: t("gallery.metadata.tags"),
+          description: t("search.scope.description"),
+        },
+      },
+      {
+        title: t("search.scope.ignoreFilters"),
+        choices: {
+          language: t("gallery.metadata.language"),
+          excluded: t("gallery.metadata.tags"),
+          uploader: t("gallery.metadata.uploader"),
+        },
+      },
+    ] as const,
+);
+const flags = computed(() => ({
+  torrent: t("search.filters.torrentOnly"),
+  title: t("search.scope.searchTitle"),
+  tags: t("search.scope.searchTags"),
+  description: t("search.scope.searchDescription"),
+  language: t("search.scope.ignoreLanguage"),
+  uploader: t("search.scope.ignoreUploader"),
+  excluded: t("search.scope.ignoreTags"),
+}));
 const rating = computed({
   get: () => filters.value?.rating ?? "",
   set: (value: string) => {
@@ -77,10 +95,10 @@ const rating = computed({
 const activeFilters = computed(() => {
   const data = filters.value ?? {};
   const labels = {
-    ...flags,
-    rating: data.rating + " 星以上",
-    min: "至少 " + data.min + " 页",
-    max: "至多 " + data.max + " 页",
+    ...flags.value,
+    rating: t("search.filters.starsAbove", { n: data.rating }),
+    min: t("search.filters.atLeast", { count: Number(data.min) }),
+    max: t("search.filters.atMost", { count: Number(data.max) }),
     date: data.date,
   };
   return (Object.keys(labels) as (keyof SearchFilters)[])
@@ -156,7 +174,10 @@ function update(key: "min" | "max" | "date", event: Event) {
         aria-controls="advanced-fields"
         @click="expanded = !expanded"
       >
-        高级筛选<span v-if="activeFilters.length" class="muted">{{ activeFilters.length }} 项</span>
+        {{ t("search.filters.title")
+        }}<span v-if="activeFilters.length" class="muted">{{
+          t("search.filters.count", { count: activeFilters.length })
+        }}</span>
         <ChevronDown :size="16" aria-hidden="true" />
       </Button>
       <Button
@@ -164,39 +185,43 @@ function update(key: "min" | "max" | "date", event: Event) {
         :icon="Bookmark"
         :icon-size="17"
         aria-haspopup="dialog"
-        :text="expression ? '保存为组合' : '管理常用搜索'"
+        :text="expression ? t('search.saved.save') : t('search.saved.manage')"
         @click="edit()"
       />
     </div>
     <div v-if="filters" v-show="expanded" id="advanced-fields" class="advanced-fields">
       <div class="search-limits">
         <label
-          >最低评分<Select v-model="rating">
-            <option value="">不限</option>
-            <option v-for="n in 5" :value="String(n)" :key="n">{{ n }} 星</option>
+          >{{ t("search.filters.minRating")
+          }}<Select v-model="rating">
+            <option value="">{{ t("search.filters.any") }}</option>
+            <option v-for="n in 5" :value="String(n)" :key="n">{{ t("search.filters.stars", { n }) }}</option>
           </Select></label
         >
         <label
-          >定位到日期<input class="form-field" type="date" :value="filters.date" @input="update('date', $event)"
+          >{{ t("search.filters.jumpDate")
+          }}<input class="form-field" type="date" :value="filters.date" @input="update('date', $event)"
         /></label>
         <label
-          >最少页数<input
+          >{{ t("search.filters.minPages")
+          }}<input
             class="form-field"
             type="number"
             min="1"
             inputmode="numeric"
-            placeholder="不限"
+            :placeholder="t('search.filters.any')"
             :value="filters.min"
             @input="update('min', $event)"
             @keydown.enter.prevent=""
         /></label>
         <label
-          >最多页数<input
+          >{{ t("search.filters.maxPages")
+          }}<input
             class="form-field"
             type="number"
             min="1"
             inputmode="numeric"
-            placeholder="不限"
+            :placeholder="t('search.filters.any')"
             :value="filters.max"
             @input="update('max', $event)"
             @keydown.enter.prevent=""
@@ -215,7 +240,8 @@ function update(key: "min" | "max" | "date", event: Event) {
       </div>
       <div class="search-section-heading">
         <label
-          >仅有种子<input
+          >{{ t("search.filters.torrentOnly")
+          }}<input
             class="settings-switch"
             type="checkbox"
             role="switch"
@@ -226,7 +252,7 @@ function update(key: "min" | "max" | "date", event: Event) {
           appearance="plain"
           :icon="RotateCcw"
           :icon-size="16"
-          text="重置筛选"
+          :text="t('search.filters.reset')"
           :disabled="!activeFilters.length"
           @click="filters = {}"
         />
@@ -237,7 +263,7 @@ function update(key: "min" | "max" | "date", event: Event) {
       <Button
         v-for="item in activeFilters"
         :key="item.key"
-        :label="'移除筛选 ' + item.label"
+        :label="t('search.filters.remove', { filter: item.label })"
         appearance="compact"
         @click="clearFilter(item.key)"
       >
@@ -246,10 +272,15 @@ function update(key: "min" | "max" | "date", event: Event) {
     </div>
     <Message as="div" v-if="saved.error && !editing" type="error" class="flex items-center justify-between gap-2">
       <span>{{ saved.error }}</span>
-      <Button appearance="compact" :loading="saved.syncing" text="重试" @click="saved.refresh" />
+      <Button appearance="compact" :loading="saved.syncing" :text="t('common.action.retry')" @click="saved.refresh" />
     </Message>
-    <div v-if="saved.groups.length" class="search-chips saved-searches" role="group" aria-label="常用搜索">
-      <span class="muted">常用搜索</span>
+    <div
+      v-if="saved.groups.length"
+      class="search-chips saved-searches"
+      role="group"
+      :aria-label="t('search.saved.title')"
+    >
+      <span class="muted">{{ t("search.saved.title") }}</span>
       <Button
         v-for="group in saved.groups"
         :key="group.name"
@@ -260,21 +291,25 @@ function update(key: "min" | "max" | "date", event: Event) {
         @click="emit('apply', group.query)"
       />
     </div>
-    <Dialog class="confirmation-dialog" v-if="editing" aria-label="常用搜索" @dismiss="editing = false">
+    <Dialog class="confirmation-dialog" v-if="editing" :aria-label="t('search.saved.title')" @dismiss="editing = false">
       <div class="confirmation-content search-groups" @keydown.enter="submitEditor">
-        <h2>{{ original ? "编辑组合" : "常用搜索" }}</h2>
+        <h2>{{ original ? t("search.saved.edit") : t("search.saved.title") }}</h2>
         <label
-          >组合名称<input class="form-field" v-model="name" autofocus maxlength="40" placeholder="例如 中文长篇"
+          >{{ t("search.saved.name")
+          }}<input class="form-field" v-model="name" autofocus maxlength="40" :placeholder="t('search.saved.example')"
         /></label>
-        <label>搜索条件<input class="form-field" v-model="query" placeholder="关键词或标签" /></label>
+        <label
+          >{{ t("search.terms.title")
+          }}<input class="form-field" v-model="query" :placeholder="t('search.saved.query')"
+        /></label>
         <Message v-if="saved.error" type="error" :text="saved.error" />
-        <Message v-if="changedElsewhere" type="error" text="该组合已在其他设备修改，请重新选择。" />
-        <Message v-else-if="conflict" type="error" text="名称已被其他组合使用。" />
+        <Message v-if="changedElsewhere" type="error" :text="t('search.saved.changed')" />
+        <Message v-else-if="conflict" type="error" :text="t('search.saved.nameTaken')" />
         <div class="flex justify-end gap-[8px]">
-          <Button @click="editing = false" text="取消" /><Button
+          <Button @click="editing = false" :text="t('common.action.cancel')" /><Button
             variant="primary"
             @click="save"
-            text="保存"
+            :text="t('common.action.save')"
             :disabled="!query.trim() || !name.trim() || conflict || changedElsewhere"
           />
         </div>
@@ -285,7 +320,7 @@ function update(key: "min" | "max" | "date", event: Event) {
           <Button
             appearance="icon"
             :icon="ArrowUp"
-            label="上移"
+            :label="t('common.action.moveUp')"
             tooltip
             :disabled="index === 0"
             @click="move(index, -1)"
@@ -293,13 +328,19 @@ function update(key: "min" | "max" | "date", event: Event) {
           <Button
             appearance="icon"
             :icon="ArrowDown"
-            label="下移"
+            :label="t('common.action.moveDown')"
             tooltip
             :disabled="index === saved.groups.length - 1"
             @click="move(index, 1)"
           />
-          <Button appearance="icon" :icon="Pencil" label="编辑组合" tooltip @click="edit(group.name, group.query)" />
-          <Button appearance="icon" :icon="Trash2" label="删除组合" tooltip @click="remove(index)" />
+          <Button
+            appearance="icon"
+            :icon="Pencil"
+            :label="t('search.saved.edit')"
+            tooltip
+            @click="edit(group.name, group.query)"
+          />
+          <Button appearance="icon" :icon="Trash2" :label="t('search.saved.delete')" tooltip @click="remove(index)" />
         </div>
       </div>
     </Dialog>

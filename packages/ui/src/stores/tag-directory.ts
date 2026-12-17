@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, shallowRef } from "vue";
 import type { SiteAdapter, TagDirectory } from "@better-eh/core";
+import { locale } from "../i18n";
 
 /**
  * 按当前站点加载词库，在界面间共享加载结果。
@@ -49,7 +50,7 @@ export const useTagDirectoryStore = defineStore("tag-directory", () => {
     }
   }
 
-  const translate = computed(() => directory.value?.translate);
+  const translate = computed(() => (locale.value === "zh-CN" ? directory.value?.translate : undefined));
 
   return { directory, suggestionsDirectory, loading, failed, load, prepareCompletion, translate };
 });

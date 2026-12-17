@@ -1,7 +1,7 @@
 import type { SyncFeatures } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
 import { createStorage } from "@better-eh/storage";
-import type { SyncSettingsControls } from "@better-eh/ui";
+import { t, type SyncSettingsControls } from "@better-eh/ui";
 import { loadOriginImage } from "./load-origin-image";
 import type { SyncSettings } from "./types/sync-settings";
 
@@ -21,7 +21,7 @@ function serverUrl(address: string): URL {
   try {
     url = new URL(address.trim());
   } catch {
-    throw new Error("请输入完整的同步服务地址，例如 https://sync.example.com。");
+    throw new Error(t("sync.connection.urlRequired"));
   }
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (
@@ -31,7 +31,7 @@ function serverUrl(address: string): URL {
     url.search ||
     url.hash
   ) {
-    throw new Error("请填写同步服务的 HTTPS 地址。本机测试可以使用回环 HTTP 地址。");
+    throw new Error(t("sync.connection.httpsRequired"));
   }
   return url;
 }
@@ -82,7 +82,7 @@ export async function initializeSyncSettings(site: string, cacheRules: CacheRule
     const savedCode = endpoint === syncEndpoint(server) ? settings?.pairingCode : undefined;
     const pairingCode = code.trim() || savedCode;
     if (!pairingCode) {
-      throw new Error("请粘贴该服务端导出的配对码。");
+      throw new Error(t("sync.connection.codeRequired"));
     }
     return { server, pairingCode };
   }
@@ -92,7 +92,7 @@ export async function initializeSyncSettings(site: string, cacheRules: CacheRule
       await createStorage(window, { endpoint, pairingCode, site, features }).checkConnection();
     } catch (error) {
       if (error instanceof Error && ["TypeError", "AbortError"].includes(error.name)) {
-        throw new Error("无法连接同步服务，请检查地址和网络后重试。", { cause: error });
+        throw new Error(t("sync.connection.error"), { cause: error });
       }
       throw error;
     }

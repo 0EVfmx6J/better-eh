@@ -1,5 +1,6 @@
 import type { Ref } from "vue";
 import type { PageLoader, ReaderFrame, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
+import { t } from "../i18n";
 import type { ReaderSnapshot } from "../stores/types/paged-history";
 import { readNavigationState } from "../utils/navigation-history";
 import { queuedReaderPage, readerFrame } from "../utils/reader-frames";
@@ -77,7 +78,7 @@ export function useReaderNavigation(
       return;
     }
     if (!positioned) {
-      throw new Error("无法恢复阅读位置。");
+      throw new Error(t("reader.progress.restoreError"));
     }
     document.title = (reader.activeReader.value?.title ?? title) + " · Better EH";
     route.restoringReader.value = false;
@@ -128,7 +129,7 @@ export function useReaderNavigation(
       entry.page.index !== frame.index ||
       adapter.pageCacheGroup(new URL(entry.url)).key !== adapter.pageCacheGroup(new URL(frame.href)).key
     ) {
-      throw new Error("原站没有返回这一页的图片。");
+      throw new Error(t("reader.image.missing"));
     }
     return entry.page.frames?.find((item) => item.index === frame.index) ?? readerFrame(entry.page, entry.url);
   }

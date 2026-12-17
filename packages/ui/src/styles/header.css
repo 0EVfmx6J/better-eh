@@ -165,6 +165,9 @@
     background-color 130ms ease,
     color 130ms ease;
 }
+.site-nav-link > span:last-child {
+  grid-column: 2 / -1;
+}
 .site-nav-link:hover,
 .site-nav-link:active,
 .site-nav-link[aria-current="page"] {

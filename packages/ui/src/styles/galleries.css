@@ -386,12 +386,11 @@
 }
 .detail-tag-groups {
   grid-area: tags;
-  @apply mt-[16px] grid gap-[10px];
+  @apply mt-[16px] grid items-start gap-x-[16px] gap-y-[10px];
+  grid-template-columns: fit-content(32%) minmax(0, 1fr);
 }
 .detail-tag-group {
-  @apply grid;
-  grid-template-columns: 5.25rem minmax(0, 1fr);
-  @apply items-start gap-[8px];
+  @apply contents;
 }
 .detail-tag-group dt {
   @apply py-[8px] text-[13px] font-semibold wrap-anywhere text-muted;
@@ -481,9 +480,11 @@
   .detail-cover img {
     max-height: min(220px, 38svh);
   }
-  .detail-tag-group {
+  .detail-tag-groups {
     grid-template-columns: minmax(0, 1fr);
-    @apply gap-[4px];
+  }
+  .detail-tag-group {
+    @apply grid grid-cols-1 gap-[4px];
   }
   .detail-tag-group dt {
     @apply py-0;

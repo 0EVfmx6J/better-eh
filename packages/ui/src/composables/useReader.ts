@@ -1,5 +1,6 @@
 import { useScroll, useTimeoutFn } from "@vueuse/core";
 import { computed, nextTick, onMounted, shallowRef, watch, type Ref } from "vue";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { readerPageFrames } from "../utils/reader-frames";
@@ -218,12 +219,12 @@ function useReaderScroll(
   );
   const backToTopTitle = computed(() => {
     if (!reader.value) {
-      return "回到顶部";
+      return t("common.scroll.top");
     }
     if (!readingQueue.value) {
-      return "回到第 1 页";
+      return t("reader.navigation.firstPage");
     }
-    return readerIndex.value === 1 ? "回到上一章第 1 页" : "回到当前章第 1 页";
+    return readerIndex.value === 1 ? t("reader.navigation.previousStart") : t("reader.navigation.chapterStart");
   });
 
   watch(currentUrl, () => (returningToTop.value = false));

@@ -1,3 +1,4 @@
+import { t } from "./messages.ts";
 import type { TagDirectory } from "./types/tag-completion";
 
 /**
@@ -33,7 +34,7 @@ export function createTagDirectoryLoader(
         clearTimeout(timeout);
       }
     }
-    throw new Error("标签词库加载失败。");
+    throw new Error(t("site.dictionary.loadError"));
   }
 
   return () => {

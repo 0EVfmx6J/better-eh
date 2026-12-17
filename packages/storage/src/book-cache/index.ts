@@ -1,5 +1,6 @@
 import type { BookCache, BookProgress, CachedPage, PageLoader, SiteAdapter, Thumbnail } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
+import { t } from "@better-eh/core/messages";
 import type { createImageCacheLoaders } from "../image-cache";
 import { pageSnapshot } from "../page-cache";
 import { SiteAccessError } from "../page-cache/origin";
@@ -82,19 +83,19 @@ function createTask(
       target.galleryId !== address?.galleryId ||
       target.page !== index
     ) {
-      throw new Error("画廊地址或页码不匹配，请刷新后重试。");
+      throw new Error(t("cache.inventory.wrongGallery"));
     }
     return target;
   }
 
   async function saveImage(asset: BookAsset | undefined, image: NonNullable<ImageResult>) {
     if (asset?.key !== image.key) {
-      throw new Error("图片与画廊清单不匹配。");
+      throw new Error(t("cache.inventory.wrongImage"));
     }
     signal.throwIfAborted();
     const value = await db.saveImage(gallery.href, asset, image.image);
     if (!value) {
-      throw new Error("本机缓存已被删除。");
+      throw new Error(t("cache.storage.removed"));
     }
     report(value);
   }
@@ -120,7 +121,7 @@ function createTask(
       return;
     }
     if (entry?.page.kind !== "gallery" || checkAddress(entry.url).batch !== batch) {
-      throw new Error(`无法读取第 ${batch} 批详情。`);
+      throw new Error(t("cache.inventory.batchError", { batch }));
     }
     const { page } = entry;
     if (batch === 1) {
@@ -129,7 +130,7 @@ function createTask(
       gallery.cover = page.cover ?? gallery.cover;
     }
     if (!page.thumbnails.length) {
-      throw new Error(`第 ${batch} 批详情缺少缩略图。`);
+      throw new Error(t("cache.inventory.noBatchThumbs", { batch }));
     }
     for (const thumb of page.thumbnails) {
       if (selected && !selected.has(thumb.index)) {
@@ -138,15 +139,15 @@ function createTask(
       const index = selected ? thumb.index : thumbnails.length + 1;
       checkAddress(thumb.href, index);
       if (thumb.index !== index) {
-        throw new Error(`第 ${index} 页缩略图缺失。`);
+        throw new Error(t("cache.inventory.missingThumbnail", { page: index }));
       }
       thumbnails.push(thumb);
     }
     if (page.next && checkAddress(page.next).batch !== batch + 1) {
-      throw new Error("缩略图分页不连续。");
+      throw new Error(t("cache.inventory.nonconsecutive"));
     }
     if (!selected && !page.next && gallery.pages && thumbnails.length !== gallery.pages) {
-      throw new Error(`只找到 ${thumbnails.length} 张缩略图，画廊共 ${gallery.pages} 页。`);
+      throw new Error(t("cache.inventory.thumbCount", { count: thumbnails.length, total: gallery.pages }));
     }
     if (!selected && !page.next) {
       gallery.pages = thumbnails.length;
@@ -252,12 +253,12 @@ function createTask(
     const first = await readDetail(gallery.href, 1, selected);
     const size = first?.thumbnails.at(-1)?.index;
     if (!size || first?.thumbnails[0]?.index !== 1) {
-      throw new Error("无法定位画廊页码，请刷新详情后重试。");
+      throw new Error(t("cache.inventory.locatePages"));
     }
     const batches = new Set<number>();
     for (const index of selected) {
       if (!Number.isSafeInteger(index) || index < 1 || (gallery.pages && index > gallery.pages)) {
-        throw new Error("指定页码超出画廊范围。");
+        throw new Error(t("cache.inventory.outOfRange"));
       }
       if (batchUrl && index > size) {
         batches.add(Math.floor((index - 1) / size));
@@ -330,7 +331,7 @@ export function createBookCache(
     }
     await navigator.locks.request("better-eh-book:" + href, { ifAvailable: true }, async (lock) => {
       if (!lock) {
-        throw new Error("其他标签页正在缓存这本画廊。");
+        throw new Error(t("cache.storage.otherTab"));
       }
       await task();
     });

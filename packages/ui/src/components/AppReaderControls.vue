@@ -18,6 +18,7 @@ import { useMediaQuery, useEventListener } from "@vueuse/core";
 import { computed, shallowRef, useTemplateRef, watch } from "vue";
 import type { useNavigation } from "../composables/useNavigation";
 import type { useReader } from "../composables/useReader";
+import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
@@ -88,7 +89,7 @@ const gallery = computed(() => {
   }
   return undefined;
 });
-function imageStatus(index: number) {
+function imageStatus(index: number): "imageFailed" | "imageLoaded" | "imagePending" | "imageLoading" | undefined {
   const frame = props.readerUi.readerFrames.value.find(
     (item) => item.chapter === readerChapter.value && item.index === index,
   );
@@ -96,15 +97,15 @@ function imageStatus(index: number) {
     return;
   }
   if (props.readerUi.retryingImages.has(frame.href)) {
-    return "加载中";
+    return "imageLoading";
   }
   if (props.readerUi.brokenImages.has(frame.href)) {
-    return "加载失败";
+    return "imageFailed";
   }
   if (props.readerUi.sizes.has(frame.image)) {
-    return "已加载";
+    return "imageLoaded";
   }
-  return "待加载";
+  return "imagePending";
 }
 const pageRange = computed(() => {
   const [first, second] = visibleFrames.value;
@@ -144,7 +145,7 @@ async function toggleScreen() {
       await props.viewport?.requestFullscreen();
     }
   } catch {
-    messages.error("当前浏览器无法进入全屏。");
+    messages.error(t("reader.display.noFullscreen"));
   }
 }
 useEventListener(document, "fullscreenchange", () => {
@@ -220,7 +221,7 @@ useEventListener(window, "keydown", (event) => {
     appearance="icon"
     v-if="reader && desktop"
     class="reader-menu-toggle"
-    :label="readerChrome ? '隐藏阅读菜单' : '显示阅读菜单'"
+    :label="readerChrome ? t('reader.toolbar.hide') : t('reader.toolbar.show')"
     :aria-expanded="readerChrome"
     aria-controls="better-eh-masthead better-eh-reader-progress"
     @click="toggleReaderChrome"
@@ -260,12 +261,12 @@ useEventListener(window, "keydown", (event) => {
       :image-status="imageStatus"
       @seek="seek"
     />
-    <div class="reader-tools" role="group" aria-label="阅读工具">
+    <div class="reader-tools" role="group" :aria-label="t('reader.toolbar.title')">
       <Button
         v-if="gallery"
         appearance="icon"
         :icon="Images"
-        label="缩略图导航"
+        :label="t('reader.toolbar.thumbnails')"
         :aria-expanded="rail"
         @click="rail = !rail"
         tooltip
@@ -275,7 +276,7 @@ useEventListener(window, "keydown", (event) => {
         v-if="paged"
         appearance="icon"
         :icon="prefs.options.vertical ? ArrowUp : ArrowLeft"
-        :label="prefs.options.vertical ? '向上翻页' : '向左翻页'"
+        :label="prefs.options.vertical ? t('reader.navigation.up') : t('reader.navigation.left')"
         @click="turnByDirection(-1)"
       />
       <Button
@@ -290,7 +291,7 @@ useEventListener(window, "keydown", (event) => {
       <Button
         appearance="icon"
         :icon="playing ? Pause : Play"
-        :label="playing ? '暂停自动阅读' : '自动阅读'"
+        :label="playing ? t('reader.playback.pause') : t('reader.playback.start')"
         :aria-pressed="playing"
         @click="playing = !playing"
         tooltip
@@ -299,39 +300,51 @@ useEventListener(window, "keydown", (event) => {
         v-if="paged"
         appearance="icon"
         :icon="prefs.options.vertical ? ArrowDown : ArrowRight"
-        :label="prefs.options.vertical ? '向下翻页' : '向右翻页'"
+        :label="prefs.options.vertical ? t('reader.navigation.down') : t('reader.navigation.right')"
         @click="turnByDirection(1)"
       />
       <Button
         v-if="canFullscreen && !compact"
         appearance="icon"
         :icon="fullscreen ? Minimize : Maximize"
-        :label="fullscreen ? '退出全屏' : '全屏阅读'"
+        :label="fullscreen ? t('reader.display.exitFullscreen') : t('reader.display.fullscreen')"
         @click="toggleScreen"
         tooltip
       />
-      <Button v-if="!compact" appearance="icon" :icon="RotateCw" label="重载当前图片" @click="reload" tooltip />
+      <Button
+        v-if="!compact"
+        appearance="icon"
+        :icon="RotateCw"
+        :label="t('reader.image.reload')"
+        @click="reload"
+        tooltip
+      />
       <Button
         v-if="hasMoreActions"
         appearance="icon"
         :icon="Ellipsis"
-        label="更多阅读操作"
+        :label="t('reader.toolbar.more')"
         aria-haspopup="dialog"
         @click="more = true"
         tooltip
       />
     </div>
   </ReaderProgress>
-  <Dialog v-if="more && reader" class="confirmation-dialog" aria-label="更多阅读操作" @dismiss="more = false">
+  <Dialog
+    v-if="more && reader"
+    class="confirmation-dialog"
+    :aria-label="t('reader.toolbar.more')"
+    @dismiss="more = false"
+  >
     <div class="reader-more confirmation-content">
       <div class="flex items-center justify-between pl-2">
-        <h2>阅读操作</h2>
-        <Button appearance="icon" label="关闭阅读操作" :icon="X" @click="more = false" />
+        <h2>{{ t("reader.toolbar.options") }}</h2>
+        <Button appearance="icon" :label="t('reader.toolbar.close')" :icon="X" @click="more = false" />
       </div>
       <Button
         v-if="compact && canFullscreen"
         :icon="fullscreen ? Minimize : Maximize"
-        :text="fullscreen ? '退出全屏' : '全屏阅读'"
+        :text="fullscreen ? t('reader.display.exitFullscreen') : t('reader.display.fullscreen')"
         @click="
           more = false;
           toggleScreen();
@@ -340,7 +353,7 @@ useEventListener(window, "keydown", (event) => {
       <Button
         v-if="compact"
         :icon="RotateCw"
-        text="重载当前图片"
+        :text="t('reader.image.reload')"
         @click="
           more = false;
           reload();
@@ -349,7 +362,7 @@ useEventListener(window, "keydown", (event) => {
       <Button
         v-if="current?.originalHref"
         :icon="Images"
-        text="加载当前页原图"
+        :text="t('reader.toolbar.original')"
         @click="
           more = false;
           loadOriginalImage(current);
@@ -358,7 +371,7 @@ useEventListener(window, "keydown", (event) => {
       <Button
         v-if="spread"
         :icon="RotateCw"
-        text="错位修正"
+        :text="t('reader.toolbar.realign')"
         @click="
           more = false;
           prefs.options.cover = !prefs.options.cover;
@@ -369,13 +382,14 @@ useEventListener(window, "keydown", (event) => {
   <Dialog
     v-if="jump"
     class="confirmation-dialog"
-    aria-label="跳到指定页"
+    :aria-label="t('reader.navigation.jump')"
     @dismiss="jump = false"
     @opened="jumpInput?.select()"
   >
     <form class="rail-jump grid gap-[18px] p-[20px] text-[16px]" @submit.prevent="submitJump">
       <label class="grid gap-[10px] font-semibold"
-        >跳到指定页（1–{{ readerTotal }}）<input
+        >{{ t("reader.progress.range", { total: readerTotal })
+        }}<input
           autofocus
           class="form-field font-normal"
           ref="jumpInput"
@@ -387,7 +401,11 @@ useEventListener(window, "keydown", (event) => {
           :max="readerTotal"
       /></label>
       <div class="flex justify-end gap-2">
-        <Button text="取消" @click="jump = false" /><Button type="submit" variant="primary" text="跳转" />
+        <Button :text="t('common.action.cancel')" @click="jump = false" /><Button
+          type="submit"
+          variant="primary"
+          :text="t('common.action.go')"
+        />
       </div>
     </form>
   </Dialog>

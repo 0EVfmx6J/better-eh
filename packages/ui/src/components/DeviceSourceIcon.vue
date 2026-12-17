@@ -2,6 +2,7 @@
 import { Monitor, Smartphone } from "@lucide/vue";
 import { computed } from "vue";
 import type { SyncDevice } from "@better-eh/core";
+import { t } from "../i18n";
 
 const props = defineProps<{
   /**
@@ -9,7 +10,7 @@ const props = defineProps<{
    */
   device: SyncDevice;
 }>();
-const label = computed(() => (props.device === "desktop" ? "来自电脑端" : "来自手机端"));
+const label = computed(() => (props.device === "desktop" ? t("common.device.desktop") : t("common.device.mobile")));
 </script>
 
 <template>

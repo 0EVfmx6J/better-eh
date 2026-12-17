@@ -8,6 +8,7 @@ import BookCacheProgress from "../components/BookCacheProgress.vue";
 import ConfirmationDialog from "../components/ConfirmationDialog.vue";
 import GalleryCover from "../components/GalleryCover.vue";
 import { usePageContent } from "../composables/usePageContent";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { useMessageStore } from "../stores/message";
 import type { BookTask } from "../stores/types/book-cache";
@@ -38,9 +39,9 @@ async function remove() {
       return;
     }
     removal.value = undefined;
-    messages.success("已删除本机缓存", { duration: 2200 });
+    messages.success(t("cache.library.deleted"), { duration: 2200 });
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "删除失败，请重试。";
+    error.value = cause instanceof Error ? cause.message : t("cache.library.deleteError");
   }
 }
 </script>
@@ -48,8 +49,8 @@ async function remove() {
 <template>
   <section class="books" aria-labelledby="books-title">
     <div class="catalog-title mb-6 flex flex-wrap items-end justify-between gap-3">
-      <h1 id="books-title">整本缓存</h1>
-      <span v-if="entries.length" class="count">本机 · {{ entries.length }} 本</span>
+      <h1 id="books-title">{{ t("cache.library.title") }}</h1>
+      <span v-if="entries.length" class="count">{{ t("cache.library.count", { count: entries.length }) }}</span>
     </div>
     <Message
       as="div"
@@ -59,16 +60,16 @@ async function remove() {
       class="flex flex-wrap items-center justify-between gap-2"
     >
       {{ cache.readError }}
-      <Button @click="cache.refresh" text="重试" />
+      <Button @click="cache.refresh" :text="t('common.action.retry')" />
     </Message>
     <p v-else-if="!entries.length" class="empty">
-      阅读时会自动缓存已加载的内容，也可以在列表或详情页选择「整本缓存」。
+      {{ t("cache.library.empty") }}
     </p>
     <article v-for="task in entries" :key="task.gallery.href" class="book-row">
       <a
         class="book-row-cover"
         :href="task.gallery.href"
-        :aria-label="'打开画廊：' + task.gallery.title"
+        :aria-label="t('cache.library.openTitle', { title: task.gallery.title })"
         @click="openLink($event, task.gallery.href)"
       >
         <GalleryCover v-if="task.gallery.cover" :image="task.gallery.cover" lazy />
@@ -90,15 +91,15 @@ async function remove() {
           v-if="task.progress?.complete"
           :href="task.gallery.href"
           @click="openLink($event, task.gallery.href)"
-          text="打开画廊"
+          :text="t('cache.library.open')"
         />
         <Button
           appearance="icon"
           v-if="task.status !== 'saving' && task.status !== 'queued'"
           class="muted"
           aria-haspopup="dialog"
-          :label="'删除缓存：' + task.gallery.title"
-          title="删除缓存"
+          :label="t('cache.library.deleteTitle', { title: task.gallery.title })"
+          :title="t('cache.library.delete')"
           @click="requestRemoval(task)"
           :icon="Trash2"
           :icon-size="17"
@@ -107,9 +108,9 @@ async function remove() {
     </article>
     <ConfirmationDialog
       v-if="removal"
-      title="删除本机缓存？"
-      :message="'将删除《' + removal.gallery.title + '》已缓存的页面和图片。'"
-      confirm-label="删除缓存"
+      :title="t('cache.library.confirmTitle')"
+      :message="t('cache.library.confirmMessage', { title: removal.gallery.title })"
+      :confirm-label="t('cache.library.delete')"
       :busy="Boolean(cache.removing)"
       :error="error"
       @confirm="remove"

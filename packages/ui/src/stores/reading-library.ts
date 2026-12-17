@@ -7,6 +7,7 @@ import type {
   ReadingLibrarySection,
   ReadingLibraryWriteResult,
 } from "@better-eh/core";
+import { t } from "../i18n";
 
 const sections: readonly ReadingLibrarySection[] = ["history", "progress", "later"];
 
@@ -34,10 +35,10 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     for (const section of sections) {
       if (remoteSections.value.includes(section)) {
         if (remoteUnavailable.value) {
-          errors[section] = "同步未完成，当前显示已读取的记录。";
+          errors[section] = t("library.list.partialSync");
         }
       } else if (localUnavailable.value) {
-        errors[section] = "无法读取本地阅读记录。";
+        errors[section] = t("library.list.readError");
       }
     }
     return errors;

@@ -7,6 +7,7 @@ import type {
   ReadLaterEntry,
   SyncScope,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { saveLocally } from "./read-later/local";
 import { visitLocally } from "./reading-history/local";
 import { localProgress, writeLocalProgress } from "./reading-progress/local";
@@ -131,11 +132,11 @@ export function createBrowserReadingLibrary(browser: Window, local: LocalScope) 
     }
     const value: unknown = JSON.parse(stored);
     if (!isRecord(value)) {
-      throw new Error("阅读记录格式有误。");
+      throw new Error(t("library.storage.invalid"));
     }
     const readHistory = scope.readingHistory || (scope.readingProgress && !isRecord(value.progress));
     if ((readHistory && !Array.isArray(value.history)) || (scope.readLater && !Array.isArray(value.later))) {
-      throw new Error("阅读记录格式有误。");
+      throw new Error(t("library.storage.invalid"));
     }
     // 逐条验证旧记录，损坏的单条记录不妨碍读取其余内容。正文链接须属于当前站点。
     const origin = browser.location.origin;

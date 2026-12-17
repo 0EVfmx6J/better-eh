@@ -8,6 +8,7 @@ import type {
 } from "@better-eh/core";
 import { cacheDigest, pageCacheNames, type CacheRules } from "@better-eh/core/cache";
 import { imageCacheContentType } from "@better-eh/core/image-cache";
+import { t } from "@better-eh/core/messages";
 import { bookCheckBatchSize, encodeCacheFiles, pageCacheContentType } from "@better-eh/core/page-cache";
 import { createCacheTransport } from "../cache-transport";
 import type { createImageCacheLoaders } from "../image-cache";
@@ -92,13 +93,13 @@ interface Connection {
 
 function checkStatus(data: unknown) {
   if (!data || typeof data !== "object" || !("status" in data)) {
-    throw new Error("未收到服务器确认，请检查连接和同步服务版本。");
+    throw new Error(t("cache.server.noAck"));
   }
   if (data.status === 413) {
-    throw new Error("文件超出服务器缓存容量或单文件限制。");
+    throw new Error(t("cache.server.limit"));
   }
   if (data.status !== 200) {
-    throw new Error(`服务器未接受缓存请求（${data.status}）。`);
+    throw new Error(t("cache.server.rejected", { code: data.status }));
   }
   return data;
 }
@@ -113,7 +114,7 @@ function markSaved(server: ServerBookProgress, item: BookItem) {
 
 function imageData(record: Awaited<ReturnType<Database["getImage"]>>) {
   if (!record?.bytes.byteLength) {
-    throw new Error("本机图片缺失，请重新缓存这本画廊。");
+    throw new Error(t("cache.storage.missingImage"));
   }
   return new Uint8Array(record.bytes);
 }
@@ -121,7 +122,7 @@ function imageData(record: Awaited<ReturnType<Database["getImage"]>>) {
 async function pageItem(entry: CachedPage, rules: CacheRules): Promise<BookItem> {
   const address = rules.address(entry.url);
   if (!address) {
-    throw new Error("本机缓存的页面地址无效。");
+    throw new Error(t("cache.storage.invalidUrl"));
   }
   const { snapshot, manifest } = await encodeCacheFiles(entry, rules);
   return {
@@ -250,7 +251,7 @@ export function createBookSync(
     if (resource.kind === "page") {
       const entry = await db.getPage(href, resource.pageHref);
       if (!entry) {
-        throw new Error("本机页面缺失。");
+        throw new Error(t("cache.storage.missingPage"));
       }
       const bytes = new TextEncoder().encode(JSON.stringify({ url: entry.url, page: entry.page }));
       const reply = await putPage({ action: "put", pageHref: entry.url }, 15_000, signal, bytes);
@@ -318,7 +319,7 @@ export function createBookSync(
         !("missing" in data) ||
         !Array.isArray(data.missing)
       ) {
-        throw new Error("服务器未返回有效的校验结果。");
+        throw new Error(t("cache.server.badVerification"));
       }
       if (revision && revision !== data.revision) {
         return undefined;
@@ -326,7 +327,7 @@ export function createBookSync(
       revision = data.revision;
       for (const index of data.missing) {
         if (typeof index !== "number" || !Number.isInteger(index) || !batch[index]) {
-          throw new Error("服务器返回的缺失项无效。");
+          throw new Error(t("cache.server.invalidMissing"));
         }
         missing.push(batch[index]);
       }
@@ -338,7 +339,7 @@ export function createBookSync(
     // 容量淘汰可能移除刚刚核验过的文件，整轮必须使用同一个版本。
     const result = (await checkItems(items, signal)) ?? (await checkItems(items, signal));
     if (!result) {
-      throw new Error("校验时服务器缓存发生变化，请重新校验。");
+      throw new Error(t("cache.server.changed"));
     }
     for (const item of items) {
       if (result.has(item)) {
@@ -404,7 +405,7 @@ export function createBookSync(
             throw error;
           }
           // 单个文件未收到回执时继续补传其余项，最后统一复核实际落盘结果。
-          failure ??= error instanceof Error ? error.message : "文件补传失败。";
+          failure ??= error instanceof Error ? error.message : t("cache.server.fillFailed");
           continue;
         }
         signal.throwIfAborted();
@@ -415,7 +416,9 @@ export function createBookSync(
       const remaining = await inspectAndUpdate(items, saved, signal);
       if (remaining.size) {
         report(await failedProgress(progress, remaining, saved, signal));
-        throw new Error(`服务器仍缺 ${remaining.size} 个文件。${failure ?? "请检查缓存容量后重试。"}`);
+        throw new Error(
+          t("cache.server.missingFiles", { count: remaining.size, reason: failure ?? t("cache.storage.checkSpace") }),
+        );
       }
     }
     signal.throwIfAborted();
@@ -440,14 +443,14 @@ export function createBookSync(
     if (coversBook(progress, local, scope)) {
       local.phase = "verified";
     } else if (!selected && progress.complete) {
-      throw new Error("本机缓存清单不完整，请重新缓存。");
+      throw new Error(t("cache.inventory.recache"));
     }
     local.checkedAt = Date.now();
     const server = (selected ? remote : await query(progress, signal)) ?? local;
     signal.throwIfAborted();
     if (!selected && progress.complete && server.phase !== "verified") {
       report(server);
-      throw new Error("服务器清单仍有缺失，请重新校验。");
+      throw new Error(t("cache.server.reverify"));
     }
     await db.confirm(progress, await connection, scope, server);
     signal.throwIfAborted();

@@ -1,5 +1,6 @@
 import type { SavedSearch, SavedSearchRepository } from "@better-eh/core";
 import { cacheDigest } from "@better-eh/core/cache";
+import { t } from "@better-eh/core/messages";
 import type { createSyncClient } from "./client";
 
 const storageKey = "better-eh-groups";
@@ -11,7 +12,7 @@ function parseGroups(raw: string | null): SavedSearch[] {
     !Array.isArray(groups) ||
     !groups.every((group) => group && typeof group.name === "string" && typeof group.query === "string")
   ) {
-    throw new Error("常用搜索的本地数据格式有误。");
+    throw new Error(t("search.storage.invalid"));
   }
   return groups.map(({ name, query }) => ({ name, query }));
 }
@@ -84,7 +85,7 @@ function createGroupSync(browser: Window, client: Client, key: Promise<string>, 
     await client.run();
     const baseline = storageKey + ":" + (await key);
     if (!client.supportsSavedSearches) {
-      throw new Error("请更新同步服务以支持常用搜索。");
+      throw new Error(t("search.storage.upgrade"));
     }
     for (let attempt = 0; attempt < 4; attempt++) {
       const local = read();
@@ -96,7 +97,7 @@ function createGroupSync(browser: Window, client: Client, key: Promise<string>, 
           { type: "put-saved-searches", entry: { groups }, baseRevision: remote.revision },
         ]);
         if (refreshFailed || results[0] === "unknown") {
-          throw new Error("常用搜索同步未完成，请重试。");
+          throw new Error(t("search.storage.retry"));
         }
         if (results[0] === "conflict") {
           continue;
@@ -114,7 +115,7 @@ function createGroupSync(browser: Window, client: Client, key: Promise<string>, 
         return;
       }
     }
-    throw new Error("其他设备正在修改常用搜索，请重试。");
+    throw new Error(t("search.storage.conflict"));
   }
 
   return () => (browser.navigator.locks ? browser.navigator.locks.request(storageKey, reconcile) : reconcile());
@@ -157,7 +158,7 @@ export function createSavedSearches(
     refresh,
     save(previous, next) {
       if (!equal(previous, read())) {
-        throw new Error("常用搜索已在其他标签页更新，请重新操作。");
+        throw new Error(t("search.storage.otherTab"));
       }
       browser.localStorage.setItem(storageKey, JSON.stringify(next));
     },

@@ -1,5 +1,6 @@
 import { bookTargets } from "@better-eh/core";
 import type { BookInventory, BookProgress, BookScope, ServerBookProgress } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { coversBook } from "./inventory";
 
 function validIndexes(value: unknown) {
@@ -47,7 +48,7 @@ function validInventory(value: unknown): value is BookInventory {
  */
 export function serverProgress(value: unknown, progress: BookProgress, scope: BookScope): ServerBookProgress {
   if (!validInventory(value)) {
-    throw new Error("服务器返回的画廊资源清单无效。");
+    throw new Error(t("cache.server.invalidInventory"));
   }
   const inventory = {
     pages: value.pages || progress.gallery.pages,

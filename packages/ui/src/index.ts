@@ -23,6 +23,10 @@ export { createPageRouter } from "./routing/createPageRouter";
  */
 export { themeStorageKey } from "./stores/preferences";
 /**
+ * 为脚本挂载和原站入口提供国际化支持。
+ */
+export { installI18n, locale, t } from "./i18n";
+/**
  * 公开用户脚本与同步设置页面之间的操作接口。
  */
 export type { SyncSettingsControls } from "./components/types/sync-settings";

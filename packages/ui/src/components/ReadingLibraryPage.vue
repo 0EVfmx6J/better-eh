@@ -2,6 +2,7 @@
 import { storeToRefs } from "pinia";
 import { computed, shallowRef } from "vue";
 import type { ReadingGallery, ReadingLibraryRemoval } from "@better-eh/core";
+import { t } from "../i18n";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import { librarySections } from "../utils/reading-library-route";
 import type { LibrarySection } from "../utils/types/reading-library-route";
@@ -89,7 +90,7 @@ const visibleRows = computed(() => {
   });
 });
 const removalType = computed(() => (props.section === "history" ? "remove-from-history" : "remove-from-later"));
-const removalLabel = computed(() => `从${librarySections[props.section]}移除`);
+const removalLabel = computed(() => t("library.removal.action", { section: t(librarySections[props.section]) }));
 
 function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): void {
   emit("remove", { type: "remove-many", section: props.section, hrefs: items.map((item) => item.href) }, event);
@@ -102,7 +103,7 @@ function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): vo
     :desktop="desktop"
     :open-action-href="openActionHref"
     @open-actions="(event, item) => emit('openActions', event, item, section)"
-    :title="librarySections[section]"
+    :title="t(librarySections[section])"
     :items="visibleRows"
     :list-key="section"
     bulk-action="delete"
@@ -111,31 +112,31 @@ function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): vo
     @apply-selection="removeSelected"
   >
     <template #controls>
-      <Select v-if="rows.length" v-model="status" :disabled="selecting" aria-label="阅读状态">
-        <option value="">全部进度</option>
-        <option value="unread">未阅读</option>
-        <option value="reading">阅读中</option>
-        <option value="finished">已读完</option>
+      <Select v-if="rows.length" v-model="status" :disabled="selecting" :aria-label="t('library.filter.label')">
+        <option value="">{{ t("library.filter.all") }}</option>
+        <option value="unread">{{ t("library.filter.unread") }}</option>
+        <option value="reading">{{ t("library.filter.reading") }}</option>
+        <option value="finished">{{ t("library.filter.finished") }}</option>
       </Select>
       <Button
         v-if="section === 'later' && visibleRows.length"
         variant="primary"
         :disabled="selecting || loading || saving || startingReading"
         @click="emit('readAll', visibleRows)"
-        :text="startingReading ? '正在打开…' : '全部阅读'"
+        :text="startingReading ? t('common.status.opening') : t('library.list.readAll')"
       />
     </template>
     <template #notice>
       <Message as="div" v-if="error" variant="notice" class="library-notice">
         <p>{{ error }}</p>
-        <Button :disabled="loading" @click="readingLibrary.readLibrary" text="重新读取" />
+        <Button :disabled="loading" @click="readingLibrary.readLibrary" :text="t('library.list.reload')" />
       </Message>
     </template>
     <template #empty>
-      <Message v-if="loading" class="empty" text="正在读取阅读记录…" />
-      <p v-else-if="rows.length" class="empty">没有符合当前阅读进度的画廊。</p>
+      <Message v-if="loading" class="empty" :text="t('library.list.loading')" />
+      <p v-else-if="rows.length" class="empty">{{ t("library.filter.empty") }}</p>
       <p v-else-if="!error" class="empty">
-        {{ section === "history" ? "浏览过的画廊会出现在这里。" : "可从画廊详情或阅读页添加稍后阅读。" }}
+        {{ section === "history" ? t("library.list.emptyHistory") : t("library.list.emptyLater") }}
       </p>
     </template>
     <template #quickAction="{ item }">

@@ -1,4 +1,5 @@
 import type { SiteAdapter } from "@better-eh/core";
+import { t } from "../i18n";
 import { libraryPage } from "../utils/reading-library-route";
 import { syncSettingsUrl } from "../utils/sync-settings-route";
 import type { Page } from "../utils/types/navigation-history";
@@ -14,10 +15,12 @@ import type { Page } from "../utils/types/navigation-history";
 export function resolveLocalPage(adapter: SiteAdapter, href: string): Page | undefined {
   const home = adapter.home(new URL(href));
   if (href === new URL("#better-eh-settings", home).href) {
-    return { kind: "preferences", title: "Better EH 设置" };
+    return { kind: "preferences", title: t("settings.general.title") };
   }
   if (href === new URL("#better-eh-books", home).href) {
-    return { kind: "books", title: "整本缓存" };
+    return { kind: "books", title: t("cache.library.title") };
   }
-  return href === syncSettingsUrl(home) ? { kind: "sync-settings", title: "同步设置" } : libraryPage(href, home);
+  return href === syncSettingsUrl(home)
+    ? { kind: "sync-settings", title: t("sync.settings.title") }
+    : libraryPage(href, home);
 }

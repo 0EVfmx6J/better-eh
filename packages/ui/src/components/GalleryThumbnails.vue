@@ -3,6 +3,7 @@ import { CloudUpload, Download, ListChecks, RotateCw, X } from "@lucide/vue";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
 import type { GalleryPage } from "@better-eh/core";
 import { useThumbnailCache } from "../composables/useThumbnailCache";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { formatPageRanges, parsePageRanges } from "../utils/page-ranges";
 import Button from "./base/Button.vue";
@@ -41,10 +42,10 @@ const targets = computed(() =>
 );
 const error = computed(() => {
   if (!selected.value) {
-    return `请输入 1 至 ${total.value} 之间的页码。`;
+    return t("cache.selection.invalidRange", { total: total.value });
   }
   if (selected.value.size && !targets.value.length) {
-    return "所选页已缓存或正在处理。";
+    return t("cache.selection.alreadyCached");
   }
   return "";
 });
@@ -95,7 +96,9 @@ function submit() {
 <template>
   <div v-if="cache.available" class="thumbnail-toolbar">
     <ThumbnailSources v-if="cache.serverScope" v-model="remote" :inert="selecting" />
-    <span v-if="remote && scope !== 'all'" class="muted">{{ scope === "pages" ? "仅阅读页" : "仅正文图片" }}</span>
+    <span v-if="remote && scope !== 'all'" class="muted">{{
+      scope === "pages" ? t("cache.source.readersOnly") : t("cache.source.fullImagesOnly")
+    }}</span>
     <div class="thumbnail-actions">
       <Button
         appearance="compact"
@@ -104,11 +107,13 @@ function submit() {
         v-if="failures.length && !busy"
         class="thumbnail-retry"
         :disabled="selecting"
-        :label="`重试全部失败页，共 ${failures.length} 页`"
+        :label="t('cache.selection.retryAll', { count: failures.length })"
         @click="cache.savePages(page, failures)"
-        :text="`重试 ${failures.length} 页`"
+        :text="t('cache.selection.retry', { count: failures.length })"
       />
-      <span v-if="busy" class="muted">{{ task?.status === "queued" ? "整本已排队" : "整本任务进行中" }}</span>
+      <span v-if="busy" class="muted">{{
+        task?.status === "queued" ? t("cache.selection.queued") : t("cache.selection.busy")
+      }}</span>
       <Button
         appearance="compact"
         :icon="selecting ? X : ListChecks"
@@ -117,7 +122,13 @@ function submit() {
         ref="start"
         :aria-expanded="selecting"
         @click="setSelecting(!selecting)"
-        :text="selecting ? '退出选页' : remote ? '选页同步' : '选页缓存'"
+        :text="
+          selecting
+            ? t('cache.selection.exit')
+            : remote
+              ? t('cache.selection.selectSync')
+              : t('cache.selection.selectCache')
+        "
       />
     </div>
   </div>
@@ -125,14 +136,14 @@ function submit() {
     :open="selecting"
     as="form"
     class="thumbnail-selection"
-    :aria-label="remote ? '选页同步' : '选页缓存'"
-    exit-label="取消选页"
+    :aria-label="remote ? t('cache.selection.selectSync') : t('cache.selection.selectCache')"
+    :exit-label="t('cache.selection.cancel')"
     @exit="setSelecting(false)"
     @submit.prevent="submit"
   >
     <Message v-if="error" :id="errorId" type="error" as="span" class="selection-error" :text="error" />
     <label class="thumbnail-input">
-      <span>页码</span>
+      <span>{{ t("cache.selection.numbers") }}</span>
       <input
         v-model="input"
         type="text"
@@ -150,7 +161,7 @@ function submit() {
       :icon-size="17"
       type="submit"
       :disabled="!targets.length || busy"
-      :text="`${remote ? '同步' : '缓存'} ${targets.length} 页`"
+      :text="t(remote ? 'cache.selection.sync' : 'cache.selection.save', { count: targets.length })"
     />
   </FloatingSelectionBar>
   <GalleryRows

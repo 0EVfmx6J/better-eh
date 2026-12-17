@@ -3,6 +3,7 @@ import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from "vue";
 import { usePageContent } from "../composables/usePageContent";
 import { usePageGestures } from "../composables/usePageGestures";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import type { ChapterFrame, ReaderHistoryAnchor } from "../utils/types/reader-frames";
 import Button from "./base/Button.vue";
@@ -215,7 +216,7 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
         v-show="key === current || frames === leaving"
         :inert="key !== current"
         class="paged-layer"
-        aria-label="翻页阅读"
+        :aria-label="t('reader.mode.paged')"
         :class="{
           'paged-reader': key === current,
           'reader-wide-image': prefs.readerFit === 'width' && frames.length === 1 && zoom === 1,
@@ -248,7 +249,7 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
           v-if="key === current && zoom > 1"
           appearance="compact"
           class="fixed right-4 bottom-24"
-          text="还原大小"
+          :text="t('reader.display.resetZoom')"
           @click="reset"
         />
       </section>

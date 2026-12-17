@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import type { SiteAdapter, SiteNavigationItem } from "@better-eh/core";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { librarySections, libraryUrl } from "../utils/reading-library-route";
@@ -56,13 +57,19 @@ export function useAppRouting(
             ? { ...item, href: nativeLink(item.href) }
             : item,
         ),
-        { id: "history", label: librarySections.history, href: libraryUrl(home.value, "history") },
-        { id: "later", label: librarySections.later, href: libraryUrl(home.value, "later") },
+        { id: "history", label: t(librarySections.history), href: libraryUrl(home.value, "history") },
+        { id: "later", label: t(librarySections.later), href: libraryUrl(home.value, "later") },
         ...(navigation.bookCache
-          ? [{ id: "books", label: "整本缓存", href: new URL("#better-eh-books", home.value).href }]
+          ? [{ id: "books", label: t("cache.library.title"), href: new URL("#better-eh-books", home.value).href }]
           : []),
-        { id: "preferences", label: "Better EH 设置", href: new URL("#better-eh-settings", home.value).href },
-        ...(canConfigureSync() ? [{ id: "sync-settings", label: "同步设置", href: syncSettingsUrl(home.value) }] : []),
+        {
+          id: "preferences",
+          label: t("settings.general.title"),
+          href: new URL("#better-eh-settings", home.value).href,
+        },
+        ...(canConfigureSync()
+          ? [{ id: "sync-settings", label: t("sync.settings.title"), href: syncSettingsUrl(home.value) }]
+          : []),
       ];
     });
     const galleryReadHref = computed(() => {
@@ -84,13 +91,13 @@ export function useAppRouting(
       const state = readNavigationState();
       const previous = state?.betterEh ? state.previousUrl : undefined;
       if (page.value.kind !== "reader") {
-        return { href: previous ?? home.value, label: "返回", useHistory: Boolean(previous) };
+        return { href: previous ?? home.value, label: t("navigation.back.default"), useHistory: Boolean(previous) };
       }
 
       if (readingQueue.value) {
         return {
           href: libraryUrl(home.value, "later"),
-          label: "返回稍后阅读",
+          label: t("navigation.back.later"),
           useHistory: state?.previousKind === "library",
         };
       }
@@ -103,10 +110,14 @@ export function useAppRouting(
           (previousGallery.origin === galleryUrl.origin &&
             previousGallery.pathname.replace(/\/$/, "") === galleryUrl.pathname.replace(/\/$/, ""))
         ) {
-          return { href: previous, label: "返回画廊", useHistory: true };
+          return { href: previous, label: t("navigation.back.gallery"), useHistory: true };
         }
       }
-      return { href: gallery ?? home.value, label: gallery ? "返回画廊" : "返回首页", useHistory: false };
+      return {
+        href: gallery ?? home.value,
+        label: gallery ? t("navigation.back.gallery") : t("navigation.back.home"),
+        useHistory: false,
+      };
     });
     return { activeUrl, home, nativeHref, navigationItems, galleryReadHref, back };
   }

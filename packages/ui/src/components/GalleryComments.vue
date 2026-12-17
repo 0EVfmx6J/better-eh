@@ -3,6 +3,7 @@ import { MessageSquare, RefreshCw, X } from "@lucide/vue";
 import { usePreferredReducedMotion, useScroll } from "@vueuse/core";
 import { computed, onBeforeUnmount, shallowRef, useId, useTemplateRef, watch } from "vue";
 import type { GalleryComments } from "@better-eh/core";
+import { t } from "../i18n";
 import { appendUnique } from "../utils/append-unique";
 import { stopScrollMomentum } from "../utils/stop-scroll-momentum";
 import BackToTopButton from "./BackToTopButton.vue";
@@ -244,7 +245,7 @@ function restoreFocus(): void {
     aria-haspopup="dialog"
     @click="open = true"
   >
-    评论<span v-if="total !== undefined" class="tabular-nums">{{ total }}</span>
+    {{ t("gallery.comments.title") }}<span v-if="total !== undefined" class="tabular-nums">{{ total }}</span>
   </Button>
 
   <Transition name="gallery-comments-drawer" @after-leave="restoreFocus">
@@ -268,7 +269,7 @@ function restoreFocus(): void {
         :load-more="loadMore"
         :loading="loading"
         :has-more="Boolean(comments?.moreHref)"
-        :error="failed ? '评论加载失败。' : undefined"
+        :error="failed ? t('gallery.comments.loadError') : undefined"
         :reached-end="reachedEnd"
         :active="open && active"
         :preload-distance="140"
@@ -279,7 +280,7 @@ function restoreFocus(): void {
             class="gallery-comments-header flex items-center justify-between gap-3 border-b border-solid border-line"
           >
             <h2 :id="titleId" class="flex items-baseline gap-2 text-[18px] font-bold">
-              评论
+              {{ t("gallery.comments.title") }}
               <span v-if="total !== undefined" class="text-[13px] font-normal text-muted tabular-nums">
                 {{ total }}
               </span>
@@ -287,19 +288,26 @@ function restoreFocus(): void {
             <div class="flex items-center gap-1">
               <Button
                 appearance="icon"
-                label="刷新评论"
+                :label="t('gallery.comments.refresh')"
                 tooltip
                 :loading="refreshing"
                 @click="refresh"
                 :icon="RefreshCw"
                 :icon-size="18"
               />
-              <Button appearance="icon" ref="closeButton" label="关闭评论" autofocus @click="close" :icon="X" />
+              <Button
+                appearance="icon"
+                ref="closeButton"
+                :label="t('gallery.comments.close')"
+                autofocus
+                @click="close"
+                :icon="X"
+              />
             </div>
           </header>
         </template>
         <template #default>
-          <Message v-if="refreshFailed" class="py-3 text-muted" text="刷新评论失败，可点击刷新按钮重试。" />
+          <Message v-if="refreshFailed" class="py-3 text-muted" :text="t('gallery.comments.refreshError')" />
           <ul v-if="comments?.items.length" role="list" class="m-0 list-none divide-y divide-solid divide-line p-0">
             <li
               v-for="comment in comments.items"
@@ -308,13 +316,13 @@ function restoreFocus(): void {
               :data-scroll-item="comment.id"
             >
               <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span class="font-semibold">{{ comment.author || "未知作者" }}</span>
+                <span class="font-semibold">{{ comment.author || t("gallery.comments.unknownAuthor") }}</span>
                 <span v-if="comment.posted" class="text-[12px] text-muted">{{ comment.posted }}</span>
                 <span
                   v-if="comment.score !== undefined"
                   class="ml-auto text-[12px] whitespace-nowrap text-muted tabular-nums"
                 >
-                  评分 {{ comment.score }}
+                  {{ t("gallery.comments.score", { score: comment.score }) }}
                 </span>
               </div>
               <p class="mt-1.5 leading-relaxed whitespace-pre-wrap">
@@ -334,11 +342,11 @@ function restoreFocus(): void {
           <Message
             v-else-if="!comments?.moreHref"
             class="py-5 text-muted"
-            :text="comments ? '暂无评论' : '无法读取评论。'"
+            :text="comments ? t('gallery.comments.empty') : t('site.comments.unavailable')"
           />
         </template>
         <template #after>
-          <BackToTopButton :visible="scrollY > 1" label="回到评论顶部" @click="backToTop" />
+          <BackToTopButton :visible="scrollY > 1" :label="t('gallery.comments.top')" @click="backToTop" />
         </template>
       </InfiniteScroll>
     </Dialog>

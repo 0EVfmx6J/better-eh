@@ -4,6 +4,7 @@ import { onClickOutside, useEventListener, useResizeObserver } from "@vueuse/cor
 import { computed, onMounted, toRef, useTemplateRef, shallowRef, onScopeDispose } from "vue";
 import type { TagChange } from "@better-eh/core";
 import type { useNavigation } from "../composables/useNavigation";
+import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { searchSigns } from "../utils/search-terms";
 import Button from "./base/Button.vue";
@@ -91,7 +92,7 @@ async function manage(href: string) {
     }
   } catch {
     if (!controller.signal.aborted) {
-      error.value = "无法加载我的标签，请检查登录状态。";
+      error.value = t("tags.list.loadError");
     }
   }
 }
@@ -103,10 +104,10 @@ async function save(change: TagChange) {
   error.value = "";
   try {
     await loaded.value.save(change);
-    messages.success("标签偏好已保存");
+    messages.success(t("tags.editor.preferencesSaved"));
     emit("dismiss", true);
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "保存失败，请重试。";
+    error.value = cause instanceof Error ? cause.message : t("common.error.save");
   } finally {
     busy.value = false;
   }
@@ -187,7 +188,7 @@ useResizeObserver(() => [props.anchor, panel.value], place);
           :icon-size="15"
           aria-haspopup="dialog"
           @click="manage(tagsHref)"
-          text="管理标签"
+          :text="t('tags.editor.manage')"
         />
       </div>
       <Button
@@ -197,34 +198,36 @@ useResizeObserver(() => [props.anchor, panel.value], place);
         :icon-size="17"
         :href="href"
         @click="emit('search', $event)"
-        :text="uploader ? '查看该用户上传的画廊' : '立即搜索此标签'"
+        :text="uploader ? t('tags.search.uploader') : t('tags.search.direct')"
       />
       <div class="tag-actions-heading">
-        <h3 id="tag-search-conditions" class="flex-1 font-semibold">{{ inSearch ? "已加入搜索框" : "加入搜索框" }}</h3>
+        <h3 id="tag-search-conditions" class="flex-1 font-semibold">
+          {{ inSearch ? t("tags.search.added") : t("tags.search.add") }}
+        </h3>
         <Button
           v-if="inSearch"
           appearance="plain"
           :icon="X"
           :icon-size="15"
-          label="从搜索框移除"
-          text="移除"
+          :label="t('tags.search.remove')"
+          :text="t('common.action.remove')"
           @click="emit('toggle', 'remove')"
         />
       </div>
       <div class="tag-conditions" role="group" aria-labelledby="tag-search-conditions">
         <Button
           v-for="item in searchSigns(term, optional)"
-          :key="item.label"
+          :key="item.sign"
           class="tag-condition"
           appearance="plain"
           :label="item.label"
-          :aria-describedby="'tag-hint-' + item.label"
+          :aria-describedby="'tag-hint-' + item.sign"
           :aria-pressed="selectedSign === item.sign"
           @click="emit('toggle', item.sign)"
         >
           <span class="tag-condition-sign" aria-hidden="true">{{ item.sign === "-" ? "−" : item.sign || "+" }}</span>
           <span class="font-semibold">{{ item.label }}</span>
-          <span :id="'tag-hint-' + item.label" class="text-[14px] text-muted">{{ item.hint }}</span>
+          <span :id="'tag-hint-' + item.sign" class="text-[14px] text-muted">{{ item.hint }}</span>
           <Check v-if="selectedSign === item.sign" :size="17" aria-hidden="true" />
         </Button>
       </div>
@@ -234,14 +237,14 @@ useResizeObserver(() => [props.anchor, panel.value], place);
     v-if="editor && tagKey && tagsHref"
     class="confirmation-dialog"
     :busy="busy"
-    aria-label="管理标签"
+    :aria-label="t('tags.editor.manage')"
     @dismiss="editor = false"
   >
     <div class="tag-preferences confirmation-content">
       <h2 class="wrap-anywhere">{{ tagKey }}</h2>
       <Select
         v-if="loaded?.group.groups.length"
-        aria-label="标签组"
+        :aria-label="t('tags.groups.title')"
         :disabled="busy"
         :model-value="loaded.group.activeGroup"
         @update:model-value="selectGroup"
@@ -259,8 +262,11 @@ useResizeObserver(() => [props.anchor, panel.value], place);
         @cancel="editor = false"
       />
       <template v-else>
-        <Message :text="error || (loaded ? '当前分组无法编辑，请检查原站权限。' : '正在读取我的标签…')" />
-        <Button v-if="error" text="重试" @click="manage(tagsHref)" /><Button text="关闭" @click="editor = false" />
+        <Message :text="error || (loaded ? t('tags.groups.locked') : t('tags.list.loading'))" />
+        <Button v-if="error" :text="t('common.action.retry')" @click="manage(tagsHref)" /><Button
+          :text="t('common.action.close')"
+          @click="editor = false"
+        />
       </template>
     </div>
   </Dialog>

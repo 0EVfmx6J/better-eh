@@ -297,13 +297,13 @@
 .rail-dot {
   @apply size-[6px] rounded-full bg-muted;
 }
-.rail-dot[data-image="已加载"] {
+.rail-dot[data-image="imageLoaded"] {
   background: var(--success-text);
 }
-.rail-dot[data-image="加载失败"] {
+.rail-dot[data-image="imageFailed"] {
   background: var(--danger-bg);
 }
-.rail-dot[data-image="加载中"] {
+.rail-dot[data-image="imageLoading"] {
   background: var(--selection);
 }
 

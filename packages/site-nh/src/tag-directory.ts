@@ -6,6 +6,7 @@ import {
   tagSearchEntry,
   type TagDirectory,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { containsHan, tagCompletionContexts } from "./tag-completion";
 import { tagNamespaces } from "./urls";
 
@@ -22,7 +23,7 @@ async function makeDirectory(source: string): Promise<TagDirectory> {
   for (const [group, type] of tagNamespaces) {
     const rows = groups.get(group);
     if (!rows) {
-      throw new Error("标签词库格式有误。");
+      throw new Error(t("site.dictionary.format"));
     }
     const records = rows.matchAll(
       /^        (?:'((?:\\.|[^'\\])*)'|([\w$]+)): \{ id: \d+, text: '((?:\\.|[^'\\])*)' \},?$/gm,
@@ -46,7 +47,7 @@ async function makeDirectory(source: string): Promise<TagDirectory> {
     });
   }
   if (!entries.length) {
-    throw new Error("标签词库为空。");
+    throw new Error(t("site.dictionary.empty"));
   }
   const index = await createTagIndex(entries);
   return {

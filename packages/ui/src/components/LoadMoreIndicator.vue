@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
@@ -35,14 +36,14 @@ const emit = defineEmits<{
       <LoadingSpinner v-if="loading" :size="18" />
       <Message v-else-if="error" as="span" class="infinite-error">
         <span>{{ error }}</span>
-        <Button appearance="compact" @click="emit('retry')" text="重试" />
+        <Button appearance="compact" @click="emit('retry')" :text="t('common.action.retry')" />
       </Message>
       <Button
         appearance="plain"
         v-else-if="showHint"
         class="infinite-hint min-h-9 rounded-[9px] px-3 py-1.5 text-[12px] text-muted [border:1px_solid_var(--line)] active:[transform:scale(.97)]"
         @click="emit('load')"
-        text="加载更多"
+        :text="t('common.scroll.loadMore')"
       />
     </div>
   </div>

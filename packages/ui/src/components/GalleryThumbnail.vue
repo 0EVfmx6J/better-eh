@@ -3,6 +3,7 @@ import { Check, Clock3, CloudUpload, Download, LoaderCircle, RotateCw } from "@l
 import { computed, shallowRef, watch } from "vue";
 import type { Thumbnail } from "@better-eh/core";
 import type { ThumbnailCacheStatus } from "../composables/types/thumbnail-cache";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
@@ -47,14 +48,15 @@ const emit = defineEmits<{
   choose: [];
 }>();
 const action = computed(() => {
-  const page = `第 ${props.thumb.index} 页`;
+  const page = props.thumb.index;
+  const failed = props.state?.status === "failed";
   if (props.remote) {
-    return props.state?.status === "failed" ? `重试同步${page}` : `同步${page}到服务器`;
+    return t(failed ? "cache.page.retrySync" : "cache.page.sync", { page });
   }
-  if (props.state?.status === "failed") {
-    return `重试${page}${props.state.retryPreview ? "预览" : "缓存"}`;
+  if (failed) {
+    return t(props.state?.retryPreview ? "cache.page.retryThumbnail" : "cache.page.retryCache", { page });
   }
-  return props.state?.status === "partial" ? `补齐${page}缓存` : `缓存${page}`;
+  return t(props.state?.status === "partial" ? "cache.page.complete" : "cache.page.save", { page });
 });
 const button = computed(() => props.actionable && !props.selecting);
 const icon = computed(() => {
@@ -90,7 +92,7 @@ watch(
     <a
       class="thumbnail-link"
       :href="selecting ? undefined : thumb.href"
-      :aria-label="selecting ? undefined : '阅读第 ' + thumb.index + ' 页'"
+      :aria-label="selecting ? undefined : t('cache.page.read', { page: thumb.index })"
       :aria-description="state?.description"
       :title="state?.description"
       @click="!selecting && emit('navigate', $event)"
@@ -103,7 +105,7 @@ watch(
       class="thumbnail-caption"
       :label="button ? action : undefined"
       :aria-description="state?.description"
-      :title="button ? state?.description + '，点击' + action : state?.description"
+      :title="button ? t('cache.page.action', { description: state?.description, action }) : state?.description"
       @click="button && emit('choose')"
     >
       <span class="thumbnail-number">{{ thumb.index }}</span>
@@ -116,13 +118,19 @@ watch(
           :stroke-width="state.status === 'complete' ? 2.5 : 2"
           aria-hidden="true"
         />
-        {{ button && state.status === "failed" ? (state.retryPreview ? "重试预览" : "失败重试") : state.label }}
+        {{
+          button && state.status === "failed"
+            ? state.retryPreview
+              ? t("cache.page.retryPreview")
+              : t("cache.page.retryFailed")
+            : state.label
+        }}
       </span>
       <span
         v-if="state?.steps !== undefined"
         class="thumbnail-progress"
         role="progressbar"
-        :aria-label="'第 ' + thumb.index + ' 页缓存进度'"
+        :aria-label="t('cache.page.progress', { page: thumb.index })"
         :aria-valuenow="state.steps"
         aria-valuemax="2"
         ><span :style="{ width: state.steps * 50 + '%' }"></span
@@ -133,7 +141,7 @@ watch(
       v-if="selecting && actionable"
       class="thumbnail-select"
       :aria-pressed="selected"
-      :label="'选择第 ' + thumb.index + ' 页'"
+      :label="t('cache.page.select', { page: thumb.index })"
       :aria-description="state?.description"
       @click="emit('choose')"
     >

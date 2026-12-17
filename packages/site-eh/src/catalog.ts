@@ -6,6 +6,7 @@ import {
   type GalleryTag,
   type SiteDocument,
 } from "@better-eh/core";
+import { siteLabels } from "@better-eh/core/messages";
 import { image, link, numeric } from "./dom";
 import { catalogPaginationParams, ehNavigation } from "./navigation";
 import { defaultFilterParams } from "./urls";
@@ -150,7 +151,12 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
   return {
     kind: "catalog",
     watched: section?.id === "watched",
-    title: base.pathname === "/favorites.php" ? "收藏夹" : query ? "搜索结果" : (section?.label ?? "画廊索引"),
+    title:
+      base.pathname === "/favorites.php"
+        ? siteLabels["site.menu.favorites"]
+        : query
+          ? siteLabels["site.catalog.results"]
+          : (section?.label ?? siteLabels["site.catalog.title"]),
     query,
     resultSummary: resultSummary || undefined,
     items: [...entries.values()],

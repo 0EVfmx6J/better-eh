@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, shallowReactive, watch, type Ref } from "vue";
 import type { ReaderFrame } from "@better-eh/core";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { usePageCacheStore } from "../stores/page-cache";
 
@@ -144,7 +145,7 @@ export function useReaderImages<T extends ReaderFrame>(
       brokenImages.delete(href);
     } catch (error) {
       if (!request.signal.aborted) {
-        imageRetryErrors.set(href, error instanceof Error ? error.message : "无法重新加载图片。");
+        imageRetryErrors.set(href, error instanceof Error ? error.message : t("reader.image.reloadError"));
       }
     } finally {
       if (requests.get(href) === request) {

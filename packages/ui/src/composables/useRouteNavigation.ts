@@ -2,6 +2,7 @@ import { useEventListener } from "@vueuse/core";
 import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { nativePageFlag, type PageLoader } from "@better-eh/core";
+import { t, siteText, locale } from "../i18n";
 import { pagePath } from "../routing/pagePath";
 import { readNavigationState } from "../utils/navigation-history";
 import { stopScrollMomentum } from "../utils/stop-scroll-momentum";
@@ -226,7 +227,7 @@ export function useRouteNavigation(
       return;
     }
     if (readerSeek && (entry.page.kind !== "reader" || entry.page.index !== index)) {
-      throw new Error(`找不到第 ${index} 页。`);
+      throw new Error(t("reader.progress.missing", { page: index }));
     }
     if (fromStart) {
       entry = await firstReaderPage(entry, signal);
@@ -289,7 +290,7 @@ export function useRouteNavigation(
     route.galleryRestoration.value = undefined;
     route.currentUrl.value = entry.url;
     route.page.value = syncReaderOnNavigation(entry, readerQueue, readerSnapshot);
-    document.title = entry.page.title + " · Better EH";
+    updateTitle(entry.page);
     const path = pagePath(entry.page);
     if (router.currentRoute.value.path !== path) {
       await router.replace(path);
@@ -343,7 +344,7 @@ export function useRouteNavigation(
           mode,
           index,
           queue,
-          message: error instanceof Error ? error.message : "页面加载失败。",
+          message: error instanceof Error ? error.message : t("common.error.page"),
         };
       }
     } finally {
@@ -365,7 +366,26 @@ export function useRouteNavigation(
     }
   }
 
+  function updateTitle(page: Page) {
+    if (viewActive?.value === false) {
+      return;
+    }
+    let title = page.title;
+    if (page.kind === "catalog" || page.kind === "tags") {
+      title = siteText(title);
+    } else if (page.kind === "rate-limited") {
+      title = t("navigation.limit.title");
+    }
+    document.title = title + " · Better EH";
+  }
+
   function connectLifecycle() {
+    watch(locale, () => {
+      const page = route.page.value;
+      if (page.kind !== "reader" && page.kind !== "gallery") {
+        updateTitle(localPage(route.currentUrl.value) ?? page);
+      }
+    });
     const stopNavigation = () => {
       active?.abort();
       cancelLoadMore();
@@ -373,8 +393,8 @@ export function useRouteNavigation(
     };
     onMounted(() => {
       const local = localPage(route.currentUrl.value);
-      if (local?.kind === "preferences" || local?.kind === "sync-settings" || local?.kind === "books") {
-        document.title = local.title + " · Better EH";
+      if (local) {
+        updateTitle(local);
       }
       showPageEntrance();
     });

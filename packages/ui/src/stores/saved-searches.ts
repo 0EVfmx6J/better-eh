@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { onScopeDispose, shallowRef } from "vue";
 import type { SavedSearch, SavedSearchRepository } from "@better-eh/core";
+import { t } from "../i18n";
 
 /**
  * 管理常用搜索及同步状态，离线时也能继续编辑。
@@ -18,7 +19,7 @@ export const useSavedSearchesStore = defineStore("saved-searches", () => {
     try {
       groups.value = repository.read();
     } catch {
-      error.value = "无法读取本机常用搜索。";
+      error.value = t("search.saved.readError");
     }
   }
   function initialize(source: SavedSearchRepository) {
@@ -41,7 +42,7 @@ export const useSavedSearchesStore = defineStore("saved-searches", () => {
       } while (changedWhileSyncing);
       error.value = "";
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : "常用搜索同步失败。";
+      error.value = cause instanceof Error ? cause.message : t("search.saved.syncError");
     } finally {
       reload();
       syncing.value = false;
@@ -56,7 +57,7 @@ export const useSavedSearchesStore = defineStore("saved-searches", () => {
       return true;
     } catch (cause) {
       reload();
-      error.value = cause instanceof Error ? cause.message : "无法保存常用搜索。";
+      error.value = cause instanceof Error ? cause.message : t("search.saved.writeError");
       return false;
     }
   }

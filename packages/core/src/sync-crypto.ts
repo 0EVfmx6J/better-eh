@@ -1,5 +1,6 @@
 import { Aes128Gcm, CipherSuite, HkdfSha256, type RecipientContext, type SenderContext } from "@hpke/core";
 import { DhkemX25519HkdfSha256 } from "@hpke/dhkem-x25519";
+import { t } from "./messages.ts";
 
 const suite = new CipherSuite({ kem: new DhkemX25519HkdfSha256(), kdf: new HkdfSha256(), aead: new Aes128Gcm() });
 const encoder = new TextEncoder();
@@ -54,7 +55,7 @@ export function encodePairingCode(publicKey: string, accessKey: string): string 
 function parsePairingCode(code: string) {
   const match = /^better-eh-v1\.([\w-]{43})\.([\w-]{43})$/.exec(code);
   if (!match?.[1] || !match[2]) {
-    throw new Error("同步配对码格式不正确。");
+    throw new Error(t("sync.transport.invalidPair"));
   }
   const publicKey = Uint8Array.from(atob(match[1].replaceAll("-", "+").replaceAll("_", "/")), (byte) =>
     byte.charCodeAt(0),
@@ -106,7 +107,7 @@ export async function createSyncRequest(pairingCode: string, payload: object, by
   const ciphertext = await context.seal(encodePayload({ accessKey, payload }, bytes));
   async function openResponseWithBytes(response: Uint8Array) {
     if (response.length < keySize + tagSize) {
-      throw new Error("同步响应密文不完整。");
+      throw new Error(t("sync.transport.invalidReply"));
     }
     const nonce = response.subarray(0, keySize);
     const { key, algorithm } = await responseParameters(context, enc, nonce);
@@ -133,7 +134,7 @@ export async function createSyncRequest(pairingCode: string, payload: object, by
 export async function openSyncRequest(recipientKey: CryptoKey, body: Uint8Array) {
   const endOfEnc = header.length + suite.kem.encSize;
   if (body.length < endOfEnc + tagSize || !header.every((byte, index) => byte === body[index])) {
-    throw new Error("同步请求密文格式不正确。");
+    throw new Error(t("sync.transport.invalidPacket"));
   }
   const enc = body.subarray(header.length, endOfEnc);
   const context = await suite.createRecipientContext({ recipientKey, enc, info: requestInfo });

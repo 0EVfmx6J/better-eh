@@ -1,4 +1,5 @@
 import { catalogCacheGroup, type PageCacheGroup, type SiteNavigationItem } from "@better-eh/core";
+import { siteLabels } from "@better-eh/core/messages";
 import { favoritesPath, galleryPath, galleryUrl, readerPath } from "./urls";
 
 /**
@@ -27,8 +28,8 @@ export function nhPageCacheGroup(url: URL): PageCacheGroup {
  */
 export function nhNavigation(url: URL): SiteNavigationItem[] {
   return [
-    { id: "home", label: "首页", href: new URL("/", url).href },
-    { id: "favorites", label: "收藏夹", href: new URL(favoritesPath, url).href },
-    { id: "tags", label: "标签目录", href: new URL("/tags/", url).href, native: true },
+    { id: "home", label: siteLabels["site.menu.home"], href: new URL("/", url).href },
+    { id: "favorites", label: siteLabels["site.menu.favorites"], href: new URL(favoritesPath, url).href },
+    { id: "tags", label: siteLabels["site.menu.tagDirectory"], href: new URL("/tags/", url).href, native: true },
   ];
 }

@@ -1,4 +1,5 @@
 import { readText as text, type ReaderFrame, type ReaderPage, type SiteDocument } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { image, link, numeric } from "./dom";
 import { readerPath } from "./urls";
 
@@ -86,7 +87,7 @@ export function parseReader(doc: SiteDocument, base: URL): ReaderPage | undefine
   });
   return {
     kind: "reader",
-    title: text(doc.querySelector("h1")) || "阅读器",
+    title: text(doc.querySelector("h1")) || t("site.reader.title"),
     image: src,
     width: frame.width,
     height: frame.height,

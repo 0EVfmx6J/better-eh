@@ -1,5 +1,5 @@
 import { h, render } from "vue";
-import { Button, themeStorageKey } from "@better-eh/ui";
+import { Button, themeStorageKey, t, locale } from "@better-eh/ui";
 import styles from "./native-pull.css?inline";
 
 /**
@@ -38,7 +38,7 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
   style.textContent = styles;
   shadow.append(style);
   render(
-    h(Button, { appearance: "plain", label: "切回 Better EH", tooltip: true, onClick: activate }, () => [
+    h(Button, { appearance: "plain", label: t("navigation.native.return"), tooltip: true, onClick: activate }, () => [
       h("span", { class: "cord" }),
       h("span", { class: "handle" }),
     ]),
@@ -81,6 +81,9 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
   async function show(animate: boolean): Promise<void> {
     const current = ++presentation;
     button.dataset.theme = pullTheme();
+    button.lang = locale.value;
+    button.title = t("navigation.native.return");
+    button.setAttribute("aria-label", button.title);
     button.disabled = true;
     document.body.append(host);
     await move(resting, animate, 70);

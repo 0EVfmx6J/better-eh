@@ -5,6 +5,7 @@ import {
   type GalleryComments,
   type SiteDocument,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { positiveInteger } from "./dom";
 import { galleryPath } from "./urls";
 
@@ -101,7 +102,7 @@ export function parseCommentsResponse(body: string, url: URL): GalleryComments {
     !Number.isSafeInteger(payload.num_pages) ||
     payload.num_pages < 0
   ) {
-    throw new Error("评论响应格式有误。");
+    throw new Error(t("site.comments.format"));
   }
 
   const rows: unknown[] = payload.result;

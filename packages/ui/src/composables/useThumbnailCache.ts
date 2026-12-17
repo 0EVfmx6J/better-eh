@@ -1,11 +1,30 @@
 import { useEventListener } from "@vueuse/core";
 import { computed, shallowReactive, shallowRef, watch } from "vue";
 import type { BookPageIndex, GalleryPage } from "@better-eh/core";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import type { ThumbnailCacheStatus } from "./types/thumbnail-cache";
 
 function pageSets(index: BookPageIndex) {
   return { readers: new Set(index.readers), images: new Set(index.images) };
+}
+
+function savedStatus(source: string, complete: boolean, reader: boolean, image: boolean): ThumbnailCacheStatus {
+  if (!complete && (reader || image)) {
+    const resource = reader ? t("cache.resource.readerPages") : t("cache.resource.images");
+    return {
+      status: "partial",
+      label: "1/2",
+      description: t("cache.status.partialDetail", { source, resource }),
+      steps: 1,
+    };
+  }
+  const label = complete ? t("cache.status.cached") : t("cache.status.notCached");
+  return {
+    status: complete ? "complete" : "empty",
+    label,
+    description: t("cache.source.status", { source, status: label }),
+  };
 }
 
 /**
@@ -95,11 +114,11 @@ export function useThumbnailCache(gallery: () => Pick<GalleryPage, "href" | "thu
   function runningStatus(index: number, complete: boolean, partial: boolean): ThumbnailCacheStatus | undefined {
     const position = selection.value.get(index);
     if (position !== undefined && position >= processed.value) {
-      return { status: "queued", label: "排队中", description: "等待缓存" };
+      return { status: "queued", label: t("cache.status.queued"), description: t("cache.status.waiting") };
     }
     if (remote.value) {
       if (position !== undefined) {
-        return { status: "saving", label: "同步中", description: "正在补齐并同步此页" };
+        return { status: "saving", label: t("cache.status.syncing"), description: t("cache.status.fillAndSync") };
       }
       return;
     }
@@ -107,17 +126,31 @@ export function useThumbnailCache(gallery: () => Pick<GalleryPage, "href" | "thu
       return;
     }
     if (complete) {
-      return { status: "saving", label: "重试中", description: "正在重试缩略图" };
+      return { status: "saving", label: t("cache.status.retrying"), description: t("cache.status.retryingThumbnail") };
     }
     const steps = partial ? 1 : 0;
-    return { status: "saving", label: partial ? "1/2" : "缓存中", description: `本机缓存中 ${steps}/2`, steps };
+    return {
+      status: "saving",
+      label: partial ? "1/2" : t("cache.status.caching"),
+      description: t("cache.status.localCaching", { steps }),
+      steps,
+    };
   }
+
+  const source = computed(() => (remote.value ? t("cache.source.server") : t("cache.source.local")));
+  const unknownStatus = computed<ThumbnailCacheStatus>(() => {
+    const label = remote.value
+      ? t("cache.status.pendingCheck")
+      : readFailed.value
+        ? t("cache.status.readFailed")
+        : t("cache.status.reading");
+    return { status: "unknown", label, description: t("cache.source.status", { source: source.value, status: label }) };
+  });
 
   function pageStatus(index: number): ThumbnailCacheStatus | undefined {
     if (!cache.available) {
       return;
     }
-    const source = remote.value ? "服务器" : "本机";
     const pages = remote.value ? confirmed.value : local.value;
     const reader = Boolean(pages?.readers.has(index));
     const image = Boolean(pages?.images.has(index));
@@ -130,31 +163,35 @@ export function useThumbnailCache(gallery: () => Pick<GalleryPage, "href" | "thu
       }
     }
     if (remote.value && failedRemote.value.has(index)) {
-      return { status: "failed", label: "同步失败", description: "服务器复核失败，可重新同步这一页" };
+      return {
+        status: "failed",
+        label: t("cache.status.syncFailed"),
+        description: t("cache.status.serverVerifyFailed"),
+      };
     }
     if (!pages) {
-      const label = remote.value ? "待校验" : readFailed.value ? "读取失败" : "读取中";
-      return { status: "unknown", label, description: source + label };
+      return unknownStatus.value;
     }
     if (!remote.value && !complete && failed.value.has(index)) {
-      return { status: "failed", label: "缓存失败", description: `本机${reader ? "正文图片" : "阅读页"}缓存失败` };
+      return {
+        status: "failed",
+        label: t("cache.status.failed"),
+        description: t("cache.status.localFailure", {
+          resource: reader ? t("cache.resource.images") : t("cache.resource.readerPages"),
+        }),
+      };
     }
     if (previewFailed) {
       return {
         status: "failed",
-        label: "预览失败",
+        label: t("cache.status.previewFailure"),
         retryPreview: complete,
-        description: `本机缩略图缓存失败，正文${complete ? "已缓存" : "未完整缓存"}`,
+        description: t("cache.status.thumbnailFailure", {
+          status: complete ? t("cache.status.cached") : t("cache.status.incomplete"),
+        }),
       };
     }
-    if (complete) {
-      return { status: "complete", label: "已缓存", description: `${source}已缓存` };
-    }
-    if (reader || image) {
-      const saved = reader ? "阅读页" : "正文图片";
-      return { status: "partial", label: "1/2", description: `${source}缓存进度 1/2，已保存${saved}`, steps: 1 };
-    }
-    return { status: "empty", label: "未缓存", description: `${source}未缓存` };
+    return savedStatus(source.value, complete, reader, image);
   }
 
   function pageState(index: number) {

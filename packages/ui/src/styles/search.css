@@ -14,7 +14,7 @@ form.search-form {
   scroll-padding: 4px;
 }
 .search-section-heading {
-  @apply flex min-h-[48px] items-center justify-between gap-[6px] font-semibold;
+  @apply flex min-h-[48px] flex-wrap items-center justify-between gap-x-[6px] font-semibold;
 }
 .search-section-heading button,
 .search-section-heading label {
@@ -101,7 +101,10 @@ form.search-form {
 }
 .search-scope {
   @apply grid items-center gap-[8px];
-  grid-template-columns: 72px repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+}
+.search-scope > span {
+  grid-column: 1 / -1;
 }
 .search-scope .pill {
   padding-inline: 2px;

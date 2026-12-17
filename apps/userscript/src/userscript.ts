@@ -6,6 +6,7 @@ import { nhAdapter } from "@better-eh/site-nh";
 import { nhCache } from "@better-eh/site-nh/cache";
 import { createStorage } from "@better-eh/storage";
 import { isRateLimited } from "@better-eh/storage/rate-limit";
+import { t } from "@better-eh/ui";
 import { loadOriginImage } from "./load-origin-image";
 import { mount } from "./mount";
 import { createNativePull, prefersReducedMotion } from "./native-pull";
@@ -106,7 +107,7 @@ function install(): void {
       }
     }
     if (isRateLimited(status, doc.body?.textContent ?? "")) {
-      return { kind: "rate-limited", title: "原站访问限流" };
+      return { kind: "rate-limited", title: t("navigation.limit.title") };
     }
   }
 

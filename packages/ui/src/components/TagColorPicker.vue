@@ -1,24 +1,25 @@
 <script setup lang="ts">
 import { Check, ChevronDown, Pipette, X } from "@lucide/vue";
 import { computed, shallowRef, useId, useTemplateRef } from "vue";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
 import Message from "./base/Message.vue";
 
-const swatches = [
-  { name: "红色", value: "#cc3d46" },
-  { name: "橙色", value: "#dc6a3a" },
-  { name: "金黄", value: "#d9a023" },
-  { name: "橄榄绿", value: "#79a13b" },
-  { name: "翠绿", value: "#2b9461" },
-  { name: "青绿", value: "#229e99" },
-  { name: "天蓝", value: "#368ebf" },
-  { name: "靛蓝", value: "#4168cb" },
-  { name: "紫色", value: "#7956c5" },
-  { name: "玫瑰粉", value: "#c4558e" },
-  { name: "棕色", value: "#916749" },
-  { name: "蓝灰", value: "#697485" },
-];
+const swatches = computed(() => [
+  { name: t("tags.palette.red"), value: "#cc3d46" },
+  { name: t("tags.palette.orange"), value: "#dc6a3a" },
+  { name: t("tags.palette.gold"), value: "#d9a023" },
+  { name: t("tags.palette.olive"), value: "#79a13b" },
+  { name: t("tags.palette.green"), value: "#2b9461" },
+  { name: t("tags.palette.teal"), value: "#229e99" },
+  { name: t("tags.palette.sky"), value: "#368ebf" },
+  { name: t("tags.palette.indigo"), value: "#4168cb" },
+  { name: t("tags.palette.purple"), value: "#7956c5" },
+  { name: t("tags.palette.rose"), value: "#c4558e" },
+  { name: t("tags.palette.brown"), value: "#916749" },
+  { name: t("tags.palette.slate"), value: "#697485" },
+]);
 
 const props = defineProps<{
   /**
@@ -80,18 +81,18 @@ function pickNative(event: Event): void {
 
 <template>
   <div class="tags-field">
-    <span>颜色</span>
+    <span>{{ t("tags.color.label") }}</span>
     <Button
       appearance="plain"
       ref="trigger"
       class="tag-color-trigger"
-      :label="'选择标签颜色，当前：' + (color || '默认颜色')"
+      :label="t('tags.color.choose', { color: color || t('tags.color.default') })"
       aria-haspopup="dialog"
       :aria-controls="dialogId"
       @click="open"
     >
       <span class="tag-color" :style="{ backgroundColor: color || defaultColor }" aria-hidden="true" />
-      <span>{{ color || "默认颜色" }}</span>
+      <span>{{ color || t("tags.color.default") }}</span>
       <ChevronDown :size="15" aria-hidden="true" />
     </Button>
   </div>
@@ -105,13 +106,13 @@ function pickNative(event: Event): void {
   >
     <div class="tag-color-panel">
       <header class="tag-color-header">
-        <h3 :id="dialogId + '-title'">选择标签颜色</h3>
-        <Button appearance="icon" autofocus label="关闭颜色面板" @click="close" :icon="X" />
+        <h3 :id="dialogId + '-title'">{{ t("tags.color.title") }}</h3>
+        <Button appearance="icon" autofocus :label="t('tags.color.close')" @click="close" :icon="X" />
       </header>
 
       <div class="tag-color-content">
         <fieldset class="tag-color-presets">
-          <legend>预设颜色</legend>
+          <legend>{{ t("tags.color.presets") }}</legend>
           <div class="tag-color-swatches">
             <label v-for="swatch in swatches" :key="swatch.value" class="tag-color-swatch" :title="swatch.name">
               <input
@@ -131,14 +132,14 @@ function pickNative(event: Event): void {
 
         <label class="tag-color-native">
           <span class="tag-color-preview" :style="{ backgroundColor: previewColor }" aria-hidden="true" />
-          <span>打开系统取色器</span>
+          <span>{{ t("tags.color.systemPicker") }}</span>
           <Pipette :size="18" aria-hidden="true" />
           <input :value="nativeColor" type="color" @input="pickNative" @change="pickNative" />
         </label>
 
         <div class="tag-color-custom">
           <label class="tag-color-hex">
-            <span>色值</span>
+            <span>{{ t("tags.color.hex") }}</span>
             <input
               v-model="draft"
               type="text"
@@ -150,19 +151,20 @@ function pickNative(event: Event): void {
               @keydown.enter.prevent="confirm"
             />
           </label>
-          <Button appearance="compact" @click="draft = ''" text="恢复默认" />
+          <Button appearance="compact" @click="draft = ''" :text="t('tags.color.reset')" />
         </div>
-        <Message
-          v-if="invalid"
-          :id="dialogId + '-error'"
-          class="tag-color-error"
-          text="输入 3 位或 6 位十六进制色值。"
-        />
+        <Message v-if="invalid" :id="dialogId + '-error'" class="tag-color-error" :text="t('tags.color.invalidHex')" />
       </div>
 
       <footer class="tag-color-footer">
-        <Button appearance="compact" @click="close" text="取消" />
-        <Button appearance="compact" variant="primary" :disabled="invalid" @click="confirm" text="应用颜色" />
+        <Button appearance="compact" @click="close" :text="t('common.action.cancel')" />
+        <Button
+          appearance="compact"
+          variant="primary"
+          :disabled="invalid"
+          @click="confirm"
+          :text="t('tags.color.apply')"
+        />
       </footer>
     </div>
   </Dialog>

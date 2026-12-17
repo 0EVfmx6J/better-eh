@@ -7,6 +7,7 @@ import type {
   SyncResponse,
   SyncScope,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { createSyncTransport } from "./transport";
 
 const requestLimit = 100;
@@ -170,10 +171,10 @@ export function createSyncClient(
     if (mutations.length) {
       const { results, refreshFailed } = await write(mutations);
       if (results.includes("conflict")) {
-        throw new Error("记录已在其他设备修改，请重新操作。");
+        throw new Error(t("library.storage.changed"));
       }
       if (refreshFailed || results.some((status) => status !== "applied")) {
-        throw new Error("同步未完成，请重试。");
+        throw new Error(t("sync.transport.incomplete"));
       }
       return;
     }

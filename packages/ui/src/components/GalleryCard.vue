@@ -1,10 +1,7 @@
-<script lang="ts">
-const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
-</script>
-
 <script setup lang="ts">
 import { Image, Star } from "@lucide/vue";
 import { computed, shallowRef } from "vue";
+import { t, formatDate, siteText } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import BookCacheButton from "./BookCacheButton.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
@@ -61,12 +58,14 @@ const failedFlag = shallowRef<string>();
 const pageCount = computed(() => {
   const { progressIndex, pages } = props.item;
   if (preferences.options.finished && pages && progressIndex === pages) {
-    return "已读完 · " + pages + " 页";
+    return t("catalog.card.finished", { count: pages });
   }
   if (progressIndex) {
-    return pages >= progressIndex ? `${progressIndex}/${pages} 页` : `第 ${progressIndex} 页`;
+    return pages >= progressIndex
+      ? t("catalog.card.progress", { index: progressIndex, count: pages })
+      : t("common.page.number", { page: progressIndex });
   }
-  return pages ? `${pages} 页` : "";
+  return pages ? t("common.page.count", { count: pages }) : "";
 });
 </script>
 
@@ -80,7 +79,7 @@ const pageCount = computed(() => {
     <label v-if="selecting" class="card-selector">
       <input
         type="checkbox"
-        :aria-label="'选择 ' + item.title"
+        :aria-label="t('common.selection.item', { name: item.title })"
         :checked="selected"
         :disabled="selectionBusy"
         @change="emit('select', $event)"
@@ -112,7 +111,7 @@ const pageCount = computed(() => {
             class="card-stars"
             :style="{ opacity: item.starOpacity }"
             role="img"
-            :aria-label="`评分 ${item.stars} 星，满分 5 星`"
+            :aria-label="t('catalog.card.rating', { stars: item.stars })"
             :title="`${item.stars} / 5`"
           >
             <Star
@@ -136,8 +135,8 @@ const pageCount = computed(() => {
             v-if="item.languageFlag"
             class="card-language"
             role="img"
-            :aria-label="item.languageFlag.label"
-            :title="item.languageFlag.label"
+            :aria-label="siteText(item.languageFlag.label)"
+            :title="siteText(item.languageFlag.label)"
           >
             <img
               v-if="failedFlag !== item.languageFlag.src"
@@ -145,16 +144,16 @@ const pageCount = computed(() => {
               alt=""
               @error="failedFlag = item.languageFlag.src"
             />
-            <span v-else>{{ item.languageFlag.label[0] }}</span>
+            <span v-else>{{ siteText(item.languageFlag.label)[0] }}</span>
           </span>
           <span
             v-if="item.fresh"
             class="mr-[5px] rounded-[5px] bg-ink px-[6px] py-[2px] align-middle text-[12px] font-medium text-surface"
-            >新增</span
+            >{{ t("catalog.card.new") }}</span
           >{{ item.title }}
         </component>
         <time v-if="item.recordedAt !== undefined" class="posted" :datetime="new Date(item.recordedAt).toISOString()">
-          {{ dateFormat.format(item.recordedAt) }}
+          {{ formatDate(item.recordedAt) }}
         </time>
         <p v-else-if="item.posted" class="posted">{{ item.posted }}</p>
       </div>

@@ -2,6 +2,7 @@
 import { useLocalStorage } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
 import type { CatalogPage, GallerySummary } from "@better-eh/core";
+import { t, siteText } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import BookmarkButton from "./BookmarkButton.vue";
@@ -134,12 +135,12 @@ function toggleFilters(event: MouseEvent): void {
     :desktop="desktop"
     :open-action-href="openActionHref"
     @open-actions="(event, item) => emit('openActions', event, item)"
-    :title="page.title"
+    :title="siteText(page.title)"
     :query="page.query"
     :result-summary="page.resultSummary"
     :items="mainItems"
-    :items-title="page.itemsTitle"
-    :featured="featured"
+    :items-title="page.itemsTitle && siteText(page.itemsTitle)"
+    :featured="featured && { ...featured, title: siteText(featured.title) }"
     :list-key="listKey"
     bulk-action="save"
     :selection-busy="busy"
@@ -155,12 +156,12 @@ function toggleFilters(event: MouseEvent): void {
         :aria-busy="filtersPending"
         @click="toggleFilters"
       >
-        忽略过滤
+        {{ t("search.scope.ignoreFilters") }}
         <span class="filter-switch-track" aria-hidden="true"></span>
       </Button>
     </template>
     <template #filters>
-      <nav v-if="page.categories.length" class="filters flex" aria-label="画廊分类">
+      <nav v-if="page.categories.length" class="filters flex" :aria-label="t('catalog.list.categories')">
         <Button
           appearance="compact"
           v-for="category in page.categories"
@@ -173,7 +174,7 @@ function toggleFilters(event: MouseEvent): void {
       </nav>
     </template>
     <template #empty>
-      <p class="empty">{{ page.emptyMessage ?? "没有找到画廊。可以试试其他关键词或分类。" }}</p>
+      <p class="empty">{{ page.emptyMessage ? siteText(page.emptyMessage) : t("catalog.list.empty") }}</p>
     </template>
     <template #quickAction="{ item }">
       <BookmarkButton

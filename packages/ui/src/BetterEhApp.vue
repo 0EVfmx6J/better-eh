@@ -21,6 +21,7 @@ import { useGalleryLibrary } from "./composables/useGalleryLibrary";
 import { useGallerySearch } from "./composables/useGallerySearch";
 import { useNavigation } from "./composables/useNavigation";
 import { useReader } from "./composables/useReader";
+import { t, locale } from "./i18n";
 import { useBookCacheStore } from "./stores/book-cache";
 import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
@@ -233,7 +234,7 @@ function activate(event: MouseEvent, url: string | undefined) {
     :preload-direction="readerPreloadDirection"
     :end-indicator-class="{ 'reader-end-reveal': Boolean(reader && chromeVisible) }"
     :data-theme="theme"
-    lang="zh-CN"
+    :lang="locale"
     role="region"
     aria-label="Better EH"
     tabindex="0"
@@ -304,14 +305,14 @@ function activate(event: MouseEvent, url: string | undefined) {
         <LoadingSpinner :size="17" aria-hidden="true" />
         {{
           openingNative?.value
-            ? "正在打开原站…"
+            ? t("navigation.native.opening")
             : seekingReader
-              ? "正在跳页"
+              ? t("reader.navigation.seeking")
               : returningToStart
-                ? "正在返回第 1 页"
+                ? t("reader.navigation.returnFirst")
                 : refreshing
-                  ? "正在刷新"
-                  : "正在加载"
+                  ? t("common.status.refreshing")
+                  : t("common.status.loading")
         }}
       </Message>
     </template>
@@ -326,7 +327,7 @@ function activate(event: MouseEvent, url: string | undefined) {
   <BackToTopButton
     :visible="showBackToTop && !reader"
     :data-theme="theme"
-    lang="zh-CN"
+    :lang="locale"
     :title="backToTopTitle"
     :disabled="Boolean(pending)"
     @click="backToTop"

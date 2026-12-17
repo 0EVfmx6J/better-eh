@@ -5,11 +5,19 @@ import type { ReadingGallery, Thumbnail } from "@better-eh/core";
 import { useBookCacheInspection } from "../composables/useBookCacheInspection";
 import { useThumbnailBatch } from "../composables/useThumbnailBatch";
 import { useThumbnailCache } from "../composables/useThumbnailCache";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import ThumbnailSources from "./ThumbnailSources.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
+
+const imageLabels = {
+  imageFailed: "reader.image.failed",
+  imageLoaded: "reader.image.loaded",
+  imagePending: "reader.image.pending",
+  imageLoading: "reader.image.loading",
+} as const;
 
 const props = defineProps<{
   /**
@@ -27,7 +35,7 @@ const props = defineProps<{
   /**
    * 阅读器内的图片状态，独立于持久化进度。
    */
-  imageStatus: (index: number) => string | undefined;
+  imageStatus: (index: number) => keyof typeof imageLabels | undefined;
   /**
    * 按需解析目标缩略图批次。
    */
@@ -143,7 +151,7 @@ watch(
           appearance="compact"
           :loading="inspection.pending.value"
           @click="inspection.refresh"
-          :text="inspection.refreshError.value ? '重试校验' : '刷新'"
+          :text="inspection.refreshError.value ? t('cache.progress.retryCheck') : t('common.action.refresh')"
         />
       </div>
     </div>
@@ -151,7 +159,7 @@ watch(
       ref="strip"
       @wheel="onWheel"
       class="rail-window relative overflow-x-auto overscroll-contain"
-      aria-label="阅读页缩略图"
+      :aria-label="t('reader.thumbnails.title')"
     >
       <div
         class="rail-pages"
@@ -166,15 +174,15 @@ watch(
             appearance="plain"
             class="rail-image"
             :aria-current="index === item.index ? 'page' : undefined"
-            :title="item.status"
-            :aria-description="item.status"
-            :label="'跳到第 ' + item.index + ' 页'"
+            :title="item.status && t(imageLabels[item.status])"
+            :aria-description="item.status && t(imageLabels[item.status])"
+            :label="t('reader.progress.goToPage', { page: item.index })"
             @click="emit('seek', item.index)"
           >
             <ThumbnailTile v-if="item.thumb" :thumb="item.thumb" /><span
               v-else
               class="grid aspect-[4/5] place-items-center rounded bg-panel text-muted"
-              >{{ thumbs?.has(item.index) ? "暂无" : "…" }}</span
+              >{{ thumbs?.has(item.index) ? t("common.status.none") : "…" }}</span
             >
             <span class="flex min-h-[24px] items-center justify-center gap-[5px] tabular-nums"
               ><span v-if="item.status" class="rail-dot" :data-image="item.status" aria-hidden="true"></span
@@ -186,14 +194,14 @@ watch(
             appearance="plain"
             class="min-h-[36px] w-full rounded-[7px] text-[14px]"
             :disabled="!item.actionable"
-            :label="'第 ' + item.index + ' 页，' + item.state.description"
+            :label="t('common.page.state', { page: item.index, state: item.state.description })"
             :data-state="item.state.status"
             @click="cache.savePages(gallery, [item.index])"
-            :text="item.state.status === 'failed' ? '失败重试' : item.state.label"
+            :text="item.state.status === 'failed' ? t('cache.page.retryFailed') : item.state.label"
           />
         </div>
       </div>
     </div>
-    <Button v-if="failed" appearance="compact" text="重试缩略图" @click="fetchMissing" />
+    <Button v-if="failed" appearance="compact" :text="t('reader.thumbnails.retry')" @click="fetchMissing" />
   </div>
 </template>

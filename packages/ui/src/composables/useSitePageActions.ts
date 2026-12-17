@@ -1,4 +1,5 @@
 import type { PageLoader, GalleryFavorite, GalleryPage, PageCache, SiteAdapter, TagChange } from "@better-eh/core";
+import { t } from "../i18n";
 import type { createNavigationState } from "./createNavigationState";
 import type { useNavigationHistory } from "./useNavigationHistory";
 
@@ -65,14 +66,14 @@ export function useSitePageActions(
   async function loadTagGroup(href: string, signal: AbortSignal) {
     const entry = await loader.load(href, signal, true);
     if (entry.page.kind !== "tags") {
-      throw new Error("请先在原站登录，再管理标签。");
+      throw new Error(t("tags.list.signIn"));
     }
     const group = entry.page;
     return {
       group,
       async save(change: TagChange) {
         if (route.savingTags.value) {
-          throw new Error("正在保存其他标签。");
+          throw new Error(t("tags.editor.busy"));
         }
         route.savingTags.value = true;
         try {
@@ -91,7 +92,7 @@ export function useSitePageActions(
       return;
     }
     if (route.refreshing.value || route.savingTags.value) {
-      throw new Error("请等当前操作完成后再试。");
+      throw new Error(t("common.error.busy"));
     }
     route.savingTags.value = true;
     try {

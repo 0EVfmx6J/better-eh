@@ -9,6 +9,7 @@ import type {
   ReadingProgress,
 } from "@better-eh/core";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
+import { t } from "../i18n";
 import { useTagDirectoryStore } from "../stores/tag-directory";
 import Button from "./base/Button.vue";
 import BookCacheButton from "./BookCacheButton.vue";
@@ -102,10 +103,10 @@ const emit = defineEmits<{
 const metadata = computed(() => {
   const gallery = props.page;
   return [
-    { label: "语言", value: gallery.language },
-    { label: "上传者", value: gallery.uploader, tag: props.uploaderTag },
-    { label: "评分", value: gallery.rating },
-    { label: "发布日期", value: gallery.posted },
+    { label: t("gallery.metadata.language"), value: gallery.language },
+    { label: t("gallery.metadata.uploader"), value: gallery.uploader, tag: props.uploaderTag },
+    { label: t("gallery.metadata.rating"), value: gallery.rating },
+    { label: t("gallery.metadata.posted"), value: gallery.posted },
   ].filter((item) => item.value);
 });
 
@@ -121,23 +122,26 @@ function tagLink(tag: GalleryTag) {
   } as const;
 }
 
-const tagGroupLabels = new Map([
-  ["language", "语言"],
-  ["parody", "原作"],
-  ["character", "角色"],
-  ["group", "社团"],
-  ["artist", "画师"],
-  ["category", "分类"],
-  ["tag", "标签"],
-  ["cosplayer", "角色扮演者"],
-  ["female", "女性"],
-  ["male", "男性"],
-  ["mixed", "混合"],
-  ["other", "其他"],
-  ["location", "地点"],
-  ["reclass", "重新分类"],
-  ["misc", "杂项"],
-]);
+const tagGroupLabels = computed(
+  () =>
+    new Map([
+      ["language", t("gallery.metadata.language")],
+      ["parody", t("gallery.tags.parody")],
+      ["character", t("gallery.tags.character")],
+      ["group", t("gallery.tags.group")],
+      ["artist", t("gallery.tags.artist")],
+      ["category", t("gallery.tags.category")],
+      ["tag", t("gallery.metadata.tags")],
+      ["cosplayer", t("gallery.tags.cosplayer")],
+      ["female", t("gallery.tags.female")],
+      ["male", t("gallery.tags.male")],
+      ["mixed", t("gallery.tags.mixed")],
+      ["other", t("gallery.tags.other")],
+      ["location", t("gallery.tags.location")],
+      ["reclass", t("gallery.tags.reclass")],
+      ["misc", t("gallery.tags.misc")],
+    ]),
+);
 const galleryTagGroups = computed(() => {
   const gallery = props.page;
   const groups = new Map<string | undefined, GalleryTag[]>();
@@ -151,7 +155,7 @@ const galleryTagGroups = computed(() => {
   }
   return Array.from(groups, ([namespace, tags]) => ({
     namespace,
-    label: namespace ? (tagGroupLabels.get(namespace) ?? namespace) : "未分类",
+    label: namespace ? (tagGroupLabels.value.get(namespace) ?? namespace) : t("gallery.tags.uncategorized"),
     tags,
   }));
 });
@@ -161,7 +165,10 @@ const galleryTagGroups = computed(() => {
   <section class="detail" :class="{ 'detail-with-cover': page.cover }">
     <div class="detail-copy">
       <p class="category">
-        {{ page.category }}<span v-if="page.pages">{{ page.category ? " / " : "" }}{{ page.pages }} 页</span>
+        {{ page.category
+        }}<span v-if="page.pages"
+          >{{ page.category ? " / " : "" }}{{ t("common.page.count", { count: page.pages }) }}</span
+        >
       </p>
       <h1>{{ page.title }}</h1>
       <p v-if="page.subtitle && page.subtitle !== page.title" class="subtitle">{{ page.subtitle }}</p>
@@ -185,14 +192,15 @@ const galleryTagGroups = computed(() => {
             :href="galleryProgress.href"
             @click="emit('navigate', $event, galleryProgress.href)"
           >
-            从第 {{ galleryProgress.index }} 页开始阅读 <ArrowRight :size="17" aria-hidden="true" />
+            {{ t("gallery.reading.resumeFrom", { page: galleryProgress.index }) }}
+            <ArrowRight :size="17" aria-hidden="true" />
           </Button>
           <Button
             :variant="galleryProgress ? 'secondary' : 'primary'"
             :href="galleryReadHref"
             @click="emit('startReading', $event)"
           >
-            {{ galleryProgress ? "从头开始阅读" : "进入阅读" }}
+            {{ galleryProgress ? t("gallery.reading.fromStart") : t("gallery.reading.read") }}
             <ArrowRight :size="17" aria-hidden="true" />
           </Button>
         </div>
@@ -213,13 +221,13 @@ const galleryTagGroups = computed(() => {
           class="progress-reset"
           :icon="RotateCcw"
           :icon-size="16"
-          text="重置到第 1 页"
+          :text="t('gallery.reading.reset')"
           @click="emit('resetProgress')"
         />
         <BookCacheProgress :href="page.href" />
       </div>
     </div>
-    <dl v-if="galleryTagGroups.length" class="detail-tag-groups" aria-label="画廊标签">
+    <dl v-if="galleryTagGroups.length" class="detail-tag-groups" :aria-label="t('gallery.tags.title')">
       <div v-for="group in galleryTagGroups" :key="group.namespace ?? ''" class="detail-tag-group">
         <dt>{{ group.label }}</dt>
         <dd>
@@ -239,9 +247,9 @@ const galleryTagGroups = computed(() => {
   </section>
   <div class="section-title flex items-center justify-between gap-2">
     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <h2 :id="thumbnailsHeading">页面缩略图</h2>
+      <h2 :id="thumbnailsHeading">{{ t("gallery.thumbnails.title") }}</h2>
       <span v-if="page.thumbnails.length" class="count whitespace-nowrap">
-        {{ page.thumbnails[0]?.index }}–{{ page.thumbnails.at(-1)?.index }} 页
+        {{ t("common.page.range", { first: page.thumbnails[0]?.index, last: page.thumbnails.at(-1)?.index }) }}
       </span>
     </div>
     <GalleryComments
@@ -262,5 +270,5 @@ const galleryTagGroups = computed(() => {
     :heading="thumbnailsHeading"
     @navigate="(event, href) => emit('navigate', event, href)"
   />
-  <p v-else class="empty">没有可用的页面缩略图。</p>
+  <p v-else class="empty">{{ t("gallery.thumbnails.empty") }}</p>
 </template>

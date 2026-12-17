@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { onScopeDispose, shallowRef } from "vue";
 import type { SearchHistoryEntry, SearchHistoryRepository } from "@better-eh/core";
+import { t } from "../i18n";
 
 /**
  * 读取和保存近期搜索记录。
@@ -36,7 +37,7 @@ export const useSearchHistoryStore = defineStore("search-history", () => {
   async function refresh(): Promise<void> {
     const source = repository;
     if (source) {
-      await update(() => source.read(), "无法读取搜索历史。");
+      await update(() => source.read(), t("search.history.readError"));
     }
   }
 
@@ -48,7 +49,7 @@ export const useSearchHistoryStore = defineStore("search-history", () => {
     const source = repository;
     if (source) {
       const time = Date.now();
-      void update(() => source.remember(term, time), "无法保存搜索历史。");
+      void update(() => source.remember(term, time), t("search.history.saveError"));
     }
   }
 
@@ -59,7 +60,7 @@ export const useSearchHistoryStore = defineStore("search-history", () => {
     }
     clearing.value = true;
     try {
-      return await update(() => source.clear(), "无法清空搜索历史，请重试。");
+      return await update(() => source.clear(), t("search.history.clearError"));
     } finally {
       clearing.value = false;
     }

@@ -1,4 +1,5 @@
 import { searchCompletionRanges, type CompleteTags, type TagCompletionContext } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { tagNamespaces } from "./urls";
 
 const tagTypes = new Map<string, string>(
@@ -56,11 +57,11 @@ async function findTags(query: string, type: string | undefined, signal: AbortSi
     signal,
   });
   if (!response.ok) {
-    throw new Error("标签联想请求失败。");
+    throw new Error(t("site.dictionary.suggestError"));
   }
   const result: unknown = await response.json();
   if (!Array.isArray(result)) {
-    throw new Error("标签联想响应格式有误。");
+    throw new Error(t("site.dictionary.invalidSuggestion"));
   }
 
   const rows: unknown[] = result;

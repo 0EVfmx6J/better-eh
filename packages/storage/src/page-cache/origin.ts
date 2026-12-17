@@ -1,4 +1,5 @@
 import { delay } from "es-toolkit";
+import { t } from "@better-eh/core/messages";
 import { isRateLimited } from "./isRateLimited";
 
 const rateLimitDelay = 60_000;
@@ -26,7 +27,7 @@ export function createPageOrigin(initiallyRateLimited: boolean) {
       throw signal.reason;
     }
     if (blockedUntil > Date.now()) {
-      throw new SiteAccessError("站点触发了访问限流，请稍后重试。");
+      throw new SiteAccessError(t("site.access.rateLimit"));
     }
     const wait = availableAt - Date.now();
     if (wait > 0) {
@@ -47,7 +48,7 @@ export function createPageOrigin(initiallyRateLimited: boolean) {
             ? Number(retryAfter) * 1000
             : Date.parse(retryAfter ?? "") - Date.now();
         blockedUntil = Date.now() + (milliseconds > 0 ? milliseconds : rateLimitDelay);
-        throw new SiteAccessError("站点触发了访问限流，请稍后重试。");
+        throw new SiteAccessError(t("site.access.rateLimit"));
       }
       const finalUrl = new URL(response.url || url.href);
       if (
@@ -55,10 +56,10 @@ export function createPageOrigin(initiallyRateLimited: boolean) {
         finalUrl.origin !== url.origin ||
         (response.redirected && /^\/login\/?$/.test(finalUrl.pathname))
       ) {
-        throw new SiteAccessError("请在原站完成登录后重试。");
+        throw new SiteAccessError(t("site.access.loginAgain"));
       }
       if (!response.ok) {
-        throw new Error("站点返回 HTTP " + response.status + "。");
+        throw new Error(t("site.access.http", { code: response.status }));
       }
       return parse(body, finalUrl);
     } finally {

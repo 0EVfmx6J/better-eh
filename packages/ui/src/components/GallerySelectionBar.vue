@@ -2,6 +2,7 @@
 import { BookmarkPlus, ListChecks, Trash2 } from "@lucide/vue";
 import { computed } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import FloatingSelectionBar from "./FloatingSelectionBar.vue";
@@ -55,8 +56,8 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
     :open="open"
     :busy="busy"
     role="group"
-    aria-label="批量操作"
-    exit-label="退出多选"
+    :aria-label="t('catalog.selection.label')"
+    :exit-label="t('catalog.selection.exit')"
     @exit="emit('exit')"
   >
     <Message as="span" class="selection-summary" aria-atomic="true">
@@ -64,12 +65,12 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
         <ListChecks v-if="!covers.length" :size="22" />
         <GalleryCover v-for="item in covers" :key="item.href" :image="item.cover" lazy />
       </span>
-      <span>已选 <strong class="selection-count">{{ items.length }}</strong> 项</span>
+      <span class="selection-count">{{ t("catalog.selection.selected", { count: items.length }) }}</span>
     </Message>
     <Button
       appearance="plain"
       class="selection-all"
-      :text="allSelected ? '取消全选' : '全选'"
+      :text="allSelected ? t('common.selection.none') : t('common.selection.all')"
       :aria-pressed="allSelected"
       :disabled="busy || empty"
       @click="emit('toggleAll')"
@@ -79,8 +80,8 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
       :variant="action === 'delete' ? 'danger-subtle' : 'primary'"
       :icon="action === 'delete' ? Trash2 : BookmarkPlus"
       :icon-size="17"
-      :text="action === 'delete' ? '删除' : '稍后阅读'"
-      :label="action === 'delete' ? '批量删除' : '批量加入稍后阅读'"
+      :text="action === 'delete' ? t('common.action.delete') : t('library.section.later')"
+      :label="action === 'delete' ? t('catalog.selection.delete') : t('catalog.selection.saveLater')"
       :aria-haspopup="action === 'delete' ? 'dialog' : undefined"
       tooltip
       :disabled="busy || !items.length"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from "vue";
+import { t, locale } from "../i18n";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import type { FrameNotice } from "./types/native-frame";
@@ -32,16 +33,19 @@ function close() {
 </script>
 
 <template>
-  <Message as="div" class="native-frame-notice">
+  <Message as="div" class="native-frame-notice" :lang="locale">
     <Button
       ref="dismiss"
       appearance="plain"
       class="notice-dismiss"
-      label="关闭原站提示"
+      :label="t('navigation.native.close')"
       tooltip
       @click="close"
       text="×"
     />
-    <span>原站页面无法在这里载入。 <a :href="notice.href" target="_blank" rel="noopener">在新标签页打开原站</a></span>
+    <span
+      >{{ t("navigation.native.blocked") }}
+      <a :href="notice.href" target="_blank" rel="noopener">{{ t("navigation.native.newTab") }}</a></span
+    >
   </Message>
 </template>

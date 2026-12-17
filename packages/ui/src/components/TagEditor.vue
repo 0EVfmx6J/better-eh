@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useTemplateRef } from "vue";
 import type { ManagedTag, TagChange, TagPreferences } from "@better-eh/core";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import TagColorPicker from "./TagColorPicker.vue";
@@ -68,23 +69,27 @@ function submit(): void {
   <form
     ref="form"
     class="tags-editor"
-    :aria-label="tag ? '编辑标签 ' + tag.name : '添加标签'"
+    :aria-label="tag ? t('tags.editor.edit', { name: tag.name }) : t('tags.editor.add')"
     tabindex="-1"
     @submit.prevent="submit"
   >
-    <h2 v-if="!tag && !initialName">添加标签</h2>
+    <h2 v-if="!tag && !initialName">{{ t("tags.editor.add") }}</h2>
     <fieldset class="tags-fields" :disabled="saving">
       <label v-if="!tag && !initialName" class="tags-field">
-        标签名称
+        {{ t("tags.editor.name") }}
         <input v-model="name" placeholder="namespace:tag" required />
       </label>
       <TagColorPicker v-model="preferences.color" :default-color="defaultColor" />
       <label class="tags-field">
-        权重
+        {{ t("tags.editor.weight") }}
         <input v-model.number="preferences.weight" type="number" min="-99" max="99" step="1" required />
       </label>
-      <label class="tags-check"><input v-model="preferences.watched" type="checkbox" /> 关注</label>
-      <label class="tags-check"><input v-model="preferences.hidden" type="checkbox" /> 隐藏</label>
+      <label class="tags-check"
+        ><input v-model="preferences.watched" type="checkbox" /> {{ t("tags.editor.watch") }}</label
+      >
+      <label class="tags-check"
+        ><input v-model="preferences.hidden" type="checkbox" /> {{ t("tags.editor.hide") }}</label
+      >
     </fieldset>
     <Message type="error" v-if="error" variant="notice" :text="error" />
     <div class="flex flex-wrap gap-2">
@@ -93,9 +98,9 @@ function submit(): void {
         variant="primary"
         type="submit"
         :disabled="saving"
-        :text="saving ? '保存中…' : '保存'"
+        :text="saving ? t('common.status.saving') : t('common.action.save')"
       />
-      <Button appearance="compact" :disabled="saving" @click="emit('cancel')" text="取消" />
+      <Button appearance="compact" :disabled="saving" @click="emit('cancel')" :text="t('common.action.cancel')" />
     </div>
   </form>
 </template>

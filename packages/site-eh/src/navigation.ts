@@ -1,4 +1,5 @@
 import { catalogCacheGroup, type PageCacheGroup, type SiteNavigationItem } from "@better-eh/core";
+import { siteLabels } from "@better-eh/core/messages";
 import { galleryPath, readerPath } from "./urls";
 
 /**
@@ -29,14 +30,14 @@ export function ehPageCacheGroup(url: URL): PageCacheGroup {
 }
 
 const sections: SiteNavigationItem[] = [
-  { id: "home", label: "首页", href: "/" },
-  { id: "watched", label: "关注", href: "/watched" },
-  { id: "popular", label: "热门", href: "/popular" },
-  { id: "torrents", label: "种子", href: "/torrents.php", native: true },
-  { id: "favorites", label: "收藏夹", href: "/favorites.php" },
-  { id: "settings", label: "设置", href: "/uconfig.php", native: true },
-  { id: "uploads", label: "我的上传", href: "https://upld.e-hentai.org/manage", native: true },
-  { id: "tags", label: "我的标签", href: "/mytags" },
+  { id: "home", label: siteLabels["site.menu.home"], href: "/" },
+  { id: "watched", label: siteLabels["site.menu.watched"], href: "/watched" },
+  { id: "popular", label: siteLabels["site.menu.popular"], href: "/popular" },
+  { id: "torrents", label: siteLabels["site.menu.torrents"], href: "/torrents.php", native: true },
+  { id: "favorites", label: siteLabels["site.menu.favorites"], href: "/favorites.php" },
+  { id: "settings", label: siteLabels["site.menu.settings"], href: "/uconfig.php", native: true },
+  { id: "uploads", label: siteLabels["site.menu.uploads"], href: "https://upld.e-hentai.org/manage", native: true },
+  { id: "tags", label: siteLabels["site.menu.myTags"], href: "/mytags" },
 ];
 
 /**

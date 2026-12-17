@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, useId, useTemplateRef } from "vue";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
 import { useGallerySelection } from "../composables/useGallerySelection";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import GalleryCard from "./GalleryCard.vue";
@@ -68,10 +69,10 @@ const props = defineProps<{
   selectionBusy: boolean;
 }>();
 const { layout } = storeToRefs(usePreferencesStore());
-const layouts = [
-  { value: "grid", label: "网格视图", icon: Grid2X2, size: 17 },
-  { value: "list", label: "列表视图", icon: List, size: 18 },
-];
+const layouts = computed(() => [
+  { value: "grid", label: t("catalog.layout.grid"), icon: Grid2X2, size: 17 },
+  { value: "list", label: t("catalog.layout.list"), icon: List, size: 18 },
+]);
 const selecting = defineModel<boolean>("selecting", { required: true });
 const emit = defineEmits<{
   /**
@@ -162,7 +163,7 @@ async function exitSelection() {
         <p v-if="resultSummary" class="catalog-result-summary" lang="en">{{ resultSummary }}</p>
       </div>
       <div class="catalog-controls">
-        <span class="count">{{ allItems.length }} 个画廊</span>
+        <span class="count">{{ t("catalog.list.count", { count: allItems.length }) }}</span>
         <slot name="controls" />
         <Button
           v-if="allItems.length"
@@ -171,8 +172,8 @@ async function exitSelection() {
           :aria-expanded="selecting"
           :variant="selecting ? 'primary' : 'secondary'"
           @click="selecting = !selecting"
-          :label="selecting ? '取消多选' : undefined"
-          :text="selecting ? '取消' : '多选'"
+          :label="selecting ? t('catalog.selection.cancel') : undefined"
+          :text="selecting ? t('common.action.cancel') : t('catalog.selection.enter')"
         />
         <div class="flex min-w-0 items-center gap-2">
           <slot name="view-options" />
@@ -180,7 +181,7 @@ async function exitSelection() {
             :model-value="layout === 'list' ? 'list' : 'grid'"
             :options="layouts"
             compact
-            aria-label="浏览布局"
+            :aria-label="t('catalog.layout.label')"
             @update:model-value="layout = $event"
           />
         </div>

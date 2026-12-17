@@ -1,4 +1,5 @@
 import { searchTokens } from "@better-eh/core";
+import { t } from "../i18n";
 
 /**
  * 忽略正负号比较同一个条件，保留原始引号和精确匹配符。
@@ -46,10 +47,22 @@ export function mergeTerms(current: string[], query: string, toggle = false) {
  */
 export function searchSigns(term: string, optional: boolean) {
   const uploader = /^[-~]?uploader:/i.test(term);
-  const include = { sign: "", label: "包含", hint: uploader ? "只看该用户上传的画廊" : "只看带此标签的画廊" };
-  const exclude = { sign: "-", label: "排除", hint: uploader ? "跳过该用户上传的画廊" : "跳过带此标签的画廊" };
+  const include = {
+    sign: "",
+    label: t("search.terms.include"),
+    hint: uploader ? t("search.terms.includeUploader") : t("search.terms.includeTag"),
+  };
+  const exclude = {
+    sign: "-",
+    label: t("search.terms.exclude"),
+    hint: uploader ? t("search.terms.excludeUploader") : t("search.terms.excludeTag"),
+  };
   if (optional && !uploader) {
-    return [include, exclude, { sign: "~", label: "可选", hint: "可选标签中至少匹配一个" }] as const;
+    return [
+      include,
+      exclude,
+      { sign: "~", label: t("search.terms.optional"), hint: t("search.terms.optionalHint") },
+    ] as const;
   }
   return [include, exclude] as const;
 }

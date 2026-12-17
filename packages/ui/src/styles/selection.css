@@ -25,14 +25,17 @@
   outline-offset: -3px;
 }
 .selection-summary {
-  @apply flex min-w-0 flex-1 items-center whitespace-nowrap;
+  @apply flex min-w-0 flex-1 items-center;
   container: selection / inline-size;
   gap: 11px;
   font-size: 14px;
   font-weight: 500;
 }
 .selection-count {
-  font-size: 17px;
+  padding-inline-end: 6px;
+  font-weight: 600;
+  line-height: 1.25;
+  word-break: keep-all;
   font-variant-numeric: tabular-nums;
 }
 .selection-covers {
@@ -160,9 +163,6 @@
     gap: 8px;
     font-size: 13px;
   }
-  .selection-count {
-    font-size: 16px;
-  }
   .selection-all {
     min-width: 66px;
     margin-inline-end: 3px;
@@ -185,7 +185,7 @@
     display: none;
   }
 }
-@container selection (width < 128px) {
+@container selection (width < 150px) {
   .selection-covers {
     display: none;
   }

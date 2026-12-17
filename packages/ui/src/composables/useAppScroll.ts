@@ -1,4 +1,5 @@
 import { computed, type Ref } from "vue";
+import { t } from "../i18n";
 import type { useNavigation } from "./useNavigation";
 import type { useReader } from "./useReader";
 
@@ -50,7 +51,7 @@ export function useAppScroll(
     class: { "shell main": true, "reader-main": Boolean(reader.value) },
     "aria-busy": busy.value,
     tabindex: reader.value && !desktopNavigation.value ? 0 : undefined,
-    "aria-label": reader.value && !desktopNavigation.value ? "阅读内容，按回车切换菜单" : undefined,
+    "aria-label": reader.value && !desktopNavigation.value ? t("reader.toolbar.hint") : undefined,
     onClick: tapReader,
     onKeydown: (event: KeyboardEvent) => {
       if (event.key === "Enter" && event.target === event.currentTarget && reader.value && !desktopNavigation.value) {

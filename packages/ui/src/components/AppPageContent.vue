@@ -2,6 +2,7 @@
 import { storeToRefs } from "pinia";
 import { computed, provide } from "vue";
 import { RouterView } from "vue-router";
+import { t } from "../i18n";
 import { pageContentKey } from "../routing/pageContentKey";
 import type { PageContentProps } from "../routing/types/page-content";
 import { useReadingLibraryStore } from "../stores/reading-library";
@@ -33,8 +34,13 @@ provide(pageContentKey, { props, openLink: (event, href) => emit("navigate", eve
     class="flex flex-wrap items-center gap-3"
   >
     <span class="grow">{{ failure.message }}</span>
-    <Button appearance="compact" @click="retryNavigation" text="重试" />
-    <Button appearance="compact" v-if="nativeLink" :href="nativeLink(failure.url)" text="打开原站" />
+    <Button appearance="compact" @click="retryNavigation" :text="t('common.action.retry')" />
+    <Button
+      appearance="compact"
+      v-if="nativeLink"
+      :href="nativeLink(failure.url)"
+      :text="t('navigation.header.openOriginal')"
+    />
   </Message>
   <Message v-if="(page.kind === 'catalog' || readingGallery) && libraryError" variant="notice" :text="libraryError" />
   <RouterView />

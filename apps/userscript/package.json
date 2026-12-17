@@ -14,6 +14,7 @@
     "@better-eh/site-nh": "workspace:*",
     "@better-eh/storage": "workspace:*",
     "@better-eh/ui": "workspace:*",
+    "fflate": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:"
   },

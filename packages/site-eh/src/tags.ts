@@ -1,4 +1,5 @@
 import type { ManagedTag, SiteDocument, TagChange, TagsPage } from "@better-eh/core";
+import { siteLabels, t } from "@better-eh/core/messages";
 
 interface TagSource {
   /**
@@ -79,7 +80,7 @@ function buildTagsPage(data: Omit<TagsPage, "submit">, source: TagSource): TagsP
     async submit(change) {
       if (change.kind === "edit") {
         if (!source.api || !data.tags.some((tag) => tag.id === change.id)) {
-          throw new Error("请在原站编辑此标签。");
+          throw new Error(t("site.tags.editOnSite"));
         }
         await saveTag(source.api, change);
         const { kind: _kind, ...preferences } = change;
@@ -124,20 +125,20 @@ async function saveTag(
     }),
   });
   if (!response.ok) {
-    throw new Error("保存标签失败（HTTP " + response.status + "）。");
+    throw new Error(t("site.tags.saveHttp", { code: response.status }));
   }
   const result: unknown = await response.json();
   if (!result || typeof result !== "object") {
-    throw new Error("原站未确认保存。");
+    throw new Error(t("site.tags.saveUnconfirmed"));
   }
   if ("login" in result && result.login) {
-    throw new Error("请先在原站登录。");
+    throw new Error(t("site.access.signIn"));
   }
   if ("error" in result && typeof result.error === "string" && result.error) {
     throw new Error(result.error);
   }
   if (!("tagid" in result) || Number(result.tagid) !== Number(change.id)) {
-    throw new Error("原站未确认保存。");
+    throw new Error(t("site.tags.saveUnconfirmed"));
   }
 }
 
@@ -163,7 +164,7 @@ function tagFormBody(
   body.set("tagweight_new", "10");
   if (change.kind === "add") {
     if (!page.canAdd) {
-      throw new Error("此标签组无法添加标签。");
+      throw new Error(t("site.tags.cannotAdd"));
     }
     body.set("usertag_action", "add");
     body.set("tagname_new", change.name);
@@ -177,11 +178,11 @@ function tagFormBody(
     }
   } else {
     if (!change.ids.length || change.ids.some((id) => !page.tags.some((tag) => tag.id === id))) {
-      throw new Error("请重新选择要操作的标签。");
+      throw new Error(t("site.tags.reselect"));
     }
     const target = change.kind === "move" ? change.target : "0";
     if (change.kind === "move" && !page.groups.some((group) => group.id === target && group.id !== page.activeGroup)) {
-      throw new Error("请选择其他标签组。");
+      throw new Error(t("site.tags.otherGroup"));
     }
     body.set("usertag_action", "mass");
     body.set("usertag_target", target);
@@ -208,24 +209,24 @@ async function submitTagForm(
   const body = tagFormBody(page, source, change);
   const response = await fetch(source.url, { method: "POST", credentials: "same-origin", body });
   if (!response.ok) {
-    throw new Error("标签操作失败（HTTP " + response.status + "）。");
+    throw new Error(t("site.tags.http", { code: response.status }));
   }
   const url = new URL(response.url || source.url.href);
   const template = document.createElement("template");
   template.innerHTML = await response.text();
   const updated = url.origin === source.url.origin && parseTags(template.content, url);
   if (!updated || updated.activeGroup !== page.activeGroup) {
-    throw new Error("无法确认操作结果，请在原站检查。");
+    throw new Error(t("site.tags.check"));
   }
   if (change.kind === "add") {
     const name = change.name.trim().toLowerCase();
     const matchingTag = updated.tags.some((tag) => tag.name.toLowerCase() === name);
     const addedTag = updated.tags.some((tag) => !page.tags.some((saved) => saved.id === tag.id));
     if (!matchingTag && !addedTag) {
-      throw new Error("原站未添加此标签，请检查标签名称。");
+      throw new Error(t("site.tags.invalid"));
     }
   } else if (updated.tags.some((tag) => change.ids.includes(tag.id))) {
-    throw new Error("部分标签仍在原分组，请检查后重试。");
+    throw new Error(t("site.tags.partialMove"));
   }
   return updated;
 }
@@ -264,7 +265,7 @@ export function parseTags(doc: SiteDocument, url: URL): TagsPage | undefined {
   return buildTagsPage(
     {
       kind: "tags",
-      title: "我的标签",
+      title: siteLabels["site.menu.myTags"],
       groups,
       activeGroup,
       groupEnabled: doc.querySelector<HTMLInputElement>("#tagset_enable")?.checked ?? true,

@@ -1,12 +1,13 @@
+import { t } from "../i18n";
 import type { LibraryPage, LibrarySection } from "./types/reading-library-route";
 
 /**
  * 本地阅读库支持的分组以及界面显示的名字。
  */
 export const librarySections = {
-  history: "浏览历史",
-  later: "稍后阅读",
-} satisfies Record<LibrarySection, string>;
+  history: "library.section.history",
+  later: "library.section.later",
+} as const satisfies Record<LibrarySection, string>;
 
 /**
  * 把阅读库分组编码进当前站点的本地路由。
@@ -33,7 +34,7 @@ export function libraryUrl(home: string, section: LibrarySection): string {
 export function libraryPage(url: string, home: string): LibraryPage | undefined {
   for (const section of ["history", "later"] as const) {
     if (url === libraryUrl(home, section)) {
-      return { kind: "library", section, title: librarySections[section] };
+      return { kind: "library", section, title: t(librarySections[section]) };
     }
   }
 }

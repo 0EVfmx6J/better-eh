@@ -10,13 +10,14 @@ import type {
   ServerBookProgress,
   Thumbnail,
 } from "@better-eh/core";
+import { t } from "../i18n";
 import type { BookTask } from "./types/book-cache";
 
 function failureMessage(error: unknown): string {
   if (error instanceof DOMException && error.name === "QuotaExceededError") {
-    return "本机空间不足，请清理缓存后重试。";
+    return t("cache.storage.quota");
   }
-  return error instanceof Error ? error.message : "无法保存整本缓存。";
+  return error instanceof Error ? error.message : t("cache.error.book");
 }
 
 /**
@@ -151,7 +152,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
       return;
     }
     if (!server) {
-      throw new Error("服务器版本仅支持校验本机清单。");
+      throw new Error(t("cache.error.legacyVerify"));
     }
     tasks.set(key(href), {
       ...current,
@@ -285,7 +286,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
 
   async function remove(href: string) {
     if (!repository || removing.value || tasks.get(href)?.status === "saving" || queue.has(href)) {
-      throw new Error("请先暂停缓存。");
+      throw new Error(t("cache.error.pauseFirst"));
     }
     removing.value = href;
     try {

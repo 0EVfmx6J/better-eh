@@ -2,6 +2,7 @@
 import { storeToRefs } from "pinia";
 import GalleryDetail from "../components/GalleryDetail.vue";
 import { usePageContent } from "../composables/usePageContent";
+import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { useReadingLibraryStore } from "../stores/reading-library";
 
@@ -22,9 +23,9 @@ async function resetProgress() {
   }
   const result = await library.changeLibrary({ type: "visit", gallery, progress: { href, index: 1 } });
   if (result && library.progressByGalleryHref[gallery.href]?.index === 1) {
-    messages.success("阅读进度已重置到第 1 页");
+    messages.success(t("gallery.reading.resetDone"));
   } else {
-    messages.error("重置进度失败，请重试。");
+    messages.error(t("gallery.reading.resetFailed"));
   }
 }
 </script>

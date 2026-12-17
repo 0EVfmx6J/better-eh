@@ -10,6 +10,7 @@ import type {
   Thumbnail,
 } from "@better-eh/core";
 import { pageCacheNames, type CacheRules } from "@better-eh/core/cache";
+import { t } from "@better-eh/core/messages";
 import type { createImageCacheLoaders } from "../image-cache";
 import type { BookAsset } from "../types/book-cache";
 import { coversBook } from "./inventory";
@@ -212,7 +213,7 @@ export function createBookDatabase(rules: CacheRules) {
   function pageKey(href: string) {
     const address = rules.address(href);
     if (!address) {
-      throw new Error("无法识别要缓存的页面。");
+      throw new Error(t("cache.storage.unknownPage"));
     }
     return pageCacheNames(address).name;
   }
@@ -371,7 +372,7 @@ export function createBookDatabase(rules: CacheRules) {
       const books = tx.objectStore("books");
       const book = await books.get(href);
       if (!book) {
-        throw new Error("本机缓存已被删除。");
+        throw new Error(t("cache.storage.removed"));
       }
       // 普通阅读可能已在下载失败时补齐这张图片。
       if (!imageKey || !(await tx.objectStore("images").getKey([href, imageKey]))) {
@@ -386,7 +387,7 @@ export function createBookDatabase(rules: CacheRules) {
   async function latest(href: string) {
     const saved = await (await open()).get("books", href);
     if (!saved) {
-      throw new Error("本机缓存已被删除。");
+      throw new Error(t("cache.storage.removed"));
     }
     return progress(saved);
   }
@@ -427,7 +428,7 @@ export function createBookDatabase(rules: CacheRules) {
     return write(async (tx) => {
       const book = await tx.objectStore("books").get(href);
       if (!book) {
-        throw new Error("本机缓存已被删除。");
+        throw new Error(t("cache.storage.removed"));
       }
       // 下载期间普通阅读也可能补回失败页，按实际落盘的键确定本轮缺口。
       const { pages, images } = await storedKeys(tx, href);
@@ -450,7 +451,7 @@ export function createBookDatabase(rules: CacheRules) {
       delete book.unfinished;
       book.skipped = skipped;
       if (!skipped.pages.length && !skipped.thumbnails.length && !skipped.cover && !coversBook(book, book, "all")) {
-        throw new Error("本机缓存清单不完整，请重试。");
+        throw new Error(t("cache.inventory.missing"));
       }
       await commit(tx, book, "images");
       return progress(book);

@@ -2,6 +2,7 @@
 import { ArrowDown } from "@lucide/vue";
 import { useEventListener } from "@vueuse/core";
 import { useTemplateRef, watch } from "vue";
+import { t } from "../i18n";
 import LoadingSpinner from "./LoadingSpinner.vue";
 
 defineProps<{
@@ -57,11 +58,11 @@ useEventListener(() => (reveal.value ? visual : null), ["resize", "scroll"], pos
     :aria-hidden="edge ? undefined : true"
     :role="edge ? 'status' : undefined"
   >
-    <span v-if="edge === 'bottom'" class="scroll-edge-chip">已经到底了</span>
+    <span v-if="edge === 'bottom'" class="scroll-edge-chip">{{ t("common.scroll.end") }}</span>
     <span v-else class="scroll-edge-chip pull-refresh-chip">
       <LoadingSpinner v-if="refreshing" :size="16" />
       <ArrowDown v-else :size="16" :class="{ 'pull-refresh-ready': ready }" />
-      {{ refreshing ? "正在刷新" : ready ? "松手刷新" : "下拉刷新" }}
+      {{ refreshing ? t("common.status.refreshing") : ready ? t("common.scroll.release") : t("common.scroll.pull") }}
     </span>
   </div>
 </template>

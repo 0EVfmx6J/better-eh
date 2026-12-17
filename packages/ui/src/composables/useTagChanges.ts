@@ -1,5 +1,6 @@
 import { ref, shallowRef, watch } from "vue";
 import type { TagChange } from "@better-eh/core";
+import { t } from "../i18n";
 
 type Feedback = {
   /**
@@ -48,7 +49,11 @@ export function useTagChanges(commit: (change: TagChange) => Promise<void>) {
       feedback.value = { type: "status", tagId, text: message };
       return true;
     } catch (reason) {
-      feedback.value = { type: "error", tagId, text: reason instanceof Error ? reason.message : "标签操作失败。" };
+      feedback.value = {
+        type: "error",
+        tagId,
+        text: reason instanceof Error ? reason.message : t("tags.list.actionError"),
+      };
       return false;
     } finally {
       saving.value = false;
@@ -57,13 +62,13 @@ export function useTagChanges(commit: (change: TagChange) => Promise<void>) {
 
   async function move(): Promise<void> {
     const ids = [...selected.value];
-    if (target.value && (await apply({ kind: "move", ids, target: target.value }, "已移动所选标签。"))) {
+    if (target.value && (await apply({ kind: "move", ids, target: target.value }, t("tags.list.moved")))) {
       selected.value = [];
     }
   }
 
   async function remove(): Promise<void> {
-    if (await apply({ kind: "remove", ids: [...selected.value] }, "已删除所选标签。")) {
+    if (await apply({ kind: "remove", ids: [...selected.value] }, t("tags.list.removed"))) {
       selected.value = [];
     }
   }

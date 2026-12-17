@@ -9,6 +9,7 @@ import {
   type TagCompletionContext,
   type TagDirectory,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { loadEhTagCounts } from "./load-eh-tag-counts";
 import { readTagSnapshot, saveTagSnapshot } from "./tag-snapshot";
 
@@ -62,7 +63,7 @@ function record(value: unknown): value is Record<string, unknown> {
 type Row = [string, string, string, number];
 async function parseRows(raw: unknown) {
   if (!record(raw) || !Array.isArray(raw.data)) {
-    throw new Error("标签词库格式有误。");
+    throw new Error(t("site.dictionary.format"));
   }
 
   const rows: Row[] = [];
@@ -117,7 +118,7 @@ async function makeDirectory(rows: unknown[], time = 0): Promise<TagDirectory> {
     }
   });
   if (!entries.length || entries.length !== rows.length) {
-    throw new Error("标签词库为空。");
+    throw new Error(t("site.dictionary.empty"));
   }
   const index = await createTagIndex(entries);
 

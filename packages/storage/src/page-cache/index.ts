@@ -13,6 +13,7 @@ import {
   type TagChange,
   type TagsPage,
 } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import type { createBookDatabase } from "../book-cache/database";
 import { createRequestQueue } from "../request-queue";
 import { createLocalPageCache } from "./local";
@@ -142,7 +143,7 @@ export function createPageLoader(
   function load(href: string, signal: AbortSignal, refresh = false, priority = 1): Promise<PageEntry> {
     const url = pageUrl(href);
     if (url.origin !== location.origin) {
-      return Promise.reject(new Error("此链接需要在原站打开。"));
+      return Promise.reject(new Error(t("site.access.useOriginal")));
     }
     const group = adapter.pageCacheGroup(url);
     const groupKey = group.kind + ":" + group.key;
@@ -172,7 +173,7 @@ export function createPageLoader(
           template.innerHTML = html;
           const page = adapter.parse(template.content, finalUrl);
           if (!page) {
-            throw new Error("无法读取此页面，可以从原站打开。");
+            throw new Error(t("site.access.parsePage"));
           }
           if (page.kind === "catalog") {
             page.items = uniqBy(page.items, (item) => item.href);
@@ -198,13 +199,13 @@ export function createPageLoader(
     if (parseCommentsResponse) {
       const url = pageUrl(href);
       if (url.origin !== location.origin) {
-        throw new Error("评论链接无效。");
+        throw new Error(t("site.comments.invalidLink"));
       }
       return enqueue(() => read(url, signal, refresh, parseCommentsResponse));
     }
     const comments = await readGalleryComments(href, signal, refresh);
     if (comments.moreHref) {
-      throw new Error("无法读取完整评论。");
+      throw new Error(t("site.comments.loadAllError"));
     }
     return comments;
   }
@@ -212,7 +213,7 @@ export function createPageLoader(
   async function readGalleryComments(href: string, signal: AbortSignal, refresh: boolean) {
     const { page } = await load(href, signal, refresh);
     if (page.kind !== "gallery" || !page.comments) {
-      throw new Error("无法读取评论。");
+      throw new Error(t("site.comments.unavailable"));
     }
     return page.comments;
   }
@@ -237,7 +238,7 @@ export function createPageLoader(
       const task = enqueue(async () => {
         const current = favorites.has(group) ? favorites.get(group) : favorite;
         if (!current) {
-          throw new Error("当前原站会话无法操作收藏。");
+          throw new Error(t("site.favorite.session"));
         }
         if (!("submit" in current)) {
           return current;
@@ -252,7 +253,7 @@ export function createPageLoader(
     // EH 在原站弹窗里保存收藏；关闭后重新读取详情页确认结果。
     const { page } = await load(gallery.href, new AbortController().signal, true);
     if (page.kind !== "gallery" || !page.favorite) {
-      throw new Error("无法确认收藏状态，请刷新页面后重试。");
+      throw new Error(t("site.favorite.refresh"));
     }
     return page.favorite;
   }

@@ -3,6 +3,7 @@ import { ArrowLeft, X } from "@lucide/vue";
 import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
 import { searchTokens, type SearchFilters, type CompleteTags } from "@better-eh/core";
+import { t } from "../i18n";
 import { mergeTerms, searchSigns } from "../utils/search-terms";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
@@ -60,9 +61,9 @@ function applyGroup(query: string) {
 const invalid = computed(() => {
   const { min, max } = filters.value ?? {};
   if ([min, max].some((value) => value && (!Number.isSafeInteger(Number(value)) || Number(value) < 1))) {
-    return "页数需要填写正整数。";
+    return t("search.filters.positivePages");
   }
-  return min && max && Number(min) > Number(max) ? "最少页数不能超过最多页数。" : "";
+  return min && max && Number(min) > Number(max) ? t("search.filters.pageOrder") : "";
 });
 const canSearch = computed(
   () =>
@@ -84,7 +85,7 @@ const chips = computed(() =>
     return {
       term,
       sign,
-      label: signs[current]?.label ?? "可选",
+      label: signs[current]?.label ?? t("search.terms.optional"),
       text: value.replace(/^([\w-]+:)"([^"]+)\$"$/, "$1$2") || term,
       next: next.label,
       replacement: next.sign + value,
@@ -143,7 +144,7 @@ function search(): void {
     id="better-eh-gallery-search"
     ref="panel"
     :class="desktop ? 'search-panel-desktop' : 'search-panel-mobile'"
-    :aria-label="desktop ? '搜索画廊' : undefined"
+    :aria-label="desktop ? t('search.panel.title') : undefined"
     :aria-labelledby="desktop ? undefined : 'better-eh-gallery-search-title'"
     :close-on-backdrop="desktop"
     @dismiss="emit('close')"
@@ -153,9 +154,15 @@ function search(): void {
         v-if="!desktop"
         class="sticky top-0 z-3 flex items-center gap-2 border-b border-line bg-surface py-1.5 pt-[max(6px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pl-[max(12px,env(safe-area-inset-left))]"
       >
-        <Button appearance="icon" label="返回" @click="emit('close')" :icon="ArrowLeft" :icon-size="22" />
-        <h2 id="better-eh-gallery-search-title" class="grow text-[17px] font-[650]">搜索画廊</h2>
-        <Button variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
+        <Button
+          appearance="icon"
+          :label="t('navigation.back.default')"
+          @click="emit('close')"
+          :icon="ArrowLeft"
+          :icon-size="22"
+        />
+        <h2 id="better-eh-gallery-search-title" class="grow text-[17px] font-[650]">{{ t("search.panel.title") }}</h2>
+        <Button variant="primary" :disabled="!canSearch" @click="search" :text="t('search.panel.submit')" />
       </div>
       <TagSearchBox
         ref="searchBox"
@@ -166,26 +173,26 @@ function search(): void {
             : 'pt-3 pr-[max(16px,env(safe-area-inset-right))] pb-[max(16px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))]'
         "
         :complete-tags="completeTags"
-        :placeholder="conditions.length ? '添加更多条件' : '输入关键词或标签'"
+        :placeholder="conditions.length ? t('search.panel.more') : t('search.panel.placeholder')"
         @load="emit('loadTags')"
         @add="addConditions"
         @search="search"
         @select-history="restoreHistory"
       >
         <template v-if="desktop" #actions>
-          <Button variant="primary" :disabled="!canSearch" @click="search" text="搜索" />
-          <Button appearance="icon" label="关闭搜索" tooltip @click="emit('close')" :icon="X" />
+          <Button variant="primary" :disabled="!canSearch" @click="search" :text="t('search.panel.submit')" />
+          <Button appearance="icon" :label="t('search.panel.close')" tooltip @click="emit('close')" :icon="X" />
         </template>
         <div v-if="conditions.length">
           <div class="search-section-heading">
-            <h3 id="better-eh-search-conditions" class="font-semibold">搜索条件</h3>
+            <h3 id="better-eh-search-conditions" class="font-semibold">{{ t("search.terms.title") }}</h3>
             <Button
               appearance="plain"
-              label="清空全部搜索条件"
+              :label="t('search.terms.clear')"
               aria-haspopup="dialog"
               @mousedown.prevent
               @click="confirmClear = true"
-              text="清空全部"
+              :text="t('search.terms.clearAll')"
             />
           </div>
           <ul class="search-chips m-0 list-none p-0" aria-labelledby="better-eh-search-conditions">
@@ -193,8 +200,8 @@ function search(): void {
               <Button
                 appearance="plain"
                 class="search-condition-toggle"
-                :label="chip.label + ' ' + chip.text + '，切换为' + chip.next"
-                :title="chip.term + ' · 点击切换为' + chip.next"
+                :label="t('search.terms.cycle', { mode: chip.label, term: chip.text, next: chip.next })"
+                :title="t('search.terms.next', { term: chip.term, next: chip.next })"
                 @click="cycle(index, chip.replacement)"
               >
                 <span class="search-condition-label">{{ chip.label }}</span>
@@ -203,7 +210,7 @@ function search(): void {
               <Button
                 appearance="plain"
                 class="search-condition-remove"
-                :label="'移除 ' + chip.text"
+                :label="t('search.terms.remove', { term: chip.text })"
                 @click="removeCondition(index)"
                 :icon="X"
                 :icon-size="16"
@@ -222,9 +229,9 @@ function search(): void {
     </div>
     <ConfirmationDialog
       v-if="confirmClear"
-      title="清空全部搜索条件？"
-      message="将移除所有已添加的标签。"
-      confirm-label="清空"
+      :title="t('search.terms.clearTitle')"
+      :message="t('search.terms.clearHelp')"
+      :confirm-label="t('common.action.clear')"
       :busy="false"
       error=""
       @cancel="confirmClear = false"

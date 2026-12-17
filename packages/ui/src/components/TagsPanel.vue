@@ -3,6 +3,7 @@ import { Plus, Search } from "@lucide/vue";
 import { computed, nextTick, ref, shallowRef, useId } from "vue";
 import type { TagChange, TagsPage } from "@better-eh/core";
 import { useTagChanges } from "../composables/useTagChanges";
+import { t } from "../i18n";
 import { useTagDirectoryStore } from "../stores/tag-directory";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
@@ -82,7 +83,7 @@ function makeInert(element: Element): void {
 }
 
 async function save(change: TagChange): Promise<void> {
-  if (await apply(change, change.kind === "edit" ? "已保存标签。" : "已添加标签。")) {
+  if (await apply(change, change.kind === "edit" ? t("tags.editor.saved") : t("tags.editor.added"))) {
     await closeEditor();
   }
 }
@@ -91,7 +92,7 @@ async function save(change: TagChange): Promise<void> {
 <template>
   <section aria-labelledby="tags-title" :aria-busy="saving">
     <div class="tags-heading flex flex-wrap items-center justify-between gap-3">
-      <h1 id="tags-title">{{ page.title }}</h1>
+      <h1 id="tags-title">{{ t("site.menu.myTags") }}</h1>
       <Button
         appearance="compact"
         variant="primary"
@@ -101,11 +102,11 @@ async function save(change: TagChange): Promise<void> {
         :aria-expanded="Boolean(editor && editor.tagId === undefined)"
         :disabled="saving"
         @click="toggleEditor"
-        text="添加标签"
+        :text="t('tags.editor.add')"
       />
     </div>
 
-    <nav v-if="page.groups.length" class="tags-groups my-5 flex flex-wrap gap-2" aria-label="标签组">
+    <nav v-if="page.groups.length" class="tags-groups my-5 flex flex-wrap gap-2" :aria-label="t('tags.groups.title')">
       <Button
         appearance="compact"
         v-for="group in page.groups"
@@ -120,10 +121,16 @@ async function save(change: TagChange): Promise<void> {
     <div class="tags-tools flex flex-wrap items-center justify-between gap-3">
       <label class="tags-filter">
         <Search :size="17" aria-hidden="true" />
-        <input v-model="filter" type="search" aria-label="筛选标签" placeholder="筛选标签" />
+        <input
+          v-model="filter"
+          type="search"
+          :aria-label="t('tags.list.filter')"
+          :placeholder="t('tags.list.filter')"
+        />
       </label>
       <span class="count"
-        >{{ rows.count }} / {{ page.tags.length }} 个标签<span v-if="!page.groupEnabled"> · 组已停用</span></span
+        >{{ t("tags.list.count", { count: rows.count, total: page.tags.length })
+        }}<span v-if="!page.groupEnabled"> · {{ t("tags.groups.disabled") }}</span></span
       >
     </div>
 
@@ -141,35 +148,52 @@ async function save(change: TagChange): Promise<void> {
     />
 
     <div v-if="selected.length" class="tags-bulk flex flex-wrap items-center gap-2">
-      <span class="count">已选 {{ selected.length }} 个</span>
+      <span class="count">{{ t("tags.list.selected", { count: selected.length }) }}</span>
       <template v-if="confirmRemove">
-        <Button appearance="compact" variant="danger" :disabled="saving" @click="remove" text="确认删除所选标签" />
-        <Button appearance="compact" :disabled="saving" @click="confirmRemove = false" text="取消" />
+        <Button
+          appearance="compact"
+          variant="danger"
+          :disabled="saving"
+          @click="remove"
+          :text="t('tags.list.delete')"
+        />
+        <Button
+          appearance="compact"
+          :disabled="saving"
+          @click="confirmRemove = false"
+          :text="t('common.action.cancel')"
+        />
       </template>
       <template v-else>
         <select
           v-if="groups.length"
           v-model="target"
           class="tags-select"
-          aria-label="移动目标标签组"
+          :aria-label="t('tags.groups.target')"
           :disabled="saving"
         >
-          <option value="">选择目标组</option>
+          <option value="">{{ t("tags.groups.choose") }}</option>
           <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option>
         </select>
-        <Button appearance="compact" v-if="groups.length" :disabled="saving || !target" @click="move" text="移动" />
+        <Button
+          appearance="compact"
+          v-if="groups.length"
+          :disabled="saving || !target"
+          @click="move"
+          :text="t('common.action.move')"
+        />
         <Button
           appearance="compact"
           variant="danger-subtle"
           :disabled="saving"
           @click="confirmRemove = true"
-          text="删除"
+          :text="t('common.action.delete')"
         />
-        <Button appearance="compact" :disabled="saving" @click="selected = []" text="清除选择" />
+        <Button appearance="compact" :disabled="saving" @click="selected = []" :text="t('common.selection.clear')" />
       </template>
     </div>
 
-    <ul v-if="rows.tags.length" v-show="rows.count > 0" class="tags-list" aria-label="当前组的标签">
+    <ul v-if="rows.tags.length" v-show="rows.count > 0" class="tags-list" :aria-label="t('tags.list.label')">
       <li
         v-for="tag in rows.tags"
         v-show="tag.id !== rows.hiddenId"
@@ -182,7 +206,7 @@ async function save(change: TagChange): Promise<void> {
               v-model="selected"
               type="checkbox"
               :value="tag.id"
-              :aria-label="'选择 ' + tag.name"
+              :aria-label="t('common.selection.item', { name: tag.name })"
               :disabled="saving"
             />
           </label>
@@ -191,19 +215,19 @@ async function save(change: TagChange): Promise<void> {
             <strong class="tag-name wrap-anywhere" :title="tag.name">
               {{ tags.translate?.(tag.name) || tag.name }}
             </strong>
-            <span v-if="tag.watched" class="tag-state">关注</span>
-            <span v-if="tag.hidden" class="tag-state">隐藏</span>
-            <span class="tag-weight">权重 {{ tag.weight }}</span>
+            <span v-if="tag.watched" class="tag-state">{{ t("tags.editor.watch") }}</span>
+            <span v-if="tag.hidden" class="tag-state">{{ t("tags.editor.hide") }}</span>
+            <span class="tag-weight">{{ t("tags.list.weight", { weight: tag.weight }) }}</span>
           </div>
           <Button
             appearance="compact"
             v-if="page.canEdit"
-            :label="(editor?.tagId === tag.id ? '收起 ' : '编辑 ') + tag.name"
+            :label="t(editor?.tagId === tag.id ? 'tags.list.collapseName' : 'tags.list.editName', { name: tag.name })"
             :aria-expanded="editor?.tagId === tag.id"
             :aria-controls="editor?.tagId === tag.id ? editorId + '-' + tag.id : undefined"
             :disabled="saving"
             @click="toggleEditor($event, tag.id)"
-            :text="editor?.tagId === tag.id ? '收起' : '编辑'"
+            :text="editor?.tagId === tag.id ? t('common.action.collapse') : t('common.action.edit')"
           />
         </div>
         <Transition name="tag-expand" @before-leave="makeInert">
@@ -228,6 +252,6 @@ async function save(change: TagChange): Promise<void> {
         />
       </li>
     </ul>
-    <p v-if="!rows.count" class="empty">{{ filter.trim() ? "没有匹配的标签。" : "此组还没有标签。" }}</p>
+    <p v-if="!rows.count" class="empty">{{ filter.trim() ? t("tags.list.noMatch") : t("tags.list.empty") }}</p>
   </section>
 </template>

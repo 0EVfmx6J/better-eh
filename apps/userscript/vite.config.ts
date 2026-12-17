@@ -35,6 +35,8 @@ const metadata = {
   name: {
     "": "Better EH",
     "zh-CN": "Better EH 画廊浏览器",
+    ja: "Better EH ギャラリービューアー",
+    ko: "Better EH 갤러리 뷰어",
   },
   namespace: "better-eh",
   version: manifest.version,
@@ -43,6 +45,8 @@ const metadata = {
   description: {
     "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",
     "zh-CN": "适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。",
+    ja: "デスクトップと iOS で E-Hentai、ExHentai、nHentai のギャラリーを検索・閲覧できます。",
+    ko: "데스크톱과 iOS에서 E-Hentai, ExHentai, nHentai 갤러리를 검색하고 읽을 수 있습니다.",
   },
   match: [...ehMatchPatterns, ...nhMatchPatterns],
   "run-at": "document-end",
@@ -75,7 +79,12 @@ export default defineConfig(({ command, mode }) => {
         ? monkey({ entry, userscript: metadata, styleImport: false })
         : singleFileUserscript(metadata, attribution, targets),
     ],
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    define: {
+      "process.env.NODE_ENV": JSON.stringify("production"),
+      __VUE_I18N_FULL_INSTALL__: false,
+      __VUE_I18N_LEGACY_API__: false,
+      __INTLIFY_PROD_DEVTOOLS__: false,
+    },
     build: {
       target: targets,
       minify: false,

@@ -1,3 +1,5 @@
+import { t } from "@better-eh/ui";
+
 const lockStyles = `
   html { overscroll-behavior-y: none !important; }
   html, body {
@@ -112,7 +114,7 @@ export function createNativeFrame(id: string) {
     frame?.remove();
     const next = document.createElement("iframe");
     next.id = id;
-    next.title = "原站页面";
+    next.title = t("navigation.native.title");
     next.style.cssText =
       "position:fixed;inset:0;z-index:2147483645;width:100%;height:100%;border:0;background:white;visibility:hidden";
     next.inert = true;

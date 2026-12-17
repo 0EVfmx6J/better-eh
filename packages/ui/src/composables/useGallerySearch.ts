@@ -1,6 +1,7 @@
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import { searchTokens, type SearchFilters, type GalleryTag, type SiteAdapter } from "@better-eh/core";
 import type AppHeader from "../components/AppHeader.vue";
+import { locale } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import { useSearchHistoryStore } from "../stores/search-history";
 import { useSearchOptionsStore } from "../stores/search-options";
@@ -104,9 +105,9 @@ export function useGallerySearch(
     });
 
     watch(
-      () => page.value.kind,
-      (kind) => {
-        if (kind === "gallery" || kind === "tags") {
+      [() => page.value.kind, locale],
+      ([kind, language]) => {
+        if (language === "zh-CN" && (kind === "gallery" || kind === "tags")) {
           void tags.load(adapter);
         }
       },

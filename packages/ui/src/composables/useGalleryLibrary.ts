@@ -2,6 +2,7 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import type { ReadingGallery, ReadingLibraryRemoval, ReadingLibraryWriteResult, SiteAdapter } from "@better-eh/core";
 import type GalleryActionSheet from "../components/GalleryActionSheet.vue";
+import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import { getBookmarkOrigin } from "../utils/flight-geometry";
@@ -65,10 +66,10 @@ interface PendingRemoval {
 }
 
 const removalMessages = {
-  "remove-from-later": "已从稍后阅读移除",
-  "remove-from-history": "已删除这条浏览历史",
-  "remove-many": "已删除所选记录",
-} satisfies Record<ReadingLibraryRemoval["type"], string>;
+  "remove-from-later": "library.removal.later",
+  "remove-from-history": "library.removal.history",
+  "remove-many": "library.removal.selection",
+} as const satisfies Record<ReadingLibraryRemoval["type"], string>;
 
 /**
  * 从一次操作的逐项回执生成失败或部分完成的提示。
@@ -78,24 +79,22 @@ const removalMessages = {
  */
 function writeFeedback(result: ReadingLibraryWriteResult | undefined): string {
   if (!result?.items.size) {
-    return "操作失败，请重试。";
+    return t("common.error.operation");
   }
   const statuses = [...result.items.values()];
   const counts = [
-    ["applied", "已完成"],
-    ["conflict", "存在冲突"],
-    ["unknown", "未确认"],
-    ["unsent", "未发送"],
-    ["failed", "本地保存失败"],
+    ["applied", t("library.result.applied")],
+    ["conflict", t("library.result.conflict")],
+    ["unknown", t("library.result.unknown")],
+    ["unsent", t("library.result.unsent")],
+    ["failed", t("library.result.failed")],
   ] as const;
-  return (
-    counts
-      .flatMap(([status, label]) => {
-        const count = statuses.filter((value) => value === status).length;
-        return count ? [`${count} 项${label}`] : [];
-      })
-      .join("，") + "。"
-  );
+  return counts
+    .flatMap(([status, label]) => {
+      const count = statuses.filter((value) => value === status).length;
+      return count ? [t("library.result.count", { count, label })] : [];
+    })
+    .join(" · ");
 }
 
 /**
@@ -134,18 +133,18 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
       return undefined;
     }
     if (request.change.type === "remove-many") {
-      const section = librarySections[request.change.section];
+      const section = t(librarySections[request.change.section]);
       return {
-        title: `从${section}批量删除？`,
-        message: `将从${section}移除所选的 ${request.change.hrefs.length} 条记录。`,
-        confirmLabel: "确认删除",
+        title: t("library.removal.batchTitle", { section }),
+        message: t("library.removal.batchMessage", { section, count: request.change.hrefs.length }),
+        confirmLabel: t("common.action.confirmDelete"),
       };
     }
-    const section = request.change.type === "remove-from-history" ? librarySections.history : librarySections.later;
+    const section = t(request.change.type === "remove-from-history" ? librarySections.history : librarySections.later);
     return {
-      title: `从${section}移除？`,
-      message: `将从${section}移除《${request.title}》。`,
-      confirmLabel: "确认删除",
+      title: t("library.removal.title", { section }),
+      message: t("library.removal.message", { section, title: request.title }),
+      confirmLabel: t("common.action.confirmDelete"),
     };
   });
 
@@ -343,7 +342,7 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     if (currentUrl.value !== url) {
       return;
     }
-    messages.success(removalMessages[request.change.type]);
+    messages.success(t(removalMessages[request.change.type]));
   }
 
   function openCardActionSheet(event: MouseEvent, gallery: ReadingGallery, section?: LibrarySection): void {
@@ -412,11 +411,11 @@ export function useGalleryLibrary({ adapter, navigation, app, desktop, reducedMo
     }
 
     if (!saved) {
-      messages.error(message ?? "保存失败，请重试");
+      messages.error(message ?? t("common.error.save"));
       return;
     }
-    const notice = messages.success(batch ? "所选画廊已在稍后阅读" : "已加入稍后阅读", {
-      action: { label: "去看看", href: libraryUrl(adapter.home(new URL(currentUrl.value)), "later") },
+    const notice = messages.success(batch ? t("library.bookmark.batchSaved") : t("library.bookmark.added"), {
+      action: { label: t("library.bookmark.view"), href: libraryUrl(adapter.home(new URL(currentUrl.value)), "later") },
     });
     if (!added || flewToSidebar) {
       return;

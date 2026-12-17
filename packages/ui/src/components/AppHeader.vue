@@ -2,6 +2,7 @@
 import { ArrowLeft, ExternalLink, LibraryBig, Menu, Moon, RefreshCw, Search, Sun } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { useTemplateRef } from "vue";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import BookmarkButton from "./BookmarkButton.vue";
@@ -149,7 +150,7 @@ defineExpose({
           appearance="icon"
           v-if="hasNavigation"
           class="site-nav-toggle"
-          label="打开站点导航"
+          :label="t('navigation.header.openMenu')"
           aria-haspopup="dialog"
           aria-controls="better-eh-site-menu"
           :aria-expanded="menuOpen"
@@ -157,7 +158,13 @@ defineExpose({
           :icon="Menu"
           :icon-size="21"
         />
-        <a ref="brand" class="brand" :href="home" aria-label="Better EH 首页" @click="emit('navigate', $event, home)">
+        <a
+          ref="brand"
+          class="brand"
+          :href="home"
+          :aria-label="t('navigation.header.home')"
+          @click="emit('navigate', $event, home)"
+        >
           <span class="brand-symbol"><LibraryBig :size="19" /></span>
           <strong v-if="!isReader">Better EH</strong>
         </a>
@@ -178,7 +185,7 @@ defineExpose({
           :icon-size="20"
           v-if="compactSearch && (isReader || back)"
           ref="searchToggle"
-          label="搜索画廊或标签"
+          :label="t('navigation.header.search')"
           tooltip
           aria-haspopup="dialog"
           :aria-controls="searchOpen ? 'better-eh-gallery-search' : undefined"
@@ -192,14 +199,14 @@ defineExpose({
         v-if="!compactSearch || (!isReader && !back)"
         ref="searchToggle"
         class="search-form flex min-h-[44px] w-full items-center gap-[10px] rounded-[12px] text-left"
-        label="搜索画廊或标签"
+        :label="t('navigation.header.search')"
         aria-haspopup="dialog"
         :aria-controls="searchOpen ? 'better-eh-gallery-search' : undefined"
         :aria-expanded="searchOpen"
         @click="emit('openSearch')"
       >
         <Search :size="18" class="shrink-0 text-muted" aria-hidden="true" />
-        <span class="truncate" :class="{ 'text-muted': !search }">{{ search || "搜索画廊或标签" }}</span>
+        <span class="truncate" :class="{ 'text-muted': !search }">{{ search || t("navigation.header.search") }}</span>
       </Button>
       <div class="header-actions flex items-center gap-2">
         <div v-if="isReader" v-show="wideReader" ref="readerActionsTarget" class="reader-header-actions"></div>
@@ -207,7 +214,7 @@ defineExpose({
           <div class="header-tools flex items-center">
             <Button
               appearance="icon"
-              label="刷新页面"
+              :label="t('navigation.header.refresh')"
               tooltip
               :disabled="refreshBlocked"
               @click="emit('refresh')"
@@ -218,7 +225,7 @@ defineExpose({
             <Button
               appearance="icon"
               class="theme-button"
-              :label="theme === 'dark' ? '切换白色主题' : '切换黑色主题'"
+              :label="theme === 'dark' ? t('navigation.header.lightMode') : t('navigation.header.darkMode')"
               @click="preferences.toggleTheme"
               :icon="theme !== 'dark' ? Moon : Sun"
               :icon-size="19"
@@ -231,7 +238,7 @@ defineExpose({
               v-if="nativeHref"
               class="native-button"
               :href="nativeHref"
-              label="打开原站"
+              :label="t('navigation.header.openOriginal')"
               tooltip
             />
           </div>
@@ -254,11 +261,11 @@ defineExpose({
             appearance="compact"
             class="library-action"
             @click="preferences.toggleReaderFit"
-            :text="readerFit === 'screen' ? '适应宽度' : '适应屏幕'"
+            :text="readerFit === 'screen' ? t('reader.display.fitWidth') : t('reader.display.fitScreen')"
           />
         </div>
       </Teleport>
     </div>
-    <div v-if="busy" class="progress-bar" role="progressbar" aria-label="正在加载页面" />
+    <div v-if="busy" class="progress-bar" role="progressbar" :aria-label="t('common.page.loading')" />
   </header>
 </template>

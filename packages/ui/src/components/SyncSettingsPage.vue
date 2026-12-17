@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Bookmark, Cable, Cloud, CloudOff, FileText, History, Image, MapPin, Search, Star } from "@lucide/vue";
 import { computed, onMounted, ref, useId, useTemplateRef } from "vue";
+import { t, listText } from "../i18n";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import ConfirmationDialog from "./ConfirmationDialog.vue";
@@ -20,30 +21,40 @@ const serverChanged = computed(() => connection.value.server.trim() !== (props.s
 const fields = computed(
   () =>
     [
-      { key: "server", label: "同步服务地址", type: "url", placeholder: "https://sync.example.com", help: undefined },
+      {
+        key: "server",
+        label: t("sync.connection.serverUrl"),
+        type: "url",
+        placeholder: "https://sync.example.com",
+        help: undefined,
+      },
       {
         key: "pairing",
-        label: "配对码",
+        label: t("sync.connection.pairCode"),
         type: "password",
-        placeholder: props.settings?.server && !serverChanged.value ? "已保存配对码" : "粘贴服务端导出的配对码",
-        help: props.settings?.server
-          ? "使用原服务可留空，更换服务请填写新配对码。"
-          : "在自己的其他设备上使用相同的地址和配对码。",
+        placeholder:
+          props.settings?.server && !serverChanged.value
+            ? t("sync.connection.savedPair")
+            : t("sync.connection.pastePair"),
+        help: props.settings?.server ? t("sync.connection.pairHelp") : t("sync.connection.otherDevices"),
       },
     ] as const,
 );
 const enabled = ref(props.settings?.enabled ?? false);
 const features = ref(props.settings && { ...props.settings.features });
 const active = computed(() => props.settings?.enabled && Object.values(props.settings.features).some(Boolean));
-const switches = [
-  { key: "searchHistory", label: "搜索历史", icon: Search },
-  { key: "savedSearches", label: "常用搜索", icon: Star },
-  { key: "readingHistory", label: "浏览历史", icon: History },
-  { key: "readingProgress", label: "阅读进度", icon: MapPin },
-  { key: "readLater", label: "稍后阅读", icon: Bookmark },
-  { key: "imageCache", label: "图片缓存", icon: Image },
-  { key: "pageCache", label: "页面缓存", icon: FileText },
-] as const;
+const switches = computed(
+  () =>
+    [
+      { key: "searchHistory", label: t("search.history.title"), icon: Search },
+      { key: "savedSearches", label: t("search.saved.title"), icon: Star },
+      { key: "readingHistory", label: t("library.section.history"), icon: History },
+      { key: "readingProgress", label: t("reader.progress.title"), icon: MapPin },
+      { key: "readLater", label: t("library.section.later"), icon: Bookmark },
+      { key: "imageCache", label: t("sync.scope.imageCache"), icon: Image },
+      { key: "pageCache", label: t("sync.scope.pageCache"), icon: FileText },
+    ] as const,
+);
 const changedFields = computed(() => {
   const settings = props.settings;
   const selected = features.value;
@@ -52,13 +63,16 @@ const changedFields = computed(() => {
   }
   const changes: string[] = [];
   if (serverChanged.value) {
-    changes.push("服务地址");
+    changes.push(t("sync.connection.serverAddress"));
   }
   if (connection.value.pairing.trim()) {
-    changes.push("配对码");
+    changes.push(t("sync.connection.pairCode"));
   }
-  if (enabled.value !== settings.enabled || switches.some(({ key }) => selected[key] !== settings.features[key])) {
-    changes.push("同步选项");
+  if (
+    enabled.value !== settings.enabled ||
+    switches.value.some(({ key }) => selected[key] !== settings.features[key])
+  ) {
+    changes.push(t("sync.settings.options"));
   }
   return changes;
 });
@@ -93,7 +107,7 @@ async function run(action: Action): Promise<void> {
       await settings.save(server, pairing, enabled.value, { ...features.value });
     }
   } catch (cause) {
-    errors.value[action] = cause instanceof Error ? cause.message : "操作失败，请重试。";
+    errors.value[action] = cause instanceof Error ? cause.message : t("common.error.operation");
   } finally {
     busy.value = undefined;
   }
@@ -108,7 +122,7 @@ function changeDisconnectConfirmation(show: boolean): void {
 <template>
   <section class="settings-page sync-settings" :aria-labelledby="id + '-title'">
     <header class="settings-heading">
-      <h1 :id="id + '-title'" ref="title" tabindex="-1">同步设置</h1>
+      <h1 :id="id + '-title'" ref="title" tabindex="-1">{{ t("sync.settings.title") }}</h1>
     </header>
 
     <form class="sync-layout" novalidate @submit.prevent="run('save')" @input="resetFeedback">
@@ -117,22 +131,30 @@ function changeDisconnectConfirmation(show: boolean): void {
           <component :is="active ? Cloud : CloudOff" :size="22" aria-hidden="true" />
         </span>
         <div class="min-w-0 grow">
-          <h2>{{ active ? "同步已启用" : settings?.server ? "同步已暂停" : "仅使用本地存储" }}</h2>
+          <h2>
+            {{
+              active
+                ? t("sync.settings.enabled")
+                : settings?.server
+                  ? t("sync.settings.disabled")
+                  : t("sync.settings.localOnly")
+            }}
+          </h2>
           <p v-if="settings?.server" class="sync-active-server">{{ settings.server }}</p>
-          <p v-else>连接同步服务后，其他设备也能访问同步记录。</p>
+          <p v-else>{{ t("sync.settings.help") }}</p>
         </div>
         <Button
           v-if="settings?.server"
           variant="danger-subtle"
           :disabled="Boolean(busy)"
           @click="changeDisconnectConfirmation(true)"
-          text="断开同步"
+          :text="t('sync.disconnect.action')"
         />
       </div>
 
       <template v-if="settings && features">
         <section class="sync-main" :aria-labelledby="id + '-connection'">
-          <h2 :id="id + '-connection'">服务器连接</h2>
+          <h2 :id="id + '-connection'">{{ t("sync.connection.title") }}</h2>
           <div v-for="field in fields" :key="field.key" class="sync-field">
             <label :for="id + '-' + field.key">{{ field.label }}</label>
             <input
@@ -159,24 +181,28 @@ function changeDisconnectConfirmation(show: boolean): void {
             :icon-size="16"
             :disabled="Boolean(busy)"
             @click="run('check')"
-            :text="busy === 'check' ? '正在测试…' : '测试连接'"
+            :text="busy === 'check' ? t('sync.connection.testing') : t('sync.connection.test')"
           />
           <Message
             type="success"
             v-if="checkingSucceeded"
             class="sync-feedback sync-feedback-success"
-            text="连接测试成功。"
+            :text="t('sync.connection.success')"
           />
           <Message type="error" v-if="errors.check" class="sync-feedback sync-feedback-error" :text="errors.check" />
         </section>
 
         <section class="sync-scope" :aria-labelledby="id + '-scope'">
-          <h2 :id="id + '-scope'">同步内容</h2>
+          <h2 :id="id + '-scope'">{{ t("sync.scope.title") }}</h2>
           <label class="sync-switch-row sync-switch-master">
-            <span>启用同步</span>
+            <span>{{ t("sync.scope.enable") }}</span>
             <input v-model="enabled" class="settings-switch" type="checkbox" role="switch" :disabled="Boolean(busy)" />
           </label>
-          <fieldset class="sync-feature-list" :disabled="!enabled || Boolean(busy)" aria-label="单项同步和缓存开关">
+          <fieldset
+            class="sync-feature-list"
+            :disabled="!enabled || Boolean(busy)"
+            :aria-label="t('sync.scope.switches')"
+          >
             <label v-for="{ key, label, icon } in switches" :key="key" class="sync-switch-row">
               <component :is="icon" :size="17" aria-hidden="true" />
               <span>{{ label }}</span>
@@ -194,7 +220,9 @@ function changeDisconnectConfirmation(show: boolean): void {
             :text="errors.save"
           />
           <p v-else role="status" :class="{ 'sync-changed': changedFields.length }">
-            {{ changedFields.length ? changedFields.join("、") + "尚未保存" : "连接信息和同步选项将一起保存到本机。" }}
+            {{
+              changedFields.length ? t("sync.save.unsaved", { fields: listText(changedFields) }) : t("sync.save.hint")
+            }}
           </p>
           <Button
             type="submit"
@@ -202,18 +230,18 @@ function changeDisconnectConfirmation(show: boolean): void {
             :disabled="Boolean(busy)"
             :loading="busy === 'save'"
             :icon-size="16"
-            :text="busy === 'save' ? '正在保存…' : '保存全部设置'"
+            :text="busy === 'save' ? t('sync.save.saving') : t('sync.save.all')"
           />
         </footer>
       </template>
-      <p v-else class="sync-unavailable">当前脚本管理器无法保存同步设置。</p>
+      <p v-else class="sync-unavailable">{{ t("sync.settings.unsupported") }}</p>
     </form>
 
     <ConfirmationDialog
       v-if="confirmDisconnect"
-      title="断开这台设备的同步？"
-      message="这台设备会切回本地存储，服务器上的同步记录会继续保留。"
-      confirm-label="断开同步"
+      :title="t('sync.disconnect.title')"
+      :message="t('sync.disconnect.description')"
+      :confirm-label="t('sync.disconnect.action')"
       :busy="busy === 'disconnect'"
       :error="errors.disconnect ?? ''"
       @cancel="changeDisconnectConfirmation(false)"

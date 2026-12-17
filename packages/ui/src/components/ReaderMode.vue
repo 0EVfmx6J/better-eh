@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Columns2, GalleryVertical, RectangleVertical } from "@lucide/vue";
 import { computed } from "vue";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import Select from "./base/Select.vue";
 import ViewSwitch from "./ViewSwitch.vue";
@@ -12,19 +13,25 @@ defineProps<{
   compact?: boolean;
 }>();
 const prefs = usePreferencesStore();
-const modes = [
-  { value: "scroll", label: "连续", icon: GalleryVertical, size: 17 },
-  { value: "single", label: "单页", icon: RectangleVertical, size: 17 },
-  { value: "spread", label: "双页", icon: Columns2, size: 17 },
-];
+const modes = computed(() => [
+  { value: "scroll", label: t("reader.mode.scroll"), icon: GalleryVertical, size: 17 },
+  { value: "single", label: t("reader.mode.single"), icon: RectangleVertical, size: 17 },
+  { value: "spread", label: t("reader.mode.spread"), icon: Columns2, size: 17 },
+]);
 const availableModes = computed(() =>
-  prefs.desktopNavigation ? modes : modes.filter((mode) => mode.value !== "spread"),
+  prefs.desktopNavigation ? modes.value : modes.value.filter((mode) => mode.value !== "spread"),
 );
 </script>
 
 <template>
-  <Select v-if="compact" aria-label="阅读模式" v-model="prefs.readerMode">
+  <Select v-if="compact" :aria-label="t('reader.mode.title')" v-model="prefs.readerMode">
     <option v-for="mode in availableModes" :key="mode.value" :value="mode.value">{{ mode.label }}</option>
   </Select>
-  <ViewSwitch v-else v-model="prefs.readerMode" :options="availableModes" aria-label="阅读模式" class="reader-mode" />
+  <ViewSwitch
+    v-else
+    v-model="prefs.readerMode"
+    :options="availableModes"
+    :aria-label="t('reader.mode.title')"
+    class="reader-mode"
+  />
 </template>

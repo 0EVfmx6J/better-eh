@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./messages": "./src/messages.ts",
     "./history": "./src/history.ts",
     "./cache": "./src/cache.ts",
     "./image-cache": "./src/image-cache.ts",

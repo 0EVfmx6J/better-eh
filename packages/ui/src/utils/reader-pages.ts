@@ -1,4 +1,5 @@
 import type { PageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
+import { t } from "../i18n";
 import { firstReaderIndex } from "./reader-frames";
 import type { Page } from "./types/navigation-history";
 
@@ -35,7 +36,7 @@ export function createReaderPageResolver(
         gallery.thumbnails.find((thumbnail) => thumbnail.index === 1)?.href);
     const result = first ? await loader.load(first, signal) : entry;
     if (result.page.kind !== "reader" || result.page.index !== 1) {
-      throw new Error("找不到第 1 页。");
+      throw new Error(t("reader.progress.missing", { page: 1 }));
     }
     return { url: result.url, page: result.page };
   }
@@ -53,7 +54,7 @@ export function createReaderPageResolver(
 
     const href = readerGalleryUrl(current);
     if (!href) {
-      throw new Error(`找不到第 ${index} 页。`);
+      throw new Error(t("reader.progress.missing", { page: index }));
     }
     return galleryReaderUrl(new URL(href), index, signal);
   }
@@ -71,7 +72,7 @@ export function createReaderPageResolver(
     const thumbnails = await galleryThumbnails(gallery, index, signal, firstPage);
     const target = thumbnails.find((thumbnail) => thumbnail.index === index);
     if (!target) {
-      throw new Error(`找不到第 ${index} 页。`);
+      throw new Error(t("reader.progress.missing", { page: index }));
     }
     return target.href;
   }
@@ -106,7 +107,7 @@ export function createReaderPageResolver(
     const url = new URL(gallery.href);
     const entry = await loader.load(adapter.galleryThumbnailPageUrl?.(url, 0) ?? url.href, signal);
     if (entry.page.kind !== "gallery") {
-      throw new Error("无法打开上一章。");
+      throw new Error(t("reader.chapters.previousError"));
     }
 
     let total = entry.page.pages || gallery.pages;
@@ -118,13 +119,13 @@ export function createReaderPageResolver(
       total = first.page.total;
     }
     if (!total) {
-      throw new Error("找不到上一章的最后一页。");
+      throw new Error(t("reader.chapters.lastPageError"));
     }
 
     const href = await galleryReaderUrl(url, total, signal, entry.page);
     const last = await loader.load(href, signal);
     if (last.page.kind !== "reader" || last.page.index !== total) {
-      throw new Error("找不到上一章的最后一页。");
+      throw new Error(t("reader.chapters.lastPageError"));
     }
     return { url: last.url, page: last.page };
   }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Bookmark, Trash2 } from "@lucide/vue";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 
 withDefaults(
@@ -38,7 +39,7 @@ withDefaults(
     :icon-size="18"
     class="card-hover-action"
     :variant="destructive ? 'danger-subtle' : 'secondary'"
-    :label="label + '：' + title"
+    :label="t('catalog.card.actionFor', { action: label, title })"
     :aria-pressed="pressed"
     :aria-haspopup="destructive ? 'dialog' : undefined"
     :aria-disabled="pressed !== undefined ? busy : undefined"

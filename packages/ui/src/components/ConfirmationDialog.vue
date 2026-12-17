@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from "vue";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
 import Message from "./base/Message.vue";
@@ -53,7 +54,7 @@ const id = useId();
       <p :id="id + '-message'">{{ message }}</p>
       <Message type="error" v-if="error" :text="error" />
       <div class="confirmation-actions mt-[18px] flex flex-wrap justify-end gap-2">
-        <Button autofocus :disabled="busy" @click="emit('cancel')" text="取消" />
+        <Button autofocus :disabled="busy" @click="emit('cancel')" :text="t('common.action.cancel')" />
         <Button variant="danger" :disabled="busy" @click="emit('confirm')" :text="confirmLabel" />
       </div>
     </div>

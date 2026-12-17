@@ -18,6 +18,7 @@ import {
 } from "@lucide/vue";
 import type { Component } from "vue";
 import type { SiteNavigationItem } from "@better-eh/core";
+import { t, siteText } from "../i18n";
 
 defineProps<{
   /**
@@ -67,7 +68,7 @@ function isCurrent(href: string, currentUrl: URL): boolean {
 </script>
 
 <template>
-  <nav class="site-nav grid gap-1" aria-label="站点导航">
+  <nav class="site-nav grid gap-1" :aria-label="t('navigation.header.label')">
     <a
       v-for="item in items"
       :key="item.id"
@@ -78,7 +79,7 @@ function isCurrent(href: string, currentUrl: URL): boolean {
       @click="emit('select', $event, item)"
     >
       <component :is="icons[item.id] ?? Compass" :size="18" aria-hidden="true" />
-      <span>{{ item.label }}</span>
+      <span>{{ siteText(item.label) }}</span>
       <ArrowUpRight v-if="item.native" class="site-nav-native opacity-[.72]" :size="14" aria-hidden="true" />
     </a>
   </nav>

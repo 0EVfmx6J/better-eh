@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Ellipsis } from "@lucide/vue";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 
 defineProps<{
@@ -20,7 +21,7 @@ defineProps<{
     :icon="Ellipsis"
     :icon-size="20"
     class="card-more"
-    :label="'画廊操作：' + title"
+    :label="t('catalog.card.actions', { title })"
     aria-haspopup="dialog"
     :aria-expanded="expanded"
   />

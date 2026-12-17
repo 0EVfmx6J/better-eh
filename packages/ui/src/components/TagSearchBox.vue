@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
 import type { CompleteTags, SearchHistoryEntry, TagCompletion } from "@better-eh/core";
 import { useTagSuggestions } from "../composables/useTagSuggestions";
+import { t, locale } from "../i18n";
 import { useSearchHistoryStore } from "../stores/search-history";
 import { useSearchOptionsStore } from "../stores/search-options";
 import Button from "./base/Button.vue";
@@ -185,7 +186,7 @@ function submit(): void {
           type="search"
           role="combobox"
           :placeholder="placeholder"
-          aria-label="搜索画廊或标签"
+          :aria-label="t('navigation.header.search')"
           aria-autocomplete="list"
           :aria-expanded="optionCount > 0"
           :aria-controls="optionCount ? listId : undefined"
@@ -206,7 +207,7 @@ function submit(): void {
           appearance="icon"
           v-if="query"
           class="search-clear"
-          label="清除搜索内容"
+          :label="t('search.panel.clearInput')"
           tooltip
           @click="clearSearch"
           :icon="X"
@@ -215,7 +216,7 @@ function submit(): void {
         <Button
           appearance="icon"
           type="submit"
-          label="添加条件"
+          :label="t('search.panel.add')"
           tooltip
           :disabled="!query.trim()"
           @mousedown.prevent
@@ -232,13 +233,13 @@ function submit(): void {
       :inert="pending"
     >
       <div v-if="historyOptions.length" class="search-section-heading">
-        <span>最近搜索</span>
+        <span>{{ t("search.history.recent") }}</span>
         <Button
           appearance="plain"
           aria-haspopup="dialog"
           @mousedown.prevent
           @click="confirmClearHistory = true"
-          text="清空历史"
+          :text="t('search.history.clear')"
         />
       </div>
       <ul
@@ -246,7 +247,7 @@ function submit(): void {
         ref="list"
         class="m-0 list-none p-0"
         role="listbox"
-        :aria-label="historyOptions.length ? '最近搜索' : '标签联想'"
+        :aria-label="historyOptions.length ? t('search.history.recent') : t('search.suggestions.title')"
       >
         <li
           v-for="(option, index) in options"
@@ -262,10 +263,11 @@ function submit(): void {
             <History v-else :size="16" class="shrink-0 text-muted" aria-hidden="true" />
             <span>{{ option.term }}</span>
           </span>
-          <template v-else>
+          <template v-else-if="locale === 'zh-CN'">
             <span>{{ option.label }}</span>
             <small>{{ option.key }}</small>
           </template>
+          <span v-else>{{ option.key }}</span>
         </li>
       </ul>
     </div>
@@ -273,18 +275,24 @@ function submit(): void {
       v-else-if="canSuggest && query.trim() && (loading || failed)"
       class="tag-suggestions tag-suggestion-status search-completion"
     >
-      <Message :text="loading ? '正在加载标签词库…' : '标签词库加载失败'" />
-      <Button appearance="compact" v-if="failed && !loading" @mousedown.prevent @click="retryTags" text="重试" />
+      <Message :text="loading ? t('search.suggestions.loading') : t('search.suggestions.loadError')" />
+      <Button
+        appearance="compact"
+        v-if="failed && !loading"
+        @mousedown.prevent
+        @click="retryTags"
+        :text="t('common.action.retry')"
+      />
     </div>
     <p v-else-if="!query.trim() && !recent.length && !historyError" class="pt-[16px] text-[15px] text-muted">
-      还没有搜索记录
+      {{ t("search.history.empty") }}
     </p>
     <Message v-if="historyError && !confirmClearHistory" class="px-2.5 pt-2 text-muted" :text="historyError" />
     <ConfirmationDialog
       v-if="confirmClearHistory"
-      title="清空搜索历史？"
-      message="将删除所有最近的搜索记录。"
-      confirm-label="清空"
+      :title="t('search.history.clearTitle')"
+      :message="t('search.history.clearHelp')"
+      :confirm-label="t('common.action.clear')"
       :busy="clearing"
       :error="historyError"
       @cancel="closeClearHistory"

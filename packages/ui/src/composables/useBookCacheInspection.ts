@@ -1,5 +1,6 @@
 import { useEventListener, useIntersectionObserver } from "@vueuse/core";
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from "vue";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import type { BookTask } from "../stores/types/book-cache";
 
@@ -38,7 +39,7 @@ export function useBookCacheInspection(
       await cache.inspect(task.value.gallery.href, controller.signal);
     } catch (error) {
       if (!controller.signal.aborted) {
-        refreshError.value = error instanceof Error ? error.message : "无法刷新服务器进度。";
+        refreshError.value = error instanceof Error ? error.message : t("cache.progress.serverError");
       }
     } finally {
       if (request === controller) {

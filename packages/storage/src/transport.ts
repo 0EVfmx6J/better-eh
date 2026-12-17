@@ -1,4 +1,5 @@
 import type { SyncChange, SyncEnvelope, SyncResponse, SyncScope } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 import { createSyncRequest, syncContentType } from "@better-eh/core/sync-crypto";
 
 async function post(endpoint: string, body: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
@@ -15,7 +16,7 @@ async function post(endpoint: string, body: Uint8Array<ArrayBuffer>): Promise<Ar
     });
     if (!response.ok) {
       throw new Error(
-        response.status === 401 ? "同步配对失败，请检查配对码和服务地址。" : `同步服务返回错误（${response.status}）。`,
+        response.status === 401 ? t("sync.transport.pairFailed") : t("sync.transport.http", { code: response.status }),
       );
     }
     return await response.arrayBuffer();
@@ -52,7 +53,7 @@ export function createSyncTransport(endpoint: string, pairingCode: string, site:
     const envelope = result as SyncEnvelope<SyncResponse> | undefined;
     const data = envelope?.data;
     if (envelope?.status === 400 || envelope?.status === 409) {
-      throw new Error(`同步服务拒绝了请求（${envelope.status}）。`);
+      throw new Error(t("sync.transport.rejected", { code: envelope.status }));
     }
     if (
       envelope?.status !== 200 ||
@@ -62,7 +63,7 @@ export function createSyncTransport(endpoint: string, pairingCode: string, site:
       !Array.isArray(data.records) ||
       !Array.isArray(data.outcomes)
     ) {
-      throw new Error("同步服务返回了无法识别的数据。");
+      throw new Error(t("sync.transport.invalidData"));
     }
     return data;
   };

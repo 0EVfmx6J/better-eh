@@ -1,6 +1,7 @@
 import { useLocalStorage, useMediaQuery, usePreferredDark } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed } from "vue";
+import { language } from "../i18n";
 
 /**
  * 用户脚本和界面共同使用的主题存储键。
@@ -89,6 +90,7 @@ export const usePreferencesStore = defineStore("preferences", () => {
 
   return {
     theme,
+    language,
     options,
     keys,
     layout,

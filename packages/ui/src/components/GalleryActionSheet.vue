@@ -2,6 +2,7 @@
 import { Bookmark, Trash2, X } from "@lucide/vue";
 import { useId, useTemplateRef } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
+import { t } from "../i18n";
 import { librarySections } from "../utils/reading-library-route";
 import type { LibrarySection } from "../utils/types/reading-library-route";
 import Button from "./base/Button.vue";
@@ -44,7 +45,7 @@ defineExpose({ closeDialog: () => dialog.value?.close() });
     <div class="card-action-sheet-panel">
       <header class="card-action-sheet-header">
         <h2 :id="titleId">{{ gallery.title }}</h2>
-        <Button appearance="icon" label="关闭画廊操作" @click="emit('close')" :icon="X" />
+        <Button appearance="icon" :label="t('catalog.card.closeActions')" @click="emit('close')" :icon="X" />
       </header>
       <Button
         appearance="plain"
@@ -55,7 +56,11 @@ defineExpose({ closeDialog: () => dialog.value?.close() });
         autofocus
         :disabled="busy"
         @click="emit('submit', $event)"
-        :text="removalSection ? `从${librarySections[removalSection]}移除` : '添加到稍后阅读'"
+        :text="
+          removalSection
+            ? t('library.removal.action', { section: t(librarySections[removalSection]) })
+            : t('library.bookmark.add')
+        "
       />
       <BookCacheButton :gallery="gallery" placement="sheet" />
       <BookCacheProgress :href="gallery.href" />

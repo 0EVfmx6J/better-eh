@@ -1,7 +1,13 @@
 import { bookResources, bookTargets, type BookScope } from "@better-eh/core";
+import { t } from "../i18n";
 import type { BookTask } from "../stores/types/book-cache";
 
-const labels = { details: "详情页", thumbnails: "缩略图", readers: "阅读页", images: "正文图片" };
+const labels = {
+  details: "cache.resource.details",
+  thumbnails: "cache.resource.thumbnails",
+  readers: "cache.resource.readerPages",
+  images: "cache.resource.images",
+} as const;
 
 /**
  * 计算界面应展示的本机或服务器目标。旧记录缺少总数时，借用另一端的已知数量。
@@ -39,7 +45,7 @@ export function bookCacheCounts(task: BookTask, scope?: BookScope) {
   const remote = scope && displayTargets(task, scope);
   const checking = server?.phase === "checking";
   const rows = bookResources.map((key) => ({
-    label: labels[key],
+    label: t(labels[key]),
     local: `${progress?.[key] ?? 0}/${local[key] || "—"}`,
     remote:
       server && remote?.[key] !== undefined && (!checking || server.checkedAt)
@@ -48,7 +54,7 @@ export function bookCacheCounts(task: BookTask, scope?: BookScope) {
   }));
   if (scope && local.cover) {
     rows.push({
-      label: "封面",
+      label: t("cache.resource.cover"),
       local: progress?.cover ? "1/1" : "0/1",
       remote: !remote?.cover || !server || checking ? "—" : server.cover ? "1/1" : "0/1",
     });

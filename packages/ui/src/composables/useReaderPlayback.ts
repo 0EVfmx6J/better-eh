@@ -1,5 +1,6 @@
 import { useDocumentVisibility, useEventListener } from "@vueuse/core";
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
+import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { usePreferencesStore } from "../stores/preferences";
 import type { ChapterFrame } from "../utils/types/reader-frames";
@@ -130,7 +131,9 @@ export function useReaderPlayback(
         void navigation.openReaderChapter(chapter);
       } else {
         playing.value = false;
-        messages.success(target < 1 ? "已到第一页" : "已到最后一页", { duration: 1400 });
+        messages.success(target < 1 ? t("reader.navigation.firstReached") : t("reader.navigation.lastReached"), {
+          duration: 1400,
+        });
       }
       return;
     }
@@ -268,7 +271,7 @@ function useScreenLock(active: Readonly<Ref<boolean>>, viewport: Readonly<Ref<HT
         }
       } catch {
         if (!released) {
-          messages.error("当前浏览器无法保持屏幕常亮。");
+          messages.error(t("reader.playback.wakeError"));
         }
       }
     },

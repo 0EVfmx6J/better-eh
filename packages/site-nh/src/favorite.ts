@@ -1,4 +1,5 @@
 import { readText, type GalleryFavorite, type SiteDocument } from "@better-eh/core";
+import { t } from "@better-eh/core/messages";
 
 function accessToken(): string | undefined {
   const cookie = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/)?.[1];
@@ -9,7 +10,7 @@ function accessToken(): string | undefined {
 
 async function submitFavorite(url: URL, saved: boolean): Promise<boolean> {
   if (url.origin !== location.origin) {
-    throw new Error("请在原站操作收藏。");
+    throw new Error(t("site.favorite.editOnSite"));
   }
   const method = saved ? "POST" : "DELETE";
   const options = { credentials: "same-origin", redirect: "error" } as const;
@@ -21,20 +22,20 @@ async function submitFavorite(url: URL, saved: boolean): Promise<boolean> {
     const refresh = await fetch(new URL("/auth/refresh", url), { ...options, method: "POST" });
     const refreshedToken = refresh.ok && accessToken();
     if (!refreshedToken) {
-      throw new Error("请在原站登录后重试。");
+      throw new Error(t("site.access.signInRetry"));
     }
     response = await send(refreshedToken);
   }
   if (response.status === 401 || response.status === 403) {
-    throw new Error("请在原站登录后重试。");
+    throw new Error(t("site.access.signInRetry"));
   }
   if (!response.ok) {
-    throw new Error("收藏操作失败，站点返回 HTTP " + response.status + "。");
+    throw new Error(t("site.favorite.http", { code: response.status }));
   }
 
   const result: unknown = await response.json();
   if (!result || typeof result !== "object" || !("favorited" in result) || typeof result.favorited !== "boolean") {
-    throw new Error("无法确认收藏状态，请重试。");
+    throw new Error(t("site.favorite.check"));
   }
   return result.favorited;
 }

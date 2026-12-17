@@ -2,6 +2,7 @@
 import { computed, useTemplateRef } from "vue";
 import type { ReaderVirtualizerProps } from "../composables/types/reader-virtualizer";
 import { useReaderVirtualizer } from "../composables/useReaderVirtualizer";
+import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
@@ -63,7 +64,12 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
   >
     <Message as="div" v-if="loadPreviousFailure" class="reader-previous-error infinite-error">
       <span>{{ loadPreviousFailure }}</span>
-      <Button appearance="compact" :disabled="busy" @click="emit('retryPrevious')" text="重试加载前一张" />
+      <Button
+        appearance="compact"
+        :disabled="busy"
+        @click="emit('retryPrevious')"
+        :text="t('reader.image.retryPrevious')"
+      />
     </Message>
     <div
       ref="framesElement"

@@ -4,6 +4,7 @@ import { useEventListener, useResizeObserver, useTimeoutFn } from "@vueuse/core"
 import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
 import type { ReadingGallery, Thumbnail } from "@better-eh/core";
 import { useThumbnailBatch } from "../composables/useThumbnailBatch";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
@@ -201,7 +202,7 @@ async function selectReaderChapter(chapter: number): Promise<void> {
   <div ref="dock" id="better-eh-reader-progress" class="reader-progress">
     <Message as="div" type="error" v-if="error" class="reader-progress-error">
       <span>{{ error }}</span>
-      <Button appearance="compact" @click="emit('retry')" text="重试" />
+      <Button appearance="compact" @click="emit('retry')" :text="t('common.action.retry')" />
     </Message>
     <section
       v-if="chapters"
@@ -212,10 +213,10 @@ async function selectReaderChapter(chapter: number): Promise<void> {
       @keydown.esc.stop="toggleChapterList"
     >
       <header class="reader-chapters-header">
-        <h2 id="better-eh-reader-chapters-title">章节</h2>
+        <h2 id="better-eh-reader-chapters-title">{{ t("reader.chapters.title") }}</h2>
         <Button
           appearance="icon"
-          label="收起章节列表"
+          :label="t('reader.chapters.collapse')"
           aria-controls="better-eh-reader-chapters"
           @click="toggleChapterList"
           :icon="ChevronDown"
@@ -251,13 +252,13 @@ async function selectReaderChapter(chapter: number): Promise<void> {
           >
             <div class="grid h-[min(132px,28dvh)] place-items-center bg-panel text-muted">
               <ThumbnailTile v-if="thumbnail" :thumb="thumbnail" fill />
-              <span v-else-if="failedPage === previewPage || thumbnails?.has(previewPage)" class="text-[14px]"
-                >暂无缩略图</span
-              >
+              <span v-else-if="failedPage === previewPage || thumbnails?.has(previewPage)" class="text-[14px]">{{
+                t("reader.thumbnails.missing")
+              }}</span>
               <LoadingSpinner v-else :size="20" />
             </div>
             <div class="px-2 py-1 text-center text-[14px] font-semibold tabular-nums">
-              {{ previewPage }} / {{ totalPages }} 页
+              {{ t("common.page.ratio", { page: previewPage, total: totalPages }) }}
             </div>
           </div>
           <input
@@ -266,8 +267,12 @@ async function selectReaderChapter(chapter: number): Promise<void> {
             :max="Math.max(1, totalPages)"
             :value="currentPage"
             :disabled="disabled"
-            aria-label="阅读进度"
-            :aria-valuetext="`第 ${currentPage} 页${totalPages ? `，共 ${totalPages} 页` : ''}`"
+            :aria-label="t('reader.progress.title')"
+            :aria-valuetext="
+              totalPages
+                ? t('reader.progress.position', { page: currentPage, total: totalPages })
+                : t('common.page.number', { page: currentPage })
+            "
             @input="emit('preview', $event)"
             @pointerdown="startDrag"
             @pointercancel="emit('cancelPreview')"
@@ -276,16 +281,16 @@ async function selectReaderChapter(chapter: number): Promise<void> {
         <Button
           appearance="plain"
           class="reader-count min-h-[44px] shrink-0 text-center font-semibold tabular-nums"
-          :label="'跳到指定页，当前第 ' + currentPage + ' 页'"
+          :label="t('reader.progress.jump', { page: currentPage })"
           :disabled="disabled"
           @click="emit('jump')"
-          >{{ pageRange || currentPage }} / {{ totalPages || "—" }} 页</Button
+          >{{ t("common.page.ratio", { page: pageRange || currentPage, total: totalPages || "—" }) }}</Button
         >
         <Button
           appearance="icon"
           v-if="chapters"
           ref="chapterToggle"
-          :label="chaptersOpen ? '收起章节列表' : '展开章节列表'"
+          :label="chaptersOpen ? t('reader.chapters.collapse') : t('reader.chapters.expand')"
           :aria-expanded="chaptersOpen"
           aria-controls="better-eh-reader-chapters"
           @click="toggleChapterList"

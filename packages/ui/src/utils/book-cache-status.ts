@@ -1,25 +1,26 @@
 import type { BookProgress } from "@better-eh/core";
+import { t, listText } from "../i18n";
 import type { BookTask } from "../stores/types/book-cache";
 
 /**
  * 整本任务的本机状态文案。
  */
 export const bookStatus = {
-  partial: "部分缓存",
-  queued: "排队中",
-  saving: "缓存中",
-  paused: "已暂停",
-  failed: "缓存失败",
-  complete: "已缓存",
-};
+  partial: "cache.status.partial",
+  queued: "cache.status.queued",
+  saving: "cache.status.caching",
+  paused: "cache.status.paused",
+  failed: "cache.status.failed",
+  complete: "cache.status.cached",
+} as const;
 const phases = {
-  partial: "已校验部分缓存",
-  failed: "同步失败",
-  checking: "校验中",
-  uploading: "补传中",
-  verifying: "复核中",
-  verified: "已校验",
-};
+  partial: "cache.status.partialCheck",
+  failed: "cache.status.syncFailed",
+  checking: "cache.status.checking",
+  uploading: "cache.status.uploading",
+  verifying: "cache.status.verifying",
+  verified: "cache.status.verified",
+} as const;
 
 /**
  * 根据本机任务与服务器阶段生成状态说明。
@@ -31,15 +32,15 @@ export function serverStatus(task: BookTask) {
   const { server, progress } = task;
   if (progress?.complete) {
     if (task.status === "failed") {
-      return "同步失败";
+      return t("cache.status.syncFailed");
     }
     if (task.status === "queued" || task.status === "paused") {
-      return bookStatus[task.status];
+      return t(bookStatus[task.status]);
     }
   }
   if (server?.phase === "uploading" && server.upload) {
     const { sent, total } = server.upload;
-    return `补传中 ${sent}/${total}`;
+    return `${t("cache.status.uploading")} ${sent}/${total}`;
   }
   if (
     server?.phase === "partial" &&
@@ -49,14 +50,16 @@ export function serverStatus(task: BookTask) {
     !server.thumbnails &&
     !server.cover
   ) {
-    return "暂无缓存";
+    return t("cache.status.empty");
   }
-  return server ? phases[server.phase] : "待校验";
+  return server ? t(phases[server.phase]) : t("cache.status.pendingCheck");
 }
 
 function pageNumbers(indexes: number[]) {
-  const first = indexes.slice(0, 8).join("、");
-  return indexes.length > 8 ? `第 ${first} 页等 ${indexes.length} 页` : `第 ${first} 页`;
+  const first = listText(indexes.slice(0, 8).map(String));
+  return indexes.length > 8
+    ? t("cache.skipped.pages", { first, count: indexes.length })
+    : t("common.page.number", { page: first });
 }
 
 /**
@@ -69,18 +72,21 @@ function pageNumbers(indexes: number[]) {
 export function summaryWarning(task: BookTask, refreshError: string) {
   const { progress, server } = task;
   if (refreshError) {
-    return "刷新失败";
+    return t("cache.progress.refreshFailed");
   }
   if (task.error || server?.phase === "failed") {
-    return server?.phase === "failed" || progress?.complete ? "同步失败" : "缓存失败";
+    return server?.phase === "failed" || progress?.complete ? t("cache.status.syncFailed") : t("cache.status.failed");
   }
   const missing = progress?.skipped;
   if (!missing) {
     return "";
   }
   const pages = new Set([...missing.pages, ...missing.thumbnails]).size;
-  const items = [pages ? `${pages} 页` : "", missing.cover ? "封面" : ""].filter(Boolean);
-  return items.length ? `已跳过 ${items.join("和")}` : "";
+  const items = [
+    pages ? t("common.page.count", { count: pages }) : "",
+    missing.cover ? t("cache.resource.cover") : "",
+  ].filter(Boolean);
+  return items.length ? t("cache.skipped.summary", { items: listText(items) }) : "";
 }
 
 /**
@@ -98,10 +104,10 @@ export function skippedResources(missing: BookProgress["skipped"]) {
     items.push(pageNumbers(missing.pages));
   }
   if (missing.thumbnails.length) {
-    items.push(pageNumbers(missing.thumbnails) + "的缩略图");
+    items.push(t("cache.skipped.thumbnails", { pages: pageNumbers(missing.thumbnails) }));
   }
   if (missing.cover) {
-    items.push("封面");
+    items.push(t("cache.resource.cover"));
   }
-  return items.length ? `已跳过${items.join("、")}，可稍后补齐。` : "";
+  return items.length ? t("cache.skipped.details", { items: listText(items) }) : "";
 }

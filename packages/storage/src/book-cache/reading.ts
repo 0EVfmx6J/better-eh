@@ -8,6 +8,7 @@ import type {
   SiteAdapter,
 } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
+import { t } from "@better-eh/core/messages";
 import type { createImageCacheLoaders } from "../image-cache";
 import { pageSnapshot } from "../page-cache";
 import type { BookAsset, BookResource } from "../types/book-cache";
@@ -145,7 +146,7 @@ export function createReadingCache(
         if (book.server) {
           book.server = { ...book.server, phase: "failed" };
         }
-        notify(book, error instanceof Error ? error.message : "服务器缓存校验失败。");
+        notify(book, error instanceof Error ? error.message : t("cache.server.verifyError"));
       }
     } finally {
       book.request = undefined;
@@ -186,8 +187,8 @@ export function createReadingCache(
       notify(
         book,
         error instanceof DOMException && error.name === "QuotaExceededError"
-          ? "本机空间不足，请清理缓存后重试。"
-          : "本机缓存写入失败。",
+          ? t("cache.storage.quota")
+          : t("cache.storage.write"),
       );
     });
   }

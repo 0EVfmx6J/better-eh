@@ -2,6 +2,7 @@
 import { CloudUpload } from "@lucide/vue";
 import { computed } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
+import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { bookAction } from "../utils/book-cache-action";
 import { bookPercent } from "../utils/book-percent";
@@ -34,7 +35,7 @@ const card = computed(() => props.placement === "card");
       'card-action-sheet-button': placement === 'sheet',
     }"
     :data-status="task?.status"
-    :label="card ? action.label + '：' + gallery.title : undefined"
+    :label="card ? t('catalog.card.actionFor', { action: action.label, title: gallery.title }) : undefined"
     :disabled="(task?.status === 'complete' && !remote) || cache.removing === task?.gallery.href"
     :title="task?.error"
     @click="cache.toggle(gallery)"
@@ -44,7 +45,7 @@ const card = computed(() => props.placement === "card");
       class="grid justify-items-center text-[12px] font-semibold tabular-nums"
     >
       <CloudUpload v-if="remote" :size="15" aria-hidden="true" />
-      <span v-if="remote && (!task.server || task.server.phase === 'checking')">校验</span>
+      <span v-if="remote && (!task.server || task.server.phase === 'checking')">{{ t("cache.progress.check") }}</span>
       <span v-else>{{ bookPercent(task, remote ? cache.serverScope : undefined) }}%</span>
     </span>
     <component :is="action.icon" v-else :size="card ? 18 : 17" aria-hidden="true" />

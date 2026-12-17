@@ -2,6 +2,7 @@
 import { computed, shallowRef, watch } from "vue";
 import { useCachedImage } from "../composables/useCachedImage";
 import { usePageContent } from "../composables/usePageContent";
+import { t } from "../i18n";
 import type { ChapterFrame } from "../utils/types/reader-frames";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
@@ -143,7 +144,7 @@ function imageFailed(): void {
     class="reader-page-image"
     :class="{ invisible: !ready }"
     :src="source"
-    :alt="'第 ' + frame.index + ' 页'"
+    :alt="t('common.page.number', { page: frame.index })"
     loading="eager"
     decoding="async"
     draggable="false"
@@ -154,11 +155,21 @@ function imageFailed(): void {
     v-if="waiting && broken && !retryingImages.has(frame.href)"
     class="frame-error relative top-4 mx-2 min-w-0 self-start rounded-ui border border-line bg-surface p-3 text-center text-muted"
   >
-    <Message type="error" :text="imageRetryErrors.get(frame.href) ?? '图片加载失败。'" />
+    <Message type="error" :text="imageRetryErrors.get(frame.href) ?? t('reader.image.error')" />
     <div class="mt-2 flex flex-wrap justify-center gap-2">
-      <Button appearance="compact" text="重试图片" @click="retryImage(frame)" />
-      <Button v-if="frame.originalHref" appearance="compact" text="加载原图" @click="loadOriginalImage(frame)" />
-      <Button v-if="page.nativeLink" appearance="compact" text="打开原站" :href="page.nativeLink(frame.href)" />
+      <Button appearance="compact" :text="t('reader.image.retry')" @click="retryImage(frame)" />
+      <Button
+        v-if="frame.originalHref"
+        appearance="compact"
+        :text="t('reader.image.original')"
+        @click="loadOriginalImage(frame)"
+      />
+      <Button
+        v-if="page.nativeLink"
+        appearance="compact"
+        :text="t('navigation.header.openOriginal')"
+        :href="page.nativeLink(frame.href)"
+      />
     </div>
   </div>
   <Message
@@ -167,7 +178,7 @@ function imageFailed(): void {
     class="frame-loading pointer-events-none absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-surface text-ink shadow-sm"
   >
     <LoadingSpinner :size="20" aria-hidden="true" />
-    <span class="sr-only">正在加载第 {{ frame.index }} 页图片</span>
+    <span class="sr-only">{{ t("reader.image.loadingPage", { page: frame.index }) }}</span>
   </Message>
   <span
     v-if="!preload"

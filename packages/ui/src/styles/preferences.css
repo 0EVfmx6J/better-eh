@@ -3,6 +3,10 @@
   max-width: 900px;
   margin-inline: auto;
 }
+.settings-page:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .settings-heading {
   padding-bottom: 24px;
 }
@@ -53,6 +57,25 @@
 .preferences .settings-heading p,
 .preferences .shortcut-help {
   @apply text-[14px] text-muted;
+}
+.interface-language {
+  @apply mb-4 flex flex-wrap items-center gap-2 rounded-ui bg-surface text-[15px] font-semibold;
+  border: 1px solid var(--line);
+  padding: 12px var(--settings-padding);
+}
+.interface-language svg {
+  @apply text-muted;
+}
+.interface-language .select-field {
+  @apply ms-auto max-w-full;
+}
+.interface-language select {
+  @apply bg-surface font-normal;
+}
+@media (max-width: 420px) {
+  .interface-language .select-field {
+    flex-basis: 100%;
+  }
 }
 .preferences-layout {
   @apply grid grid-cols-2 rounded-ui bg-surface;

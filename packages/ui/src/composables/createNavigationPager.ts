@@ -1,5 +1,6 @@
 import type { Ref } from "vue";
 import type { PageLoader, ReaderPage } from "@better-eh/core";
+import { t } from "../i18n";
 import { appendUnique } from "../utils/append-unique";
 import { firstReaderIndex, queuedReaderPage, readerHasNext, readerPageFrames } from "../utils/reader-frames";
 import type { createReaderPageResolver } from "../utils/reader-pages";
@@ -164,7 +165,7 @@ export function createNavigationPager(
         return;
       }
       if (leading && entry.page.kind !== "reader") {
-        throw new Error("无法加载上一页。");
+        throw new Error(t("common.scroll.previousError"));
       }
 
       if (chapter) {
@@ -177,7 +178,7 @@ export function createNavigationPager(
       errorMessage.value = undefined;
     } catch (error) {
       if (!request.signal.aborted) {
-        errorMessage.value = error instanceof Error ? error.message : "加载更多失败。";
+        errorMessage.value = error instanceof Error ? error.message : t("common.scroll.moreError");
       }
     } finally {
       if (appendController === request) {
@@ -217,7 +218,7 @@ function mergeFrames(
   // 一次响应可能带多帧，只从已加载范围外补入图片。队列向前加载时还要确认紧邻页存在。
   const adjacentFrames = incoming.filter((frame) => (prepend ? frame.index < firstIndex : frame.index > lastIndex));
   if (prepend && hasQueue && !adjacentFrames.some((frame) => frame.index === firstIndex - 1)) {
-    throw new Error(`找不到第 ${firstIndex - 1} 页。`);
+    throw new Error(t("reader.progress.missing", { page: firstIndex - 1 }));
   }
   const frames = prepend
     ? appendUnique(adjacentFrames, oldFrames, (item) => item.href)

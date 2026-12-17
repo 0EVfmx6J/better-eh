@@ -2,6 +2,7 @@
 import { Heart } from "@lucide/vue";
 import { shallowRef } from "vue";
 import type { GalleryFavorite, GalleryPage } from "@better-eh/core";
+import { t } from "../i18n";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
@@ -58,12 +59,12 @@ async function changeFavorite(event: MouseEvent): Promise<void> {
       return;
     }
     if (updated.saved !== favorite.saved) {
-      message.value = updated.saved ? "已加入收藏夹" : "已取消收藏";
+      message.value = updated.saved ? t("gallery.favorite.added") : t("gallery.favorite.removed");
     } else if ("submit" in favorite) {
-      message.value = "站点未更新收藏状态，请重试。";
+      message.value = t("gallery.favorite.unchanged");
     }
   } catch (error) {
-    message.value = error instanceof Error ? error.message : "收藏操作失败，请重试。";
+    message.value = error instanceof Error ? error.message : t("gallery.favorite.failed");
   } finally {
     busy.value = false;
   }
@@ -78,11 +79,21 @@ async function changeFavorite(event: MouseEvent): Promise<void> {
     :rel="favorite && 'href' in favorite ? 'noopener' : undefined"
     :loading="busy"
     :icon-size="17"
-    :title="favorite?.saved ? ('href' in favorite ? '管理收藏' : '取消收藏') : undefined"
+    :title="
+      favorite?.saved ? ('href' in favorite ? t('gallery.favorite.manage') : t('gallery.favorite.remove')) : undefined
+    "
     @click="changeFavorite"
   >
     <Heart v-if="!busy" :size="17" :fill="favorite?.saved ? 'currentColor' : 'none'" aria-hidden="true" />
-    {{ !favorite ? "查看收藏状态" : favorite.saved ? ("href" in favorite ? "已收藏" : "取消收藏") : "加入收藏" }}
+    {{
+      !favorite
+        ? t("gallery.favorite.check")
+        : favorite.saved
+          ? "href" in favorite
+            ? t("gallery.favorite.active")
+            : t("gallery.favorite.remove")
+          : t("gallery.favorite.add")
+    }}
   </Button>
   <Message v-if="message" class="col-span-full basis-full text-[13px] text-muted" :text="message" />
 </template>

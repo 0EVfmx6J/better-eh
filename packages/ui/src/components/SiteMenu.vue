@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import type { SiteNavigationItem } from "@better-eh/core";
+import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
 import SiteNavLinks from "./SiteNavLinks.vue";
@@ -41,8 +42,14 @@ const emit = defineEmits<{
   >
     <div class="site-menu-panel">
       <div class="site-menu-header">
-        <h2 id="better-eh-site-menu-title" class="text-[16px] font-[650]">站点导航</h2>
-        <Button appearance="icon" label="关闭站点导航" autofocus @click="emit('close')" :icon="X" />
+        <h2 id="better-eh-site-menu-title" class="text-[16px] font-[650]">{{ t("navigation.header.label") }}</h2>
+        <Button
+          appearance="icon"
+          :label="t('navigation.header.closeMenu')"
+          autofocus
+          @click="emit('close')"
+          :icon="X"
+        />
       </div>
       <SiteNavLinks :items="items" :current-url="currentUrl" @select="(event, item) => emit('select', event, item)" />
     </div>

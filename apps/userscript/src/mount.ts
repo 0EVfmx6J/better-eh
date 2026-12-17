@@ -1,7 +1,7 @@
 import { createPinia, disposePinia } from "pinia";
 import { createApp, shallowRef } from "vue";
 import type { InitialPage, SiteAdapter, Storage } from "@better-eh/core";
-import { BetterEhApp, createPageRouter, type FrameNotice, type SyncSettingsControls } from "@better-eh/ui";
+import { BetterEhApp, createPageRouter, installI18n, type FrameNotice, type SyncSettingsControls } from "@better-eh/ui";
 import styles from "@better-eh/ui/style.css?inline";
 
 /**
@@ -46,6 +46,7 @@ export function mount(
   });
   const pinia = createPinia();
   app.use(pinia);
+  installI18n(app);
   app.use(createPageRouter(adapter, initialPage, url));
   app.onUnmount(() => disposePinia(pinia));
   app.mount(root);
