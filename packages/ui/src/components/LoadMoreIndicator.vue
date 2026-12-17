@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from "../i18n";
 import Button from "./base/Button.vue";
-import Message from "./base/Message.vue";
+import RetryMessage from "./base/RetryMessage.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
 
 defineProps<{
@@ -34,10 +34,14 @@ const emit = defineEmits<{
   <div class="infinite-sentinel grid min-h-[94px] place-items-center pt-6 pb-[38px]" aria-live="polite">
     <div class="infinite-sentinel-inner" :class="{ 'is-loading': loading }">
       <LoadingSpinner v-if="loading" :size="18" />
-      <Message v-else-if="error" as="span" class="infinite-error">
-        <span>{{ error }}</span>
-        <Button appearance="compact" @click="emit('retry')" :text="t('common.action.retry')" />
-      </Message>
+      <RetryMessage
+        v-else-if="error"
+        as="span"
+        type="info"
+        class="infinite-error"
+        :text="error"
+        @retry="emit('retry')"
+      />
       <Button
         appearance="plain"
         v-else-if="showHint"

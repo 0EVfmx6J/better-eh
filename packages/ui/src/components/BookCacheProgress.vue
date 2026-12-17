@@ -5,7 +5,7 @@ import { useBookCacheInspection } from "../composables/useBookCacheInspection";
 import { t, formatDate } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { bookCacheCounts } from "../utils/book-cache-counts";
-import { bookStatus, serverStatus, skippedResources, summaryWarning } from "../utils/book-cache-status";
+import { bookStatus, serverCounts, serverStatus, skippedResources, summaryWarning } from "../utils/book-cache-status";
 import { bookPercent } from "../utils/book-percent";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
@@ -44,8 +44,7 @@ const sources = computed(() => {
   if (!scope) {
     return [local];
   }
-  const remote = current.server;
-  const checking = remote?.phase === "checking" && !remote.checkedAt;
+  const remote = serverCounts(current.server);
   const status = t("cache.source.status", { source: t("cache.source.server"), status: serverStatus(current) });
   return [
     local,
@@ -53,10 +52,10 @@ const sources = computed(() => {
       icon: Cloud,
       remote: true,
       label: t("cache.progress.server"),
-      summary: remote && !checking ? t("cache.source.server") : status,
+      summary: remote ? t("cache.source.server") : status,
       status,
-      percent: remote && !checking ? bookPercent(current, scope) : undefined,
-      showBar: remote && (!checking || current.status === "saving"),
+      percent: remote ? bookPercent(current, scope) : undefined,
+      showBar: Boolean(remote || (current.server && current.status === "saving")),
     },
   ];
 });

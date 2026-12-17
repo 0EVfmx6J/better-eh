@@ -5,16 +5,16 @@ import { useMessageStore } from "../stores/message";
 import { usePreferencesStore } from "../stores/preferences";
 import type { ChapterFrame } from "../utils/types/reader-frames";
 import type { useNavigation } from "./useNavigation";
+import type { useReaderImages } from "./useReaderImages";
 
-type Sizes = ReadonlyMap<string, Pick<HTMLImageElement, "width" | "height">>;
+type ReaderImages = Pick<ReturnType<typeof useReaderImages>, "readerFrames" | "sizes" | "activeFramePosition">;
 
 function useSpread(
-  frames: Readonly<Ref<readonly ChapterFrame[]>>,
-  sizes: Sizes,
+  { readerFrames: frames, sizes, activeFramePosition }: ReaderImages,
   navigation: ReturnType<typeof useNavigation>,
 ) {
   const prefs = usePreferencesStore();
-  const { readerIndex, readerChapter } = navigation;
+  const { readerIndex } = navigation;
   const paged = computed(() => prefs.readerMode !== "scroll");
   const spread = computed(() => prefs.readerMode === "spread");
   function pageRatio(frame: ChapterFrame) {
@@ -28,9 +28,7 @@ function useSpread(
     return index - ((index - (prefs.options.cover ? 2 : 1)) % 2);
   }
   const visibleFrames = computed(() => {
-    const position = frames.value.findIndex(
-      (item) => item.index === readerIndex.value && item.chapter === readerChapter.value,
-    );
+    const position = activeFramePosition.value;
     const active = frames.value[position];
     if (!active) {
       return [];
@@ -73,8 +71,7 @@ function useSpread(
  * 管理翻页、自动阅读和当前逻辑页，阅读模式之间共享历史与进度。
  *
  * @param navigation 现有导航和阅读队列。
- * @param frames 当前已解析的阅读页。
- * @param sizes 已解码的图片尺寸。
+ * @param images 阅读帧、当前帧位置和已解码的图片尺寸。
  * @param viewport 滚动容器。
  * @param viewActive 增强界面的前后台状态。
  * @param clearPreview 取消未提交的进度条跳页。
@@ -82,14 +79,13 @@ function useSpread(
  */
 export function useReaderPlayback(
   navigation: ReturnType<typeof useNavigation>,
-  frames: Readonly<Ref<readonly ChapterFrame[]>>,
-  sizes: Sizes,
+  images: ReaderImages,
   viewport: Readonly<Ref<HTMLElement | null>>,
   viewActive: Readonly<Ref<boolean>> | undefined,
   clearPreview: () => void,
 ) {
   const { readerIndex, readerChapter, activeReader, currentUrl, readingQueue, pending } = navigation;
-  const { paged, spread, pageRatio, pairStart, visibleFrames } = useSpread(frames, sizes, navigation);
+  const { paged, spread, pageRatio, pairStart, visibleFrames } = useSpread(images, navigation);
   const preferences = usePreferencesStore();
   const messages = useMessageStore();
   const playing = shallowRef(false);

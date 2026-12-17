@@ -1,6 +1,7 @@
 import { bookResources, bookTargets, type BookScope } from "@better-eh/core";
 import { t } from "../i18n";
 import type { BookTask } from "../stores/types/book-cache";
+import { serverCounts } from "./book-cache-status";
 
 const labels = {
   details: "cache.resource.details",
@@ -43,20 +44,17 @@ export function bookCacheCounts(task: BookTask, scope?: BookScope) {
   const { progress, server } = task;
   const local = displayTargets(task);
   const remote = scope && displayTargets(task, scope);
-  const checking = server?.phase === "checking";
+  const counts = serverCounts(server);
   const rows = bookResources.map((key) => ({
     label: t(labels[key]),
     local: `${progress?.[key] ?? 0}/${local[key] || "—"}`,
-    remote:
-      server && remote?.[key] !== undefined && (!checking || server.checkedAt)
-        ? `${server[key]}/${remote[key] || "—"}`
-        : "—",
+    remote: counts && remote?.[key] !== undefined ? `${counts[key]}/${remote[key] || "—"}` : "—",
   }));
   if (scope && local.cover) {
     rows.push({
       label: t("cache.resource.cover"),
       local: progress?.cover ? "1/1" : "0/1",
-      remote: !remote?.cover || !server || checking ? "—" : server.cover ? "1/1" : "0/1",
+      remote: !remote?.cover || !counts ? "—" : counts.cover ? "1/1" : "0/1",
     });
   }
   return rows;

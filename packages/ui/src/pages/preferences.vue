@@ -5,10 +5,11 @@ import { computed } from "vue";
 import Button from "../components/base/Button.vue";
 import Select from "../components/base/Select.vue";
 import ReaderMode from "../components/ReaderMode.vue";
+import SettingRow from "../components/SettingRow.vue";
 import { usePageContent } from "../composables/usePageContent";
 import { t, languages } from "../i18n";
 import { useMessageStore } from "../stores/message";
-import { defaultKeys, usePreferencesStore } from "../stores/preferences";
+import { defaultKeys, shortcutKey, usePreferencesStore } from "../stores/preferences";
 import { useSearchOptionsStore } from "../stores/search-options";
 
 const { props } = usePageContent();
@@ -38,18 +39,11 @@ const fitOptions = computed(() => [
   { key: "width", label: t("reader.display.fitWidth") },
 ]);
 function assignKey(action: keyof typeof defaultKeys, event: KeyboardEvent) {
-  if (
-    event.ctrlKey ||
-    event.altKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    event.isComposing ||
-    ["Tab", "Escape"].includes(event.key)
-  ) {
+  const key = shortcutKey(event);
+  if (!key || key === "Tab" || key === "Escape") {
     return;
   }
   event.preventDefault();
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (!/^[a-z0-9 ]$|^Arrow(Left|Right|Up|Down)$|^(PageUp|PageDown|Home|End)$/.test(key)) {
     messages.error(t("settings.shortcuts.allowed"));
     return;
@@ -137,10 +131,11 @@ function displayKey(key: string) {
               </option>
             </Select></label
           >
-          <label v-if="desktopNavigation"
-            >{{ t("settings.navigation.separateCover")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.cover"
-          /></label>
+          <SettingRow
+            v-if="desktopNavigation"
+            :label="t('settings.navigation.separateCover')"
+            v-model="options.cover"
+          />
         </section>
         <section>
           <h2><Play :size="19" aria-hidden="true" />{{ t("reader.playback.start") }}</h2>
@@ -160,52 +155,33 @@ function displayKey(key: string) {
               </option>
             </Select></label
           >
-          <label
-            >{{ t("settings.playback.stayAwake")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.wake"
-          /></label>
+          <SettingRow :label="t('settings.playback.stayAwake')" v-model="options.wake" />
         </section>
         <section>
           <h2><Images :size="19" aria-hidden="true" />{{ t("settings.images.title") }}</h2>
-          <label v-for="[key, title] in navigation" :key="key"
-            >{{ title }}<input type="checkbox" class="settings-switch" role="switch" v-model="options[key]"
-          /></label>
-          <label v-if="advanced"
-            >{{ t("settings.images.retrySource")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.retry"
-          /></label>
+          <SettingRow v-for="[key, title] in navigation" :key="key" :label="title" v-model="options[key]" />
+          <SettingRow v-if="advanced" :label="t('settings.images.retrySource')" v-model="options.retry" />
         </section>
       </div>
       <div>
         <section>
           <h2><Search :size="19" aria-hidden="true" />{{ t("settings.browsing.title") }}</h2>
-          <label
-            >{{ t("settings.browsing.preferTags")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.learn"
-          /></label>
+          <SettingRow :label="t('settings.browsing.preferTags')" v-model="options.learn" />
           <div v-if="search.picks.length" class="setting-row muted">
             {{ t("settings.browsing.picksCount", { count: search.picks.length })
             }}<Button appearance="compact" :text="t('settings.browsing.forgetPicks')" @click="search.picks = []" />
           </div>
-          <label v-if="advanced"
-            >{{ t("settings.browsing.rememberFilters")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.rememberFilters"
-          /></label>
-          <label v-if="advanced"
-            >{{ t("settings.browsing.markNew")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.watched"
-          /></label>
-          <label
-            >{{ t("settings.browsing.markFinished")
-            }}<input type="checkbox" class="settings-switch" role="switch" v-model="options.finished"
-          /></label>
+          <SettingRow
+            v-if="advanced"
+            :label="t('settings.browsing.rememberFilters')"
+            v-model="options.rememberFilters"
+          />
+          <SettingRow v-if="advanced" :label="t('settings.browsing.markNew')" v-model="options.watched" />
+          <SettingRow :label="t('settings.browsing.markFinished')" v-model="options.finished" />
         </section>
         <section>
           <h2><Keyboard :size="19" aria-hidden="true" />{{ t("settings.shortcuts.title") }}</h2>
-          <label
-            >{{ t("settings.shortcuts.enable")
-            }}<input class="settings-switch" type="checkbox" role="switch" v-model="options.shortcuts"
-          /></label>
+          <SettingRow :label="t('settings.shortcuts.enable')" v-model="options.shortcuts" />
           <template v-if="options.shortcuts">
             <p class="shortcut-help">{{ t("settings.shortcuts.help") }}</p>
             <label v-for="(name, action) in actions" :key="action"

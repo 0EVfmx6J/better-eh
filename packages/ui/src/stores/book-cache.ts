@@ -11,6 +11,7 @@ import type {
   Thumbnail,
 } from "@better-eh/core";
 import { t } from "../i18n";
+import { isBookBusy } from "../utils/book-cache-status";
 import type { BookTask } from "./types/book-cache";
 
 function failureMessage(error: unknown): string {
@@ -106,7 +107,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
         const current = tasks.get(gallery.href);
         const unchanged = current === previous.get(gallery.href);
         previous.delete(gallery.href);
-        if (!unchanged || current?.status === "saving" || current?.status === "queued") {
+        if (!unchanged || isBookBusy(current)) {
           continue;
         }
         // 聚焦时重新读取本机记录，保留同一任务的服务器校验结果和失败提示。
@@ -124,7 +125,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
         }
       }
       for (const [href, task] of previous) {
-        if (task === tasks.get(href) && task.progress && task.status !== "saving" && task.status !== "queued") {
+        if (task === tasks.get(href) && task.progress && !isBookBusy(task)) {
           tasks.delete(href);
         }
       }
@@ -136,7 +137,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
 
   async function inspect(href: string, signal: AbortSignal) {
     const task = lookup(href);
-    if (!repository?.inspect || !task?.progress || task.status === "saving" || task.status === "queued") {
+    if (!repository?.inspect || !task?.progress || isBookBusy(task)) {
       return;
     }
     const server = await repository.inspect(task.progress, signal);
@@ -252,8 +253,8 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     if (!repository || removing.value === href || selection?.length === 0) {
       return;
     }
-    if (task?.status === "saving" || task?.status === "queued") {
-      if (selection && task.selection) {
+    if (isBookBusy(task)) {
+      if (selection && task?.selection) {
         // 已交给存储层的批次使用原数组，连续点击追加的页码留到下一批。
         const pages = new Set([...task.selection, ...selection]);
         tasks.set(href, { ...task, selection: [...pages] });

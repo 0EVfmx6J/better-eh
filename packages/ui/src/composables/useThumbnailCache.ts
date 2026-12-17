@@ -3,6 +3,7 @@ import { computed, shallowReactive, shallowRef, watch } from "vue";
 import type { BookPageIndex, GalleryPage } from "@better-eh/core";
 import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
+import { isBookBusy } from "../utils/book-cache-status";
 import type { ThumbnailCacheStatus } from "./types/thumbnail-cache";
 
 function pageSets(index: BookPageIndex) {
@@ -61,9 +62,7 @@ export function useThumbnailCache(gallery: () => Pick<GalleryPage, "href" | "thu
     }
     return current?.status === "saving" && current.server ? (current.batchSize ?? 0) : 0;
   });
-  const busy = computed(
-    () => !task.value?.selection && (task.value?.status === "queued" || task.value?.status === "saving"),
-  );
+  const busy = computed(() => !task.value?.selection && isBookBusy(task.value));
   const failedRemote = computed(() => new Set(task.value?.server?.failedPages));
   const failures = computed(() => {
     const indexes = remote.value ? failedRemote.value : new Set([...failed.value, ...failedThumbs.value]);

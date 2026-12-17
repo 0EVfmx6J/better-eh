@@ -167,7 +167,7 @@ watch([chromeVisible, () => props.viewActive?.value], ([visible, active]) => {
   }
 });
 provide(galleryViewportKey, { viewport: app, restoration: navigation.galleryRestoration, returningToTop });
-const { refreshBlocked, pullRefreshBlocked, virtual, scrollItemKeys, contentAttrs } = useAppScroll(
+const { refreshBlocked, pullRefreshBlocked, scrollItemKeys, contentAttrs } = useAppScroll(
   navigation,
   readerUi,
   desktopNavigation,
@@ -212,7 +212,6 @@ function activate(event: MouseEvent, url: string | undefined) {
     :content-attrs="contentAttrs"
     :item-keys="scrollItemKeys"
     content-as="main"
-    :virtual="virtual"
     :refresh="refreshFromTop"
     :refresh-blocked="pagedReader || searchOpen || pullRefreshBlocked || libraryRefreshing"
     :refreshing="refreshing || libraryRefreshing"
@@ -261,7 +260,7 @@ function activate(event: MouseEvent, url: string | undefined) {
       />
     </template>
 
-    <template #[virtual?'virtual':'default']="{ viewport, preserveEdgePosition }">
+    <template #default="{ viewport, preserveEdgePosition }">
       <AppPageContent
         :navigation="navigation"
         :routing="routing"

@@ -5,6 +5,7 @@ import type { ReadingGallery } from "@better-eh/core";
 import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { bookAction } from "../utils/book-cache-action";
+import { serverCounts } from "../utils/book-cache-status";
 import { bookPercent } from "../utils/book-percent";
 import Button from "./base/Button.vue";
 
@@ -45,7 +46,7 @@ const card = computed(() => props.placement === "card");
       class="grid justify-items-center text-[12px] font-semibold tabular-nums"
     >
       <CloudUpload v-if="remote" :size="15" aria-hidden="true" />
-      <span v-if="remote && (!task.server || task.server.phase === 'checking')">{{ t("cache.progress.check") }}</span>
+      <span v-if="remote && !serverCounts(task.server)">{{ t("cache.progress.check") }}</span>
       <span v-else>{{ bookPercent(task, remote ? cache.serverScope : undefined) }}%</span>
     </span>
     <component :is="action.icon" v-else :size="card ? 18 : 17" aria-hidden="true" />

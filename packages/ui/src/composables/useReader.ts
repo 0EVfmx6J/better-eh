@@ -276,7 +276,11 @@ function useReaderScroll(
 
 function useReaderBuffer({ navigation, viewActive }: ReaderOptions) {
   const images = createReaderImages(navigation, viewActive);
-  return { ...images, ...useReaderPreviews(navigation), ...createReaderPreload(navigation, images.readerFrames) };
+  return {
+    ...images,
+    thumbnails: useReaderPreviews(navigation),
+    ...createReaderPreload(navigation, images.readerFrames),
+  };
 }
 
 function createReaderImages(navigation: Navigation, viewActive: ReaderOptions["viewActive"]) {
@@ -287,7 +291,7 @@ function createReaderImages(navigation: Navigation, viewActive: ReaderOptions["v
     ),
   );
 
-  return useReaderImages(frames, navigation.readerRevision, navigation.loadReaderImage, viewActive);
+  return useReaderImages(frames, navigation, viewActive);
 }
 
 function createReaderPreload(
@@ -307,9 +311,6 @@ function createReaderPreload(
   } = navigation;
   const readerPagesAhead = 5;
   const readerPagesBehind = 3;
-  const activeFramePosition = computed(() =>
-    readerFrames.value.findIndex((frame) => frame.chapter === readerChapter.value && frame.index === readerIndex.value),
-  );
   const scrollDirection = shallowRef<"next" | "previous">();
   watch(navigation.readerRevision, () => (scrollDirection.value = undefined), { flush: "post" });
   watch([readerChapter, readerIndex], ([chapter, index], [previousChapter, previousIndex]) => {
@@ -347,7 +348,7 @@ function createReaderPreload(
     return { head, tail };
   });
 
-  return { activeFramePosition, readerPagesAhead, readerPagesBehind, readerBuffer, scrollDirection };
+  return { readerPagesAhead, readerPagesBehind, readerBuffer, scrollDirection };
 }
 
 function useReaderPreloadDirection(
@@ -413,20 +414,19 @@ export function useReader(options: ReaderOptions) {
   const scroll = useReaderScroll(options, controls);
   const buffer = useReaderBuffer(options);
   const preloads = useReaderPreloadDirection(navigation, controls, buffer);
-  const playback = useReaderPlayback(
-    navigation,
-    buffer.readerFrames,
-    buffer.sizes,
-    app,
-    options.viewActive,
-    controls.clearReaderPreview,
-  );
+  const playback = useReaderPlayback(navigation, buffer, app, options.viewActive, controls.clearReaderPreview);
   watch(controls.readerProgressDragging, (dragging) => {
     if (dragging) {
       playback.playing.value = false;
     }
   });
   const prefs = usePreferencesStore();
+  const pageRange = computed(() => {
+    const [first, second] = playback.visibleFrames.value;
+    if (first && second && controls.readerPreview.value === undefined) {
+      return prefs.readerRtl ? [second.index, first.index].join("–") : [first.index, second.index].join("–");
+    }
+  });
   const retried = new Set<string>();
   watch(navigation.readerRevision, () => retried.clear(), { flush: "sync" });
   watch(
@@ -449,5 +449,13 @@ export function useReader(options: ReaderOptions) {
     }
   });
 
-  return { ...controls, ...scroll, ...buffer, ...preloads, ...playback, reducedMotion: options.reducedMotion };
+  return {
+    ...controls,
+    ...scroll,
+    ...buffer,
+    ...preloads,
+    ...playback,
+    pageRange,
+    reducedMotion: options.reducedMotion,
+  };
 }

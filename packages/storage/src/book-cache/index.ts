@@ -1,3 +1,4 @@
+import { thumbnailBatch } from "@better-eh/core";
 import type { BookCache, BookProgress, CachedPage, PageLoader, SiteAdapter, Thumbnail } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
 import { t } from "@better-eh/core/messages";
@@ -251,17 +252,17 @@ function createTask(
     report(current);
     // 与阅读器一样，用首批的实际数量定位指定页，跳过中间无关的详情批次。
     const first = await readDetail(gallery.href, 1, selected);
-    const size = first?.thumbnails.at(-1)?.index;
-    if (!size || first?.thumbnails[0]?.index !== 1) {
-      throw new Error(t("cache.inventory.locatePages"));
-    }
     const batches = new Set<number>();
     for (const index of selected) {
       if (!Number.isSafeInteger(index) || index < 1 || (gallery.pages && index > gallery.pages)) {
         throw new Error(t("cache.inventory.outOfRange"));
       }
-      if (batchUrl && index > size) {
-        batches.add(Math.floor((index - 1) / size));
+      const batch = first && thumbnailBatch(first.thumbnails, index);
+      if (batch === undefined) {
+        throw new Error(t("cache.inventory.locatePages"));
+      }
+      if (batch) {
+        batches.add(batch);
       }
     }
     if (batchUrl) {

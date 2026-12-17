@@ -3,6 +3,7 @@ import { computed, onScopeDispose, shallowRef, watch, type Ref } from "vue";
 import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import type { BookTask } from "../stores/types/book-cache";
+import { isBookBusy } from "../utils/book-cache-status";
 
 /**
  * 仅为可见的缓存面板刷新服务器清单，切换画廊或离开时中止旧请求。
@@ -21,10 +22,7 @@ export function useBookCacheInspection(
   const refreshError = shallowRef("");
   let request: AbortController | undefined;
   const busy = computed(
-    () =>
-      task.value?.status === "saving" ||
-      task.value?.status === "queued" ||
-      ["checking", "uploading", "verifying"].includes(task.value?.server?.phase ?? ""),
+    () => isBookBusy(task.value) || ["checking", "uploading", "verifying"].includes(task.value?.server?.phase ?? ""),
   );
 
   async function refresh() {

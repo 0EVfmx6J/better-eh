@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { baseCompile } from "@intlify/message-compiler";
 import { rolldown } from "rolldown";
 import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
+import { messages } from "../../../packages/ui/src/locales/index.ts";
 import { userscriptLicenses } from "./userscript-licenses.ts";
 
 type Metadata = Record<string, string | string[] | boolean | Record<string, string>>;
@@ -42,19 +43,38 @@ function inlineStyle(code: string) {
 }
 
 /**
- * 两种独立安装包都内嵌四种语言和样式，复用标签词库已经引入的解压能力。
+ * 所有语言按同一键表预编译，运行时只保留 Vue I18n 的消息解释器。
  */
+function compileMessages() {
+  const keys = Object.keys(messages.en) as (keyof typeof messages.en)[];
+  const locales = Object.entries(messages).map(([language, dictionary]) => {
+    if (Object.keys(dictionary).length !== keys.length) {
+      throw new Error(language + " 的词条数与英语词表不一致。");
+    }
+    const values = keys.map((key) => {
+      const text = dictionary[key];
+      if (typeof text !== "string") {
+        throw new Error(language + " 缺少词条 " + key);
+      }
+      return baseCompile(text, { jit: true, minify: true, location: false }).ast;
+    });
+    return [language, values];
+  });
+  return JSON.stringify([keys, locales]);
+}
+
 function packResource(code: string, id: string) {
   const resource = normalizePath(id);
-  const locale = resource.includes("/packages/ui/src/locales/") && resource.endsWith(".json");
+  const locale = resource.endsWith("/packages/ui/src/locales/index.ts");
   if (!locale && !resource.endsWith("/packages/ui/src/style.css?inline")) {
     return;
   }
-  const text = locale ? JSON.stringify(JSON.parse(readFileSync(id, "utf8"))) : inlineStyle(code);
+  const text = locale ? compileMessages() : inlineStyle(code);
   const packed = gzipSync(text, { level: 9 }).toString("base64");
   const helper = normalizePath(fileURLToPath(new URL("../src/unpack-text.ts", import.meta.url)));
-  const decoded = `unpackText("${packed}")`;
-  return `import { unpackText } from ${JSON.stringify(helper)}; export default ${locale ? "JSON.parse(" + decoded + ")" : decoded};`;
+  const unpack = locale ? "unpackMessages" : "unpackText";
+  const declaration = locale ? "export const messages =" : "export default";
+  return `import { ${unpack} } from ${JSON.stringify(helper)}; ${declaration} ${unpack}("${packed}");`;
 }
 
 async function linkScript(

@@ -1,4 +1,5 @@
 import type { BookCounts, BookScope, BookInventory } from "./types/book-cache";
+import type { Thumbnail } from "./types/gallery";
 
 /**
  * 可按页数或批次数量化的资源，封面单独按有无统计。
@@ -31,4 +32,18 @@ export function bookTargets(
     images: includeImages ? pages : undefined,
     cover: includeImages && hasCover,
   };
+}
+
+/**
+ * 用原站第一批缩略图推算页码对应的批次。
+ *
+ * @param first 首批缩略图。
+ * @param index 目标页码，从一开始。
+ * @return 从零开始的批次，无法定位时返回空值。
+ */
+export function thumbnailBatch(first: readonly Thumbnail[], index: number) {
+  const size = first.at(-1)?.index;
+  if (size && first[0]?.index === 1) {
+    return Math.floor((index - 1) / size);
+  }
 }

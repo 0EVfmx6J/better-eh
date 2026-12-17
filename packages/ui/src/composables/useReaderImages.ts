@@ -3,22 +3,26 @@ import type { ReaderFrame } from "@better-eh/core";
 import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { usePageCacheStore } from "../stores/page-cache";
+import type { ChapterFrame } from "../utils/types/reader-frames";
+import type { useNavigation } from "./useNavigation";
 
 /**
  * 记录已经加载的正文图，管理失败图的重试和原图切换。
  *
  * @param frames 当前已加载的阅读帧，包含实际图片地址。
- * @param revision 换页时递增，用来清理上一轮加载留下的状态。
- * @param loadImage 从原站重新读取指定帧的回调。
+ * @param navigation 阅读会话版本、位置和重新加载方法。
  * @param viewActive 可选的增强界面活动状态，离开界面时可暂停工作。
  * @return 正文图片状态和失败重试、原图切换的操作。
  */
-export function useReaderImages<T extends ReaderFrame>(
-  frames: Readonly<Ref<readonly T[]>>,
-  revision: Readonly<Ref<number>>,
-  loadImage: (frame: ReaderFrame, signal: AbortSignal) => Promise<ReaderFrame>,
+export function useReaderImages(
+  frames: Readonly<Ref<readonly ChapterFrame[]>>,
+  navigation: Pick<
+    ReturnType<typeof useNavigation>,
+    "readerRevision" | "readerChapter" | "readerIndex" | "loadReaderImage"
+  >,
   viewActive?: Readonly<Ref<boolean>>,
 ) {
+  const { readerRevision, readerChapter, readerIndex, loadReaderImage } = navigation;
   const cache = usePageCacheStore();
   const books = useBookCacheStore();
   const brokenImages = shallowReactive(new Set<string>());
@@ -35,6 +39,25 @@ export function useReaderImages<T extends ReaderFrame>(
     }),
   );
 
+  const activeFramePosition = computed(() =>
+    readerFrames.value.findIndex((frame) => frame.chapter === readerChapter.value && frame.index === readerIndex.value),
+  );
+  const currentFrame = computed(() => readerFrames.value[activeFramePosition.value]);
+
+  function imageStatus(index: number) {
+    const frame = readerFrames.value.find((item) => item.chapter === readerChapter.value && item.index === index);
+    if (!frame) {
+      return;
+    }
+    if (requests.has(frame.href)) {
+      return "imageLoading";
+    }
+    if (brokenImages.has(frame.href)) {
+      return "imageFailed";
+    }
+    return sizes.has(frame.image) ? "imageLoaded" : "imagePending";
+  }
+
   function cancelRetries(): void {
     for (const request of requests.values()) {
       request.abort();
@@ -43,7 +66,7 @@ export function useReaderImages<T extends ReaderFrame>(
   }
 
   watch(
-    revision,
+    readerRevision,
     () => {
       cancelRetries();
       brokenImages.clear();
@@ -137,7 +160,7 @@ export function useReaderImages<T extends ReaderFrame>(
     const request = new AbortController();
     requests.set(href, request);
     try {
-      const replacement = await loadImage(frame, request.signal);
+      const replacement = await loadReaderImage(frame, request.signal);
       if (request.signal.aborted) {
         return;
       }
@@ -156,6 +179,9 @@ export function useReaderImages<T extends ReaderFrame>(
 
   return {
     readerFrames,
+    activeFramePosition,
+    currentFrame,
+    imageStatus,
     sizes,
     brokenImages,
     imageRetryErrors,

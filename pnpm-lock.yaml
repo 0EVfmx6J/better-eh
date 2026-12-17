@@ -179,6 +179,9 @@ catalogs:
     '@hpke/dhkem-x25519':
       specifier: 1.8.1
       version: 1.8.1
+    '@intlify/message-compiler':
+      specifier: 11.5.2
+      version: 11.5.2
     '@lucide/vue':
       specifier: 1.75.0
       version: 1.75.0
@@ -366,6 +369,9 @@ importers:
         specifier: 'catalog:'
         version: 3.5.45(typescript@6.0.3)
     devDependencies:
+      '@intlify/message-compiler':
+        specifier: 'catalog:'
+        version: 11.5.2
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))

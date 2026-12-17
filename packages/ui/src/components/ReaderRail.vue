@@ -3,7 +3,7 @@ import { useElementSize, useScroll } from "@vueuse/core";
 import { computed, watch, shallowRef, useTemplateRef } from "vue";
 import type { ReadingGallery, Thumbnail } from "@better-eh/core";
 import { useBookCacheInspection } from "../composables/useBookCacheInspection";
-import { useThumbnailBatch } from "../composables/useThumbnailBatch";
+import type { useReaderPreviews } from "../composables/useReaderPreviews";
 import { useThumbnailCache } from "../composables/useThumbnailCache";
 import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
@@ -39,7 +39,7 @@ const props = defineProps<{
   /**
    * 按需解析目标缩略图批次。
    */
-  read: (chapter: number, index: number, signal: AbortSignal) => Promise<Thumbnail[]>;
+  thumbnails: ReturnType<typeof useReaderPreviews>;
 }>();
 const emit = defineEmits<{
   /**
@@ -66,8 +66,8 @@ const pages = computed(() => {
   const count = Math.max(0, Math.min(props.gallery.pages, center.value + 6) - start + 1);
   return Array.from({ length: count }, (_, i) => start + (prefs.readerRtl ? count - 1 - i : i));
 });
-const { previews, load, cancel } = useThumbnailBatch(props.read);
-const thumbs = computed(() => previews.get(props.chapter));
+let cancel: (() => void) | undefined;
+const thumbs = computed(() => props.thumbnails.previews.get(props.chapter));
 /**
  * 批次变化时再读取持久化清单，避免横向滑动每跨过一格就重查 IndexedDB。
  */
@@ -117,7 +117,8 @@ function fetchMissing() {
     .sort((a, b) => Math.abs(a - center.value) - Math.abs(b - center.value))
     .find((page) => !thumbs.value?.has(page));
   if (target) {
-    void load(props.chapter, target, (success) => {
+    failed.value = false;
+    cancel = props.thumbnails.request(props.chapter, target, (success) => {
       failed.value = !success;
       if (success) {
         fetchMissing();
@@ -126,13 +127,13 @@ function fetchMissing() {
   }
 }
 watch(
-  [center, width],
+  [center, width, () => props.chapter, props.thumbnails.readerRevision],
   (_, __, cleanup) => {
     failed.value = false;
     const timer = setTimeout(fetchMissing, 95);
     cleanup(() => {
       clearTimeout(timer);
-      cancel();
+      cancel?.();
     });
   },
   { immediate: true },

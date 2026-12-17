@@ -26,14 +26,6 @@ export function useAppScroll(
       Boolean(pending.value || savingTags.value),
   );
   const pullRefreshBlocked = computed(() => refreshBlocked.value || hasPrevious.value || loadingPrevious.value);
-  const virtual = computed(
-    () =>
-      page.value.kind !== "books" &&
-      page.value.kind !== "tags" &&
-      page.value.kind !== "preferences" &&
-      page.value.kind !== "sync-settings" &&
-      page.value.kind !== "rate-limited",
-  );
   const scrollItemKeys = computed(() => {
     const current = page.value;
     if (current.kind === "catalog") {
@@ -59,5 +51,5 @@ export function useAppScroll(
       }
     },
   }));
-  return { refreshBlocked, pullRefreshBlocked, virtual, scrollItemKeys, contentAttrs };
+  return { refreshBlocked, pullRefreshBlocked, scrollItemKeys, contentAttrs };
 }

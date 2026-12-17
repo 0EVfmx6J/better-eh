@@ -4,6 +4,7 @@ import { computed, provide } from "vue";
 import { RouterView } from "vue-router";
 import { t } from "../i18n";
 import { pageContentKey } from "../routing/pageContentKey";
+import { pagePath } from "../routing/pagePath";
 import type { PageContentProps } from "../routing/types/page-content";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import Button from "./base/Button.vue";
@@ -16,11 +17,25 @@ const emit = defineEmits<{
    */
   navigate: [event: MouseEvent, href: string];
 }>();
-const { page, failure, retryNavigation } = props.navigation;
+const { page, currentUrl, failure, retryNavigation } = props.navigation;
 const { readingGallery } = props.library;
 const { readerSeekFailure } = props.readerUi;
 const { sectionErrors } = storeToRefs(useReadingLibraryStore());
 const libraryError = computed(() => sectionErrors.value.progress ?? sectionErrors.value.later);
+
+/**
+ * 站点数据先于内存路由切换，路径匹配后才把新数据交给对应的页面。
+ */
+const pageProps = computed(() => {
+  const current = page.value;
+  if (current.kind === "library") {
+    return { section: current.section };
+  }
+  if (current.kind === "catalog" || current.kind === "gallery" || current.kind === "tags") {
+    return { page: current };
+  }
+  return {};
+});
 
 provide(pageContentKey, { props, openLink: (event, href) => emit("navigate", event, href) });
 </script>
@@ -43,5 +58,12 @@ provide(pageContentKey, { props, openLink: (event, href) => emit("navigate", eve
     />
   </Message>
   <Message v-if="(page.kind === 'catalog' || readingGallery) && libraryError" variant="notice" :text="libraryError" />
-  <RouterView />
+  <RouterView v-slot="{ Component, route }">
+    <component
+      v-if="route.path === pagePath(page)"
+      :is="Component"
+      :key="page.kind === 'tags' ? currentUrl : route.path"
+      v-bind="pageProps"
+    />
+  </RouterView>
 </template>

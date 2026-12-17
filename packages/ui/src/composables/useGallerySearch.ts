@@ -1,6 +1,6 @@
 import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import { searchTokens, type SearchFilters, type GalleryTag, type SiteAdapter } from "@better-eh/core";
-import type AppHeader from "../components/AppHeader.vue";
+import type AppNavigation from "../components/AppNavigation.vue";
 import { locale } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
 import { useSearchHistoryStore } from "../stores/search-history";
@@ -41,7 +41,7 @@ function useSearchConditions(page: ReturnType<typeof useNavigation>["page"]) {
 export function useGallerySearch(
   adapter: SiteAdapter,
   navigation: ReturnType<typeof useNavigation>,
-  header: Readonly<Ref<Pick<InstanceType<typeof AppHeader>, "searchIcon" | "focusSearchToggle"> | null>>,
+  header: Readonly<Ref<Pick<InstanceType<typeof AppNavigation>, "searchIcon" | "focusSearchToggle"> | null>>,
   compactSearch: Readonly<Ref<boolean>>,
   reducedMotion: Readonly<Ref<boolean>>,
   activate: (event: MouseEvent, url: string | undefined) => void,

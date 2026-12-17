@@ -10,14 +10,18 @@ import {
   Trash2,
   X,
 } from "@lucide/vue";
-import { computed, onMounted, shallowRef } from "vue";
-import { searchTokens, type SearchFilters } from "@better-eh/core";
+import { computed, onMounted, ref, shallowRef } from "vue";
+import { searchTokens, type SavedSearch, type SearchFilters } from "@better-eh/core";
 import { t } from "../i18n";
 import { useSavedSearchesStore } from "../stores/saved-searches";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
+import DialogActions from "./base/DialogActions.vue";
 import Message from "./base/Message.vue";
+import NumberField from "./base/NumberField.vue";
+import RetryMessage from "./base/RetryMessage.vue";
 import Select from "./base/Select.vue";
+import Switch from "./base/Switch.vue";
 
 const props = defineProps<{
   /**
@@ -43,18 +47,41 @@ const filters = defineModel<SearchFilters | undefined>("filters");
 const saved = useSavedSearchesStore();
 onMounted(() => void saved.refresh());
 const expanded = shallowRef(false);
-const editing = shallowRef(false);
-const original = shallowRef("");
-const originalQuery = shallowRef("");
-const changedElsewhere = computed(
-  () =>
-    Boolean(original.value) &&
-    !saved.groups.some((group) => group.name === original.value && group.query === originalQuery.value),
-);
-const name = shallowRef("");
-const query = shallowRef("");
-const conflict = computed(() =>
-  saved.groups.some((group) => group.name !== original.value && group.name === name.value.trim()),
+const editor = ref<{
+  /**
+   * 编辑前的组合，供跨标签页更新时检查冲突。
+   */
+  original?: SavedSearch;
+  /**
+   * 当前名称与查询草稿。
+   */
+  draft: SavedSearch;
+}>();
+const groups = computed(() => saved.groups.map((group) => ({ ...group, terms: searchTokens(group.query) })));
+const choices = computed(() => {
+  const selected = new Set(props.conditions);
+  return groups.value.map(({ name, query, terms }) => ({
+    name,
+    query,
+    active: terms.every(({ text }) => selected.has(text)),
+  }));
+});
+const conflict = computed(() => {
+  const state = editor.value;
+  if (!state) {
+    return "";
+  }
+  const { original, draft } = state;
+  if (original && !saved.groups.some((item) => item.name === original.name && item.query === original.query)) {
+    return t("search.saved.changed");
+  }
+  if (saved.groups.some((item) => item.name !== original?.name && item.name === draft.name.trim())) {
+    return t("search.saved.nameTaken");
+  }
+  return "";
+});
+const canSave = computed(() =>
+  Boolean(editor.value?.draft.name.trim() && editor.value.draft.query.trim() && !conflict.value),
 );
 const scopes = computed(
   () =>
@@ -86,6 +113,7 @@ const flags = computed(() => ({
   uploader: t("search.scope.ignoreUploader"),
   excluded: t("search.scope.ignoreTags"),
 }));
+const limits = computed(() => ({ min: t("search.filters.minPages"), max: t("search.filters.maxPages") }));
 const rating = computed({
   get: () => filters.value?.rating ?? "",
   set: (value: string) => {
@@ -110,12 +138,8 @@ function clearFilter(key: keyof SearchFilters) {
   delete next[key];
   filters.value = next;
 }
-function edit(label = "", text = props.expression) {
-  original.value = label;
-  originalQuery.value = text;
-  name.value = label;
-  query.value = text;
-  editing.value = true;
+function edit(original?: SavedSearch) {
+  editor.value = { original, draft: original ? { ...original } : { name: "", query: props.expression } };
 }
 function submitEditor(event: KeyboardEvent) {
   if (!event.isComposing && event.target instanceof HTMLInputElement) {
@@ -124,11 +148,12 @@ function submitEditor(event: KeyboardEvent) {
   }
 }
 function save() {
-  if (!name.value.trim() || !query.value.trim() || conflict.value || changedElsewhere.value) {
+  if (!editor.value || !canSave.value) {
     return;
   }
-  const index = saved.groups.findIndex((group) => group.name === original.value);
-  const value = { name: name.value.trim(), query: query.value.trim() };
+  const { original, draft } = editor.value;
+  const index = saved.groups.findIndex((group) => group.name === original?.name);
+  const value = { name: draft.name.trim(), query: draft.query.trim() };
   const next = [...saved.groups];
   if (index < 0) {
     next.push(value);
@@ -136,14 +161,14 @@ function save() {
     next[index] = value;
   }
   if (saved.save(next)) {
-    editing.value = false;
+    editor.value = undefined;
   }
 }
 function remove(index: number) {
   const next = saved.groups.filter((_, position) => position !== index);
-  const clearEditor = saved.groups[index]?.name === original.value;
+  const clearEditor = saved.groups[index]?.name === editor.value?.original?.name;
   if (saved.save(next) && clearEditor) {
-    edit("", "");
+    editor.value = { draft: { name: "", query: "" } };
   }
 }
 function move(index: number, by: number) {
@@ -152,12 +177,6 @@ function move(index: number, by: number) {
   if (item) {
     next.splice(index + by, 0, item);
     saved.save(next);
-  }
-}
-function update(key: "min" | "max" | "date", event: Event) {
-  const input = event.target;
-  if (input instanceof HTMLInputElement) {
-    filters.value = { ...filters.value, [key]: input.value };
   }
 }
 </script>
@@ -200,30 +219,18 @@ function update(key: "min" | "max" | "date", event: Event) {
         >
         <label
           >{{ t("search.filters.jumpDate")
-          }}<input class="form-field" type="date" :value="filters.date" @input="update('date', $event)"
-        /></label>
-        <label
-          >{{ t("search.filters.minPages")
           }}<input
             class="form-field"
-            type="number"
-            min="1"
-            inputmode="numeric"
-            :placeholder="t('search.filters.any')"
-            :value="filters.min"
-            @input="update('min', $event)"
-            @keydown.enter.prevent=""
+            type="date"
+            :value="filters.date"
+            @input="filters = { ...filters, date: ($event.target as HTMLInputElement).value }"
         /></label>
-        <label
-          >{{ t("search.filters.maxPages")
-          }}<input
-            class="form-field"
-            type="number"
-            min="1"
-            inputmode="numeric"
+        <label v-for="(label, key) in limits" :key="key"
+          >{{ label
+          }}<NumberField
             :placeholder="t('search.filters.any')"
-            :value="filters.max"
-            @input="update('max', $event)"
+            :model-value="filters[key]"
+            @update:model-value="filters = { ...filters, [key]: $event }"
             @keydown.enter.prevent=""
         /></label>
       </div>
@@ -241,12 +248,7 @@ function update(key: "min" | "max" | "date", event: Event) {
       <div class="search-section-heading">
         <label
           >{{ t("search.filters.torrentOnly")
-          }}<input
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-            :checked="filters.torrent"
-            @change="filters = { ...filters, torrent: !filters.torrent }"
+          }}<Switch :model-value="filters.torrent" @update:model-value="filters = { ...filters, torrent: $event }"
         /></label>
         <Button
           appearance="plain"
@@ -270,10 +272,13 @@ function update(key: "min" | "max" | "date", event: Event) {
         {{ item.label }} <X :size="15" aria-hidden="true" />
       </Button>
     </div>
-    <Message as="div" v-if="saved.error && !editing" type="error" class="flex items-center justify-between gap-2">
-      <span>{{ saved.error }}</span>
-      <Button appearance="compact" :loading="saved.syncing" :text="t('common.action.retry')" @click="saved.refresh" />
-    </Message>
+    <RetryMessage
+      v-if="saved.error && !editor"
+      :text="saved.error"
+      :loading="saved.syncing"
+      class="flex items-center justify-between gap-2"
+      @retry="saved.refresh"
+    />
     <div
       v-if="saved.groups.length"
       class="search-chips saved-searches"
@@ -282,37 +287,44 @@ function update(key: "min" | "max" | "date", event: Event) {
     >
       <span class="muted">{{ t("search.saved.title") }}</span>
       <Button
-        v-for="group in saved.groups"
+        v-for="group in choices"
         :key="group.name"
         appearance="compact"
         :text="group.name"
         :title="group.query"
-        :aria-pressed="searchTokens(group.query).every((item) => conditions.includes(item.text))"
+        :aria-pressed="group.active"
         @click="emit('apply', group.query)"
       />
     </div>
-    <Dialog class="confirmation-dialog" v-if="editing" :aria-label="t('search.saved.title')" @dismiss="editing = false">
+    <Dialog
+      class="confirmation-dialog"
+      v-if="editor"
+      :aria-label="t('search.saved.title')"
+      @dismiss="editor = undefined"
+    >
       <div class="confirmation-content search-groups" @keydown.enter="submitEditor">
-        <h2>{{ original ? t("search.saved.edit") : t("search.saved.title") }}</h2>
+        <h2>{{ editor.original ? t("search.saved.edit") : t("search.saved.title") }}</h2>
         <label
           >{{ t("search.saved.name")
-          }}<input class="form-field" v-model="name" autofocus maxlength="40" :placeholder="t('search.saved.example')"
+          }}<input
+            class="form-field"
+            v-model="editor.draft.name"
+            autofocus
+            maxlength="40"
+            :placeholder="t('search.saved.example')"
         /></label>
         <label
           >{{ t("search.terms.title")
-          }}<input class="form-field" v-model="query" :placeholder="t('search.saved.query')"
+          }}<input class="form-field" v-model="editor.draft.query" :placeholder="t('search.saved.query')"
         /></label>
         <Message v-if="saved.error" type="error" :text="saved.error" />
-        <Message v-if="changedElsewhere" type="error" :text="t('search.saved.changed')" />
-        <Message v-else-if="conflict" type="error" :text="t('search.saved.nameTaken')" />
-        <div class="flex justify-end gap-[8px]">
-          <Button @click="editing = false" :text="t('common.action.cancel')" /><Button
-            variant="primary"
-            @click="save"
-            :text="t('common.action.save')"
-            :disabled="!query.trim() || !name.trim() || conflict || changedElsewhere"
-          />
-        </div>
+        <Message v-if="conflict" type="error" :text="conflict" />
+        <DialogActions
+          :confirm="t('common.action.save')"
+          :disabled="!canSave"
+          @cancel="editor = undefined"
+          @confirm="save"
+        />
         <div v-for="(group, index) in saved.groups" :key="group.name" class="search-group-row">
           <div class="min-w-0 flex-1 wrap-anywhere">
             <strong>{{ group.name }}</strong><span class="block text-[14px] text-muted">{{ group.query }}</span>
@@ -333,13 +345,7 @@ function update(key: "min" | "max" | "date", event: Event) {
             :disabled="index === saved.groups.length - 1"
             @click="move(index, 1)"
           />
-          <Button
-            appearance="icon"
-            :icon="Pencil"
-            :label="t('search.saved.edit')"
-            tooltip
-            @click="edit(group.name, group.query)"
-          />
+          <Button appearance="icon" :icon="Pencil" :label="t('search.saved.edit')" tooltip @click="edit(group)" />
           <Button appearance="icon" :icon="Trash2" :label="t('search.saved.delete')" tooltip @click="remove(index)" />
         </div>
       </div>

@@ -85,12 +85,12 @@ const canPreview = computed(
 const delayed = shallowRef(false);
 const preview = computed(() => {
   if (canPreview.value && (showPreview.value || delayed.value)) {
-    return readerUi.previews.get(props.frame.chapter)?.get(props.frame.index);
+    return readerUi.thumbnails.previews.get(props.frame.chapter)?.get(props.frame.index);
   }
   return undefined;
 });
 watch(
-  [canPreview, () => props.frame.chapter, () => props.frame.index],
+  [canPreview, () => props.frame.chapter, () => props.frame.index, navigation.readerRevision],
   ([active, chapter, index], _, cleanup) => {
     delayed.value = false;
     if (!active) {
@@ -100,7 +100,7 @@ watch(
     let cancel: (() => void) | undefined;
     const timer = setTimeout(() => {
       delayed.value = true;
-      cancel = readerUi.requestPreview({ chapter, index });
+      cancel = readerUi.thumbnails.request(chapter, index);
     }, 120);
     cleanup(() => {
       clearTimeout(timer);

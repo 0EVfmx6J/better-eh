@@ -12,6 +12,7 @@ import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
 import { useMessageStore } from "../stores/message";
 import type { BookTask } from "../stores/types/book-cache";
+import { isBookBusy } from "../utils/book-cache-status";
 
 const cache = useBookCacheStore();
 const { props, openLink } = usePageContent();
@@ -95,7 +96,7 @@ async function remove() {
         />
         <Button
           appearance="icon"
-          v-if="task.status !== 'saving' && task.status !== 'queued'"
+          v-if="!isBookBusy(task)"
           class="muted"
           aria-haspopup="dialog"
           :label="t('cache.library.deleteTitle', { title: task.gallery.title })"

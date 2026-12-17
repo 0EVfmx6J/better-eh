@@ -86,10 +86,6 @@ const props = withDefaults(
      */
     preloadDirection?: Direction;
     /**
-     * 当前内容使用虚拟列表，由它安排条目位置。
-     */
-    virtual?: boolean;
-    /**
      * 指定承载正文的 HTML 元素。
      */
     contentAs?: "main" | "div";
@@ -344,10 +340,6 @@ defineSlots<{
    */
   default?: ScrollSlot;
   /**
-   * 当前内容使用虚拟列表，由它安排条目位置。
-   */
-  virtual?: ScrollSlot;
-  /**
    * 在正文后渲染分页等随内容滚动的控件。
    */
   "after-content"?: () => unknown;
@@ -373,13 +365,7 @@ defineSlots<{
       v-bind="contentAttrs ?? {}"
       :style="contentStyle"
     >
-      <slot
-        v-if="virtual && $slots.virtual"
-        name="virtual"
-        :viewport="viewport"
-        :preserve-edge-position="preserveEdgePosition"
-      />
-      <slot v-else :viewport="viewport" :preserve-edge-position="preserveEdgePosition" />
+      <slot :viewport="viewport" :preserve-edge-position="preserveEdgePosition" />
       <LoadMoreIndicator
         v-if="showFooter"
         :loading="Boolean(loading)"

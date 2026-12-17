@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Header,
-  HttpCode,
-  HttpStatus,
-  Post,
-  StreamableFile,
-  UnauthorizedException,
-} from "@nestjs/common";
+import { Body, Controller, Header, HttpCode, HttpStatus, Post } from "@nestjs/common";
 import { imageCacheContentType } from "@better-eh/core/image-cache";
 import { imageCacheRequestSchema } from "../dto/cache-request.ts";
 import { CacheService } from "../service/cache.service.ts";
@@ -25,14 +16,10 @@ export class ImageCacheController {
   @HttpCode(HttpStatus.OK)
   @Header("Content-Type", imageCacheContentType)
   async exchange(@Body() body: unknown) {
-    const request = Buffer.isBuffer(body) ? await this.encryption.openRequest(body).catch(() => undefined) : undefined;
-    if (!request) {
-      throw new UnauthorizedException({ error: "invalid_sync_envelope" });
-    }
+    const request = await this.encryption.openRequest(body, imageCacheContentType);
 
     const decoded = imageCacheRequestSchema.safeParse(request.payload);
-    const response = async (status: number, type?: string, bytes?: Uint8Array) =>
-      new StreamableFile(await request.sealResponse({ status, type }, bytes), { type: imageCacheContentType });
+    const response = (status: number, type?: string, bytes?: Uint8Array) => request.respond({ status, type }, bytes);
     if (!decoded.success) {
       return response(400);
     }

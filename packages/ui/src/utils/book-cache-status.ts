@@ -3,6 +3,26 @@ import { t, listText } from "../i18n";
 import type { BookTask } from "../stores/types/book-cache";
 
 /**
+ * 判断本机任务是否占用队列，包括正在同步的整本或选页任务。
+ *
+ * @param task 当前任务。
+ * @return 正排队或执行时返回真。
+ */
+export function isBookBusy(task?: BookTask): boolean {
+  return task?.status === "queued" || task?.status === "saving";
+}
+
+/**
+ * 首次校验期间没有计数，再次校验时可以继续展示上次的结果。
+ *
+ * @param server 当前服务器进度。
+ * @return 可显示的计数，未知时返回空值。
+ */
+export function serverCounts(server: BookTask["server"]) {
+  return server?.phase === "checking" && !server.checkedAt ? undefined : server;
+}
+
+/**
  * 整本任务的本机状态文案。
  */
 export const bookStatus = {

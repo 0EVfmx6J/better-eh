@@ -32,6 +32,19 @@ function verticalKeys(keys: typeof defaultKeys) {
   };
 }
 
+/**
+ * 录入和触发阅读快捷键时共用修饰键过滤及字母大小写规则。
+ *
+ * @param event 键盘事件。
+ * @return 可用的按键名，组合键和输入法输入返回空值。
+ */
+export function shortcutKey(event: KeyboardEvent) {
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.isComposing) {
+    return;
+  }
+  return event.key.length === 1 ? event.key.toLowerCase() : event.key;
+}
+
 const defaultOptions = {
   mode: "scroll",
   rtl: true,

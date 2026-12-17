@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { useId } from "vue";
-import { t } from "../i18n";
-import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
+import DialogActions from "./base/DialogActions.vue";
 import Message from "./base/Message.vue";
 
 defineProps<{
@@ -21,11 +20,11 @@ defineProps<{
   /**
    * 相关操作进行中，界面暂时阻止重复触发。
    */
-  busy: boolean;
+  busy?: boolean;
   /**
    * 最近失败的原因，用来给用户显示重试提示。
    */
-  error: string;
+  error?: string;
 }>();
 const emit = defineEmits<{
   /**
@@ -53,10 +52,14 @@ const id = useId();
       <h2 :id="id + '-title'">{{ title }}</h2>
       <p :id="id + '-message'">{{ message }}</p>
       <Message type="error" v-if="error" :text="error" />
-      <div class="confirmation-actions mt-[18px] flex flex-wrap justify-end gap-2">
-        <Button autofocus :disabled="busy" @click="emit('cancel')" :text="t('common.action.cancel')" />
-        <Button variant="danger" :disabled="busy" @click="emit('confirm')" :text="confirmLabel" />
-      </div>
+      <DialogActions
+        class="confirmation-actions mt-[18px]"
+        danger
+        :busy="busy"
+        :confirm="confirmLabel"
+        @cancel="emit('cancel')"
+        @confirm="emit('confirm')"
+      />
     </div>
   </Dialog>
 </template>

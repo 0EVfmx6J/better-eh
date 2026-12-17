@@ -1,3 +1,4 @@
+import { thumbnailBatch } from "@better-eh/core";
 import type { PageLoader, GalleryPage, ReaderPage, ReadingGallery, SiteAdapter } from "@better-eh/core";
 import { t } from "../i18n";
 import { firstReaderIndex } from "./reader-frames";
@@ -94,12 +95,11 @@ export function createReaderPageResolver(
       return thumbnails;
     }
 
-    // 首批缩略图的数量反映了用户当前在原站设定的每页条数。
-    const pageSize = thumbnails.at(-1)?.index ?? 0;
-    if (!batchUrl || !pageSize || thumbnails[0]?.index !== 1 || index <= pageSize) {
+    const number = thumbnailBatch(thumbnails, index);
+    if (!batchUrl || !number) {
       return [];
     }
-    const batch = await loader.load(batchUrl(gallery, Math.floor((index - 1) / pageSize)), signal, false, priority);
+    const batch = await loader.load(batchUrl(gallery, number), signal, false, priority);
     return batch.page.kind === "gallery" ? batch.page.thumbnails : [];
   }
 

@@ -31,8 +31,7 @@
 .tags-field {
   @apply grid max-w-full gap-[4px] text-[13px] text-muted;
 }
-.tags-field input,
-.tags-select {
+.tags-field input {
   @apply min-h-[38px] max-w-full;
   padding: 6px 10px;
   border: 1px solid var(--line);

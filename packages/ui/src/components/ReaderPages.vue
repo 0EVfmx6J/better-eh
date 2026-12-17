@@ -4,8 +4,7 @@ import type { ReaderVirtualizerProps } from "../composables/types/reader-virtual
 import { useReaderVirtualizer } from "../composables/useReaderVirtualizer";
 import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
-import Button from "./base/Button.vue";
-import Message from "./base/Message.vue";
+import RetryMessage from "./base/RetryMessage.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
 import ReaderFrameImage from "./ReaderFrameImage.vue";
 
@@ -62,15 +61,15 @@ defineExpose({ scrollToPage, captureHistoryAnchor, restoreHistoryAnchor });
     class="reader-surface mx-auto block w-[min(100%,1000px)] overflow-visible bg-transparent"
     :class="{ 'fit-width': fitWidth }"
   >
-    <Message as="div" v-if="loadPreviousFailure" class="reader-previous-error infinite-error">
-      <span>{{ loadPreviousFailure }}</span>
-      <Button
-        appearance="compact"
-        :disabled="busy"
-        @click="emit('retryPrevious')"
-        :text="t('reader.image.retryPrevious')"
-      />
-    </Message>
+    <RetryMessage
+      v-if="loadPreviousFailure"
+      type="info"
+      class="reader-previous-error infinite-error"
+      :text="loadPreviousFailure"
+      :disabled="busy"
+      :label="t('reader.image.retryPrevious')"
+      @retry="emit('retryPrevious')"
+    />
     <div
       ref="framesElement"
       class="reader-frames relative"

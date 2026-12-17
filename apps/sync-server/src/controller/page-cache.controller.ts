@@ -1,4 +1,4 @@
-import { Body, Controller, Header, HttpCode, Post, StreamableFile, UnauthorizedException } from "@nestjs/common";
+import { Body, Controller, Header, HttpCode, Post } from "@nestjs/common";
 import { pageCacheContentType } from "@better-eh/core/page-cache";
 import { bookRequestSchema, pageCacheRequestSchema } from "../dto/cache-request.ts";
 import { CacheService } from "../service/cache.service.ts";
@@ -16,10 +16,7 @@ export class PageCacheController {
   @HttpCode(200)
   @Header("Content-Type", pageCacheContentType)
   async checkBook(@Body() body: unknown) {
-    const request = Buffer.isBuffer(body) ? await this.encryption.openRequest(body).catch(() => undefined) : undefined;
-    if (!request) {
-      throw new UnauthorizedException({ error: "invalid_sync_envelope" });
-    }
+    const request = await this.encryption.openRequest(body, pageCacheContentType);
     const decoded = bookRequestSchema.safeParse(request.bytes === undefined ? request.payload : undefined);
     const data = decoded.data;
     const result = !data
@@ -27,21 +24,17 @@ export class PageCacheController {
       : data.action === "inventory"
         ? await this.cache.inventory(data.galleryHref, data.scope)
         : await this.cache.checkBook(data.items);
-    return new StreamableFile(await request.sealResponse(result), { type: pageCacheContentType });
+    return request.respond(result);
   }
 
   @Post("page-cache")
   @HttpCode(200)
   @Header("Content-Type", pageCacheContentType)
   async exchange(@Body() body: unknown) {
-    const request = Buffer.isBuffer(body) ? await this.encryption.openRequest(body).catch(() => undefined) : undefined;
-    if (!request) {
-      throw new UnauthorizedException({ error: "invalid_sync_envelope" });
-    }
+    const request = await this.encryption.openRequest(body, pageCacheContentType);
 
     const decoded = pageCacheRequestSchema.safeParse(request.payload);
-    const response = async (status: number, bytes?: Uint8Array) =>
-      new StreamableFile(await request.sealResponse({ status }, bytes), { type: pageCacheContentType });
+    const response = (status: number, bytes?: Uint8Array) => request.respond({ status }, bytes);
     if (!decoded.success) {
       return response(400);
     }

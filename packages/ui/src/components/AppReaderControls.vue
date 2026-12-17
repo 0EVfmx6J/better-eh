@@ -20,9 +20,11 @@ import type { useNavigation } from "../composables/useNavigation";
 import type { useReader } from "../composables/useReader";
 import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
-import { usePreferencesStore } from "../stores/preferences";
+import { shortcutKey, usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
+import DialogActions from "./base/DialogActions.vue";
+import NumberField from "./base/NumberField.vue";
 import ReaderMode from "./ReaderMode.vue";
 import ReaderProgress from "./ReaderProgress.vue";
 import ReaderRail from "./ReaderRail.vue";
@@ -58,6 +60,8 @@ const {
   readingQueue,
   readerChapter,
   currentUrl,
+  readerIndex,
+  readerGalleryUrl,
   pending,
   seekingReader,
   retryNavigation,
@@ -76,11 +80,19 @@ const {
   selectReaderChapter,
   previewReaderPage,
   clearReaderPreview,
+  playing,
+  paged,
+  spread,
+  turnByDirection,
+  imageStatus,
+  currentFrame: current,
+  pageRange,
+  retryImage,
+  loadOriginalImage,
+  seek,
 } = props.readerUi;
 const prefs = usePreferencesStore();
 const messages = useMessageStore();
-const { readerIndex, readerGalleryUrl } = props.navigation;
-const { playing, paged, spread, turnByDirection, visibleFrames, retryImage, loadOriginalImage, seek } = props.readerUi;
 const gallery = computed(() => {
   const page = reader.value;
   const href = page && readerGalleryUrl(page);
@@ -89,52 +101,38 @@ const gallery = computed(() => {
   }
   return undefined;
 });
-function imageStatus(index: number): "imageFailed" | "imageLoaded" | "imagePending" | "imageLoading" | undefined {
-  const frame = props.readerUi.readerFrames.value.find(
-    (item) => item.chapter === readerChapter.value && item.index === index,
-  );
-  if (!frame) {
-    return;
-  }
-  if (props.readerUi.retryingImages.has(frame.href)) {
-    return "imageLoading";
-  }
-  if (props.readerUi.brokenImages.has(frame.href)) {
-    return "imageFailed";
-  }
-  if (props.readerUi.sizes.has(frame.image)) {
-    return "imageLoaded";
-  }
-  return "imagePending";
-}
-const pageRange = computed(() => {
-  const [first, second] = visibleFrames.value;
-  if (!first || !second || props.readerUi.readerPreview.value !== undefined) {
-    return undefined;
-  }
-  return prefs.readerRtl ? [second.index, first.index].join("–") : [first.index, second.index].join("–");
-});
-const current = computed(() => visibleFrames.value.find((frame) => frame.index === readerIndex.value));
 const rail = shallowRef(prefs.options.thumbnails);
 const jump = shallowRef(false);
 const more = shallowRef(false);
 const compact = useMediaQuery("(max-width: 579px)");
-const hasMoreActions = computed(() => compact.value || spread.value || Boolean(current.value?.originalHref));
-const number = shallowRef(1);
-const jumpInput = useTemplateRef("jumpInput");
 const fullscreen = shallowRef(false);
 const canFullscreen = Boolean(document.fullscreenEnabled);
+const actions = computed(() => {
+  const buttons = [{ icon: RotateCw, label: t("reader.image.reload"), run: reload }];
+  if (canFullscreen) {
+    buttons.unshift({
+      icon: fullscreen.value ? Minimize : Maximize,
+      label: fullscreen.value ? t("reader.display.exitFullscreen") : t("reader.display.fullscreen"),
+      run: toggleScreen,
+    });
+  }
+  return buttons;
+});
+const hasMoreActions = computed(() => compact.value || spread.value || Boolean(current.value?.originalHref));
+const number = shallowRef("1");
+const jumpInput = useTemplateRef("jumpInput");
 function openJump() {
   if (!props.readerTotal) {
     return;
   }
-  number.value = readerIndex.value;
+  number.value = String(readerIndex.value);
   jump.value = true;
 }
 function submitJump() {
-  if (number.value >= 1 && number.value <= props.readerTotal && Number.isInteger(number.value)) {
+  const index = Number(number.value);
+  if (index >= 1 && index <= props.readerTotal && Number.isInteger(index)) {
     jump.value = false;
-    seek(number.value);
+    seek(index);
   }
 }
 async function toggleScreen() {
@@ -173,17 +171,8 @@ function reload() {
   }
 }
 useEventListener(window, "keydown", (event) => {
-  if (
-    !reader.value ||
-    !props.active ||
-    !prefs.options.shortcuts ||
-    event.defaultPrevented ||
-    event.isComposing ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.altKey ||
-    event.shiftKey
-  ) {
+  const key = shortcutKey(event);
+  if (!key || !reader.value || !props.active || !prefs.options.shortcuts || event.defaultPrevented) {
     return;
   }
   const target = event.composedPath()[0];
@@ -195,7 +184,6 @@ useEventListener(window, "keydown", (event) => {
   ) {
     return;
   }
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const keys = paged.value ? prefs.readerKeys : prefs.keys;
   if (key === keys.previous) {
     turnByDirection(-1);
@@ -240,12 +228,12 @@ useEventListener(window, "keydown", (event) => {
     :rtl="prefs.readerRtl"
     :total-pages="readerTotal"
     :visible="chromeVisible && active"
-    :gallery-href="navigation.readerGalleryUrl(reader) ?? currentUrl"
+    :gallery-href="readerGalleryUrl(reader) ?? currentUrl"
     :pending="Boolean(pending)"
     :seeking-reader="seekingReader"
     :error="readerSeekFailure?.message"
     :open-chapter="selectReaderChapter"
-    :load-thumbnails="navigation.loadReaderThumbnails"
+    :thumbnails="readerUi.thumbnails"
     @retry="retryNavigation"
     @preview="previewReaderPage"
     @cancel-preview="clearReaderPreview"
@@ -257,7 +245,7 @@ useEventListener(window, "keydown", (event) => {
       :gallery="gallery"
       :chapter="readerChapter"
       :index="readerIndex"
-      :read="navigation.loadReaderThumbnails"
+      :thumbnails="readerUi.thumbnails"
       :image-status="imageStatus"
       @seek="seek"
     />
@@ -303,22 +291,17 @@ useEventListener(window, "keydown", (event) => {
         :label="prefs.options.vertical ? t('reader.navigation.down') : t('reader.navigation.right')"
         @click="turnByDirection(1)"
       />
-      <Button
-        v-if="canFullscreen && !compact"
-        appearance="icon"
-        :icon="fullscreen ? Minimize : Maximize"
-        :label="fullscreen ? t('reader.display.exitFullscreen') : t('reader.display.fullscreen')"
-        @click="toggleScreen"
-        tooltip
-      />
-      <Button
-        v-if="!compact"
-        appearance="icon"
-        :icon="RotateCw"
-        :label="t('reader.image.reload')"
-        @click="reload"
-        tooltip
-      />
+      <template v-if="!compact">
+        <Button
+          v-for="(action, index) in actions"
+          :key="index"
+          appearance="icon"
+          :icon="action.icon"
+          :label="action.label"
+          @click="action.run()"
+          tooltip
+        />
+      </template>
       <Button
         v-if="hasMoreActions"
         appearance="icon"
@@ -341,24 +324,18 @@ useEventListener(window, "keydown", (event) => {
         <h2>{{ t("reader.toolbar.options") }}</h2>
         <Button appearance="icon" :label="t('reader.toolbar.close')" :icon="X" @click="more = false" />
       </div>
-      <Button
-        v-if="compact && canFullscreen"
-        :icon="fullscreen ? Minimize : Maximize"
-        :text="fullscreen ? t('reader.display.exitFullscreen') : t('reader.display.fullscreen')"
-        @click="
-          more = false;
-          toggleScreen();
-        "
-      />
-      <Button
-        v-if="compact"
-        :icon="RotateCw"
-        :text="t('reader.image.reload')"
-        @click="
-          more = false;
-          reload();
-        "
-      />
+      <template v-if="compact">
+        <Button
+          v-for="(action, index) in actions"
+          :key="index"
+          :icon="action.icon"
+          :text="action.label"
+          @click="
+            more = false;
+            action.run();
+          "
+        />
+      </template>
       <Button
         v-if="current?.originalHref"
         :icon="Images"
@@ -389,24 +366,9 @@ useEventListener(window, "keydown", (event) => {
     <form class="rail-jump grid gap-[18px] p-[20px] text-[16px]" @submit.prevent="submitJump">
       <label class="grid gap-[10px] font-semibold"
         >{{ t("reader.progress.range", { total: readerTotal })
-        }}<input
-          autofocus
-          class="form-field font-normal"
-          ref="jumpInput"
-          v-model.number="number"
-          type="number"
-          inputmode="numeric"
-          required
-          min="1"
-          :max="readerTotal"
+        }}<NumberField autofocus class="font-normal" ref="jumpInput" v-model="number" required :max="readerTotal"
       /></label>
-      <div class="flex justify-end gap-2">
-        <Button :text="t('common.action.cancel')" @click="jump = false" /><Button
-          type="submit"
-          variant="primary"
-          :text="t('common.action.go')"
-        />
-      </div>
+      <DialogActions submit :confirm="t('common.action.go')" @cancel="jump = false" />
     </form>
   </Dialog>
 </template>

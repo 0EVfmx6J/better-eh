@@ -1,23 +1,19 @@
 import { useLocalStorage, usePreferredLanguages } from "@vueuse/core";
 import { computed, watch, type App } from "vue";
 import { createI18n } from "vue-i18n";
-import { defaultMessages, setMessageTranslator, siteLabels } from "@better-eh/core/messages";
-import en from "./locales/en.json";
-import ja from "./locales/ja.json";
-import ko from "./locales/ko.json";
-import zh from "./locales/zh-CN.json";
+import { setMessageTranslator, siteLabels } from "@better-eh/core/messages";
+import { messages } from "./locales";
 
 /**
  * 语言选择器始终用各语言自己的名称显示选项。
  */
-export const languages = { "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" } as const;
+export const languages = { "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" } as const satisfies Record<
+  keyof typeof messages,
+  string
+>;
 
 type Language = keyof typeof languages;
-const messages = { "zh-CN": { ...zh, ...siteLabels, ...defaultMessages }, en, ja, ko } satisfies Record<
-  Language,
-  typeof en
->;
-type MessageKey = keyof typeof en;
+type MessageKey = keyof typeof messages.en;
 
 const savedLanguage = useLocalStorage("better-eh-language", "auto", { writeDefaults: false });
 const browserLanguages = usePreferredLanguages();

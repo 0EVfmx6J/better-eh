@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp } from "@lucide/vue";
-import { useEventListener, useResizeObserver, useTimeoutFn } from "@vueuse/core";
+import { useEventListener, useResizeObserver } from "@vueuse/core";
 import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
-import type { ReadingGallery, Thumbnail } from "@better-eh/core";
-import { useThumbnailBatch } from "../composables/useThumbnailBatch";
+import type { ReadingGallery } from "@better-eh/core";
+import type { useReaderPreviews } from "../composables/useReaderPreviews";
 import { t } from "../i18n";
 import Button from "./base/Button.vue";
-import Message from "./base/Message.vue";
+import RetryMessage from "./base/RetryMessage.vue";
 import LoadingSpinner from "./LoadingSpinner.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
@@ -62,7 +62,7 @@ const props = defineProps<{
   /**
    * 按章节和页码加载图片预览所需的缩略图。
    */
-  loadThumbnails: (chapter: number, index: number, signal: AbortSignal) => Promise<Thumbnail[]>;
+  thumbnails: ReturnType<typeof useReaderPreviews>;
 }>();
 const emit = defineEmits<{
   /**
@@ -101,28 +101,26 @@ const previewPage = computed(() =>
   props.visible && !disabled.value && pointer.value !== undefined ? props.currentPage : undefined,
 );
 const progress = computed(() => (props.totalPages > 1 ? (props.currentPage - 1) / (props.totalPages - 1) : 0));
-const { previews, load, cancel } = useThumbnailBatch((...args) => props.loadThumbnails(...args));
-const thumbnails = computed(() => previews.get(props.activeChapter));
-const thumbnail = computed(() =>
-  previewPage.value === undefined ? undefined : thumbnails.value?.get(previewPage.value),
-);
+const batch = computed(() => props.thumbnails.previews.get(props.activeChapter));
+const thumbnail = computed(() => (previewPage.value === undefined ? undefined : batch.value?.get(previewPage.value)));
 const failedPage = shallowRef<number>();
-const { start: scheduleThumbnail, stop: stopThumbnail } = useTimeoutFn(loadThumbnail, 100, { immediate: false });
-
-function loadThumbnail(): void {
-  const index = previewPage.value;
+watch([previewPage, () => props.activeChapter, props.thumbnails.readerRevision], ([index, chapter], _, cleanup) => {
   if (index === undefined || failedPage.value === index) {
     return;
   }
-  void load(props.activeChapter, index, (success) => {
-    if (!success) {
-      failedPage.value = index;
-    }
-    if (previewPage.value !== undefined && previewPage.value !== index) {
-      scheduleThumbnail();
-    }
+  let cancel: (() => void) | undefined;
+  const timer = setTimeout(() => {
+    cancel = props.thumbnails.request(chapter, index, (success) => {
+      if (!success) {
+        failedPage.value = index;
+      }
+    });
+  }, 100);
+  cleanup(() => {
+    clearTimeout(timer);
+    cancel?.();
   });
-}
+});
 
 function startDrag(event: PointerEvent): void {
   if (disabled.value || !event.isPrimary || event.button !== 0) {
@@ -137,7 +135,6 @@ function startDrag(event: PointerEvent): void {
 function stopDrag(): void {
   pointer.value = undefined;
   dragging.value = false;
-  stopThumbnail();
 }
 
 useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => {
@@ -154,13 +151,6 @@ useEventListener(window, "blur", () => {
     stopDrag();
   }
 });
-watch(previewPage, (index) => {
-  if (index !== undefined) {
-    scheduleThumbnail();
-  } else {
-    stopThumbnail();
-  }
-});
 watch([() => props.visible, disabled], ([visible, blocked]) => {
   if (!visible || blocked) {
     stopDrag();
@@ -170,8 +160,6 @@ watch(
   () => props.galleryHref,
   () => {
     stopDrag();
-    cancel();
-    previews.clear();
     failedPage.value = undefined;
   },
 );
@@ -200,10 +188,7 @@ async function selectReaderChapter(chapter: number): Promise<void> {
 
 <template>
   <div ref="dock" id="better-eh-reader-progress" class="reader-progress">
-    <Message as="div" type="error" v-if="error" class="reader-progress-error">
-      <span>{{ error }}</span>
-      <Button appearance="compact" @click="emit('retry')" :text="t('common.action.retry')" />
-    </Message>
+    <RetryMessage v-if="error" :text="error" class="reader-progress-error" @retry="emit('retry')" />
     <section
       v-if="chapters"
       v-show="chaptersOpen"
@@ -252,7 +237,7 @@ async function selectReaderChapter(chapter: number): Promise<void> {
           >
             <div class="grid h-[min(132px,28dvh)] place-items-center bg-panel text-muted">
               <ThumbnailTile v-if="thumbnail" :thumb="thumbnail" fill />
-              <span v-else-if="failedPage === previewPage || thumbnails?.has(previewPage)" class="text-[14px]">{{
+              <span v-else-if="failedPage === previewPage || batch?.has(previewPage)" class="text-[14px]">{{
                 t("reader.thumbnails.missing")
               }}</span>
               <LoadingSpinner v-else :size="20" />

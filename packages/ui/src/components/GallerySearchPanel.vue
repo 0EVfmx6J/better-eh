@@ -232,8 +232,6 @@ function search(): void {
       :title="t('search.terms.clearTitle')"
       :message="t('search.terms.clearHelp')"
       :confirm-label="t('common.action.clear')"
-      :busy="false"
-      error=""
       @cancel="confirmClear = false"
       @confirm="clearConditions"
     />

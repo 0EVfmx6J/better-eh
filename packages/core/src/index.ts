@@ -1,7 +1,7 @@
 /**
  * 公开整本缓存的资源类型与范围计算。
  */
-export { bookResources, bookTargets } from "./book-targets";
+export { bookResources, bookTargets, thumbnailBatch } from "./book-targets";
 /**
  * 公开整本缓存的进度及读写接口。
  */

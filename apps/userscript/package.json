@@ -19,6 +19,7 @@
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@intlify/message-compiler": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "rolldown": "catalog:",
