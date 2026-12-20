@@ -1,7 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
+
+const licenseMarker = "__BETTER_EH_LICENSES_GZIP__";
 
 interface StyleNotices {
   /**
@@ -55,6 +58,36 @@ function collectPackageFiles(directories: Set<string>): string[] {
   return [...groups].map(([text, names]) => [...names].sort().join("\n") + "\n" + text).sort();
 }
 
+/**
+ * 许可清单取决于实际打包的模块，等产物生成后再填入压缩文本。
+ */
+function packLicenses(thirdParty: string) {
+  const read = (file: string) =>
+    readFileSync(new URL("../../../" + file, import.meta.url), "utf8")
+      .replaceAll("\r\n", "\n")
+      .trimEnd();
+  const notice = read("LICENSE");
+  const header = [
+    notice.split("\n\n")[0],
+    "Distributed without warranty. See Better EH settings > Licenses and notices for the full terms.",
+    "Source and build scripts for official releases (match @version): https://github.com/0EVfmx6J/better-eh/releases",
+  ].join("\n");
+  const texts = {
+    notice,
+    agpl: read("LICENSES/AGPL-3.0-only.txt"),
+    mitnc: read("LICENSES/LicenseRef-MITNC-1.0.txt"),
+    thirdParty,
+  };
+  const packed = gzipSync(JSON.stringify(texts), { level: 9 }).toString("base64");
+  return (script: string) => {
+    const index = script.indexOf(licenseMarker);
+    if (index === -1 || index !== script.lastIndexOf(licenseMarker)) {
+      throw new Error("用户脚本需要唯一的许可资源占位符。");
+    }
+    return "/*\n" + header + "\n*/\n\n" + script.replace(licenseMarker, packed);
+  };
+}
+
 function extractScriptNotices(code: string, notices: Set<string>): string {
   const parsed = parseSync("userscript.js", code);
   if (parsed.errors.length) {
@@ -90,6 +123,7 @@ export function userscriptLicenses() {
     apply: "build",
     config() {
       return {
+        define: { "import.meta.env.BETTER_EH_LICENSES": JSON.stringify(licenseMarker) },
         css: {
           postcss: {
             plugins: [
@@ -144,13 +178,7 @@ export function userscriptLicenses() {
     }
     const code = extractScriptNotices(script, notices);
     const sections = [attribution, ...collectPackageFiles(directories), ...[...notices].sort()];
-    const body = sections
-      .join("\n\n")
-      .replaceAll("*/", "* /")
-      .split("\n")
-      .map((line) => (line ? " * " + line : " *"))
-      .join("\n");
-    return { code, header: "/*\n" + body + "\n */" };
+    return { code, attach: packLicenses(sections.join("\n\n")) };
   }
   return { plugin, collect };
 }

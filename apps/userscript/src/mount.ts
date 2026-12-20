@@ -1,8 +1,18 @@
 import { createPinia, disposePinia } from "pinia";
 import { createApp, shallowRef } from "vue";
 import type { InitialPage, SiteAdapter, Storage } from "@better-eh/core";
-import { BetterEhApp, createPageRouter, installI18n, type FrameNotice, type SyncSettingsControls } from "@better-eh/ui";
+import {
+  BetterEhApp,
+  createPageRouter,
+  installI18n,
+  licenseKey,
+  type FrameNotice,
+  type SyncSettingsControls,
+} from "@better-eh/ui";
+import { unpackText } from "./unpack-text";
 import styles from "@better-eh/ui/style.css?inline";
+
+const packedLicenses: string | undefined = import.meta.env.BETTER_EH_LICENSES;
 
 /**
  * 在页面的 Shadow DOM 中挂载 Better EH，并返回切换视图和卸载用的接口。
@@ -44,6 +54,9 @@ export function mount(
     storage,
     syncSettings,
   });
+  if (packedLicenses) {
+    app.provide(licenseKey, () => JSON.parse(unpackText(packedLicenses)));
+  }
   const pinia = createPinia();
   app.use(pinia);
   installI18n(app);

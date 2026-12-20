@@ -31,6 +31,10 @@ export { installI18n, locale, t } from "./i18n";
  */
 export type { SyncSettingsControls } from "./components/types/sync-settings";
 /**
+ * 供用户脚本挂载时提供离线许可证。
+ */
+export { licenseKey } from "./utils/licenseKey";
+/**
  * 公开原站页面加载失败时的提示信息。
  */
 export type { FrameNotice } from "./components/types/native-frame";

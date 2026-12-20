@@ -1,21 +1,21 @@
-MIT License
-
+Better EH
 Copyright (c) 2026 0EVfmx6J
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MITNC-1.0
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The copyright holder offers the original Better EH userscript, shared
+packages, sync server, and documentation under either of these licenses,
+at your choice and subject to the terms of the license you select:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+  1. GNU Affero General Public License, version 3 only (AGPL-3.0-only)
+     LICENSES/AGPL-3.0-only.txt
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+  2. MIT + NO CLAUDE License, version 1.0 (LicenseRef-MITNC-1.0)
+     LICENSES/LicenseRef-MITNC-1.0.txt
+
+Each grant is independent. The exclusions in MITNC-1.0 apply only to
+that grant. Anyone may choose AGPL-3.0-only, including parties excluded
+under MITNC-1.0.
+
+Better EH is provided without warranty as set out in the selected license.
+Third-party code, icons, and data retain their respective licenses.
+See THIRD_PARTY_NOTICES.md and the dependency notices in the userscript.

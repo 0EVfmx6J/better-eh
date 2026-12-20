@@ -168,18 +168,18 @@ export function singleFileUserscript(metadata: Metadata, attribution: string, ta
           this.error("没有生成用户脚本入口。");
         }
         const scripts = await linkUserscripts(entry, chunks, targets);
-        const { code: readable, header: notices } = licenses.collect(chunks, scripts.readable, attribution);
+        const { code: readable, attach } = licenses.collect(chunks, scripts.readable, attribution);
         for (const chunk of chunks) {
           if (chunk !== entry) {
             delete bundle[chunk.fileName];
           }
         }
-        const header = userscriptHeader(metadata) + "\n\n" + notices + "\n\n";
-        const compressed = header + scripts.compressed;
+        const header = userscriptHeader(metadata) + "\n\n";
+        const compressed = header + attach(scripts.compressed);
         if (entry.fileName.endsWith(".min.user.js")) {
           entry.code = compressed;
         } else {
-          entry.code = header + readable;
+          entry.code = header + attach(readable);
           this.emitFile({
             type: "asset",
             fileName: entry.fileName.replace(/\.user\.js$/, ".min.user.js"),

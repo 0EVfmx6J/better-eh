@@ -47,6 +47,8 @@
   "common.selection.none": "選択解除",
   "settings.general.title": "Better EH 設定",
   "settings.general.description": "このサイトの設定はこの端末に自動保存されます。",
+  "settings.licenses.title": "ライセンスと表記",
+  "settings.licenses.thirdParty": "サードパーティのライセンスと著作権表示",
   "settings.language.label": "表示言語",
   "settings.language.auto": "ブラウザに合わせる",
   "settings.navigation.direction": "ページ送り",

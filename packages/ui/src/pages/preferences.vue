@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BookOpen, Languages, Keyboard, Search, Images, Play } from "@lucide/vue";
 import { storeToRefs } from "pinia";
-import { computed } from "vue";
+import { computed, inject, shallowRef } from "vue";
 import Button from "../components/base/Button.vue";
 import Select from "../components/base/Select.vue";
 import ReaderMode from "../components/ReaderMode.vue";
@@ -11,8 +11,12 @@ import { t, languages } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { defaultKeys, shortcutKey, usePreferencesStore } from "../stores/preferences";
 import { useSearchOptionsStore } from "../stores/search-options";
+import { licenseKey } from "../utils/licenseKey";
 
 const { props } = usePageContent();
+const readLicenses = inject(licenseKey, undefined);
+const showLicenses = shallowRef(false);
+const licenses = computed(() => showLicenses.value && readLicenses?.());
 const { language, options, keys, readerKeys, desktopReaderFit, narrowReaderFit, desktopNavigation } =
   storeToRefs(usePreferencesStore());
 const search = useSearchOptionsStore();
@@ -203,5 +207,33 @@ function displayKey(key: string) {
         </section>
       </div>
     </div>
+    <details
+      v-if="readLicenses"
+      class="mt-4 text-[15px]"
+      @toggle="showLicenses = ($event.target as HTMLDetailsElement).open"
+    >
+      <summary class="cursor-pointer py-3 font-semibold">{{ t("settings.licenses.title") }}</summary>
+      <div v-if="licenses" class="grid min-w-0 gap-2">
+        <pre lang="en" class="m-0 font-sans text-[14px] wrap-anywhere whitespace-pre-wrap text-muted">{{
+          licenses.notice
+        }}</pre>
+        <details
+          v-for="(label, key) in {
+            thirdParty: t('settings.licenses.thirdParty'),
+            agpl: 'AGPL-3.0-only',
+            mitnc: 'MITNC-1.0',
+          }"
+          :key="key"
+          class="rounded-ui border border-line bg-surface px-4"
+        >
+          <summary class="cursor-pointer py-3 font-medium">{{ label }}</summary>
+          <pre
+            tabindex="0"
+            :aria-label="label"
+            class="m-0 mb-4 max-h-[50dvh] overflow-auto overscroll-contain font-mono text-[14px] wrap-anywhere whitespace-pre-wrap select-text"
+            >{{ licenses[key] }}</pre>
+        </details>
+      </div>
+    </details>
   </section>
 </template>

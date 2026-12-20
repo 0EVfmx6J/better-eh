@@ -1,6 +1,7 @@
 {
   "name": "@better-eh/core",
   "private": true,
+  "license": "(AGPL-3.0-only OR LicenseRef-MITNC-1.0)",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

@@ -47,6 +47,8 @@
   "common.selection.none": "전체 해제",
   "settings.general.title": "Better EH 설정",
   "settings.general.description": "사이트 설정은 이 기기에 자동 저장됩니다.",
+  "settings.licenses.title": "라이선스 및 고지",
+  "settings.licenses.thirdParty": "제3자 라이선스 및 저작권 표시",
   "settings.language.label": "화면 언어",
   "settings.language.auto": "브라우저 설정",
   "settings.navigation.direction": "페이지 넘기기",

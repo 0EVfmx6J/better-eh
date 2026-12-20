@@ -10,7 +10,7 @@ import { singleFileUserscript } from "./build/single-file-userscript.ts";
 import manifest from "./package.json" with { type: "json" };
 import { originImageHosts } from "./src/load-origin-image.ts";
 
-const attribution = `Better EH 将以下依赖和授权说明一起放进单文件用户脚本。
+const attribution = `Better EH · Third-party notices
 
 EH 标签翻译来自 EhTagTranslation Database 贡献者，版本为 v7.30120.1。
 https://github.com/EhTagTranslation/Database — CC BY-NC-SA 3.0 CN
@@ -40,7 +40,8 @@ const metadata = {
   },
   namespace: "better-eh",
   version: manifest.version,
-  license: "MIT",
+  // 分发平台使用标准 SPDX 标识，双授权声明紧跟脚本头，完整条款在设置中查看。
+  license: "AGPL-3.0-only",
   homepageURL: "https://github.com/0EVfmx6J/better-eh",
   description: {
     "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",

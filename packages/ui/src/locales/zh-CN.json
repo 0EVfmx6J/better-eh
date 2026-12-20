@@ -47,6 +47,8 @@
   "common.selection.none": "取消全选",
   "settings.general.title": "Better EH 设置",
   "settings.general.description": "当前站点的设置自动保存到本机",
+  "settings.licenses.title": "许可证与声明",
+  "settings.licenses.thirdParty": "第三方许可与署名",
   "settings.language.label": "界面语言",
   "settings.language.auto": "跟随浏览器",
   "settings.navigation.direction": "翻页方式",

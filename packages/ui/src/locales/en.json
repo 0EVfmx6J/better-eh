@@ -47,6 +47,8 @@
   "common.selection.none": "Clear all",
   "settings.general.title": "Better EH settings",
   "settings.general.description": "Settings for this site are saved on this device.",
+  "settings.licenses.title": "Licenses and notices",
+  "settings.licenses.thirdParty": "Third-party licenses and credits",
   "settings.language.label": "Interface language",
   "settings.language.auto": "Browser default",
   "settings.navigation.direction": "Page turns",

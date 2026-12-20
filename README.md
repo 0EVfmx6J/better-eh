@@ -27,3 +27,14 @@
 ## 自托管同步服务
 
 在 Better EH 的站点导航打开「同步设置」，可用单人自托管服务在多台设备间加密同步常用搜索、搜索历史、浏览历史、阅读进度和稍后阅读。[启动和配置说明](apps/sync-server/README.md)
+
+## 许可证
+
+Better EH 的用户脚本、共享包、同步服务和项目文档采用双授权。你可以任选以下一种许可证，遵守所选协议的条款。
+
+- [GNU AGPL v3，仅限第 3 版](LICENSES/AGPL-3.0-only.txt)（`AGPL-3.0-only`）向所有人开放。
+- [MIT + NO CLAUDE 1.0](LICENSES/LicenseRef-MITNC-1.0.txt)（`LicenseRef-MITNC-1.0`）提供宽松授权，第 2 条列出的主体除外。该排除条款仅适用于 MITNC 授权。
+
+脚本头的 `@license` 标注 `AGPL-3.0-only`，脚本头下方列出双授权标识。在「Better EH 设置 → 许可证与声明」中可离线查看两份协议全文和第三方署名。第三方依赖、图标及词库各自遵循原许可。详见[双授权声明](LICENSE)和[第三方词库说明](THIRD_PARTY_NOTICES.md)。
+
+在 [GitHub Releases](https://github.com/0EVfmx6J/better-eh/releases) 中找到与脚本头 `@version` 对应的版本，下载 Source code 即可取得该版源码和构建脚本。使用 Node.js 24 和根目录 `package.json` 指定的 pnpm，在仓库根目录依次运行 `pnpm install --frozen-lockfile` 和 `pnpm run build`，产物位于 `apps/userscript/dist/`。

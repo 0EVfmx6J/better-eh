@@ -34,3 +34,7 @@ sync.example.com {
 1. 在 Better EH 的站点导航中打开「同步设置」。
 2. 填写服务地址（如 `https://sync.example.com`）和配对码，打开「启用同步」，勾选所需功能后保存。
 3. 在其他设备上填写相同的地址和配对码。
+
+## 许可证
+
+同步服务与共享包采用 [Better EH 双授权](../../LICENSE)，可选 `AGPL-3.0-only` 或 `LicenseRef-MITNC-1.0`。选择 AGPLv3 并修改服务后，如果用户可以通过网络与修改版交互，请按[第 13 条](../../LICENSES/AGPL-3.0-only.txt)向这些用户显著提供免费获取该修改版对应源码的方式。
