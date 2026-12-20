@@ -5,7 +5,7 @@ import { ehCache } from "@better-eh/site-eh/cache";
 import { nhAdapter } from "@better-eh/site-nh";
 import { nhCache } from "@better-eh/site-nh/cache";
 import { createStorage } from "@better-eh/storage";
-import { isRateLimited } from "@better-eh/storage/rate-limit";
+import { readRateLimit } from "@better-eh/storage/rate-limit";
 import { t } from "@better-eh/ui";
 import { loadOriginImage } from "./load-origin-image";
 import { mount } from "./mount";
@@ -98,16 +98,20 @@ function install(): void {
     if (!adapter) {
       return undefined;
     }
-    const [navigation] = doc.defaultView?.performance.getEntriesByType("navigation") ?? [];
-    const status = (navigation as PerformanceNavigationTiming | undefined)?.responseStatus;
+    const timing = doc.defaultView?.performance;
+    const navigation = timing?.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const status = navigation?.responseStatus;
     if (status !== 429) {
       const page = adapter.parse(doc, url);
       if (page) {
         return page;
       }
     }
-    if (isRateLimited(status, doc.body?.textContent ?? "")) {
-      return { kind: "rate-limited", title: t("navigation.limit.title") };
+    // 可能在原站停留一段时间后才切回增强界面，倒计时要从收到页面时开始。
+    const receivedAt = timing && navigation?.responseEnd ? timing.timeOrigin + navigation.responseEnd : Date.now();
+    const limit = readRateLimit(adapter, status, doc.body?.textContent ?? "", receivedAt);
+    if (limit) {
+      return { kind: "rate-limited", title: t("navigation.limit.title"), limit };
     }
   }
 

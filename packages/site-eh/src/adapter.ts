@@ -19,6 +19,20 @@ import {
  */
 export const ehAdapter: SiteAdapter = {
   name: "E-Hentai",
+  ipBanSeconds(text) {
+    const duration = text.toLowerCase().split("the ban expires in ")[1];
+    if (!duration) {
+      return;
+    }
+    const units = { day: 86400, hour: 3600, minute: 60, second: 1 };
+    let seconds = 0;
+    // 仅连续读取紧跟在到期提示后的时长，忽略后文中的其他数字。
+    const parts = duration.matchAll(/(\d+)\s+(day|hour|minute|second)s?\b[,\s]*(?:and\s+)?/gy);
+    for (const [, amount, unit] of parts) {
+      seconds += Number(amount) * units[unit as keyof typeof units];
+    }
+    return seconds || undefined;
+  },
   home: (url) => new URL("/", url).href,
   pageCacheGroup: ehPageCacheGroup,
   canonicalGalleryUrl,

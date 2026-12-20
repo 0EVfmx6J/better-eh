@@ -21,7 +21,7 @@ export { commentBody, linkifyComment } from "./comment-text";
 /**
  * 提供站内导航标记和缓存分组规则。
  */
-export { catalogCacheGroup, nativePageFlag } from "./navigation";
+export { catalogCacheGroup, nativePageFlag, SiteAccessError } from "./navigation";
 /**
  * 提供站点解析器共用的文档和地址读取方法。
  */
@@ -58,7 +58,7 @@ export type {
 /**
  * 公开页面加载结果及其缓存接口。
  */
-export type { InitialPage, PageCache, PageEntry, PageLoader, RateLimitedPage } from "./types/navigation";
+export type { InitialPage, PageCache, PageEntry, PageLoader, RateLimit, RateLimitedPage } from "./types/navigation";
 /**
  * 公开同步页面缓存及其数据格式。
  */

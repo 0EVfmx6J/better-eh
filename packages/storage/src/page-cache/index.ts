@@ -83,7 +83,7 @@ export function createPageLoader(
   sharedCache?: SharedPageCache,
 ): PageLoader {
   const cache = createLocalPageCache();
-  const read = createPageOrigin(initialPage.kind === "rate-limited");
+  const read = createPageOrigin(adapter, initialPage.kind === "rate-limited" ? initialPage.limit : undefined);
   const initial = pageUrl(initialUrl);
   const enqueue = createRequestQueue(1);
   const favorites = new Map<string, GalleryFavorite | undefined>();

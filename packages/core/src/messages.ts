@@ -31,6 +31,8 @@ export const defaultMessages = {
   "site.access.signIn": "请先在原站登录。",
   "site.access.signInRetry": "请在原站登录后重试。",
   "site.access.rateLimit": "站点触发了访问限流，请稍后重试。",
+  "site.access.ipBanUntil": "当前 IP 已被临时封禁，预计 {time} 可重试。",
+  "site.access.retryAt": "原站访问限流，预计 {time} 可重试。",
   "site.access.loginAgain": "请在原站完成登录后重试。",
   "site.access.http": "站点返回 HTTP {code}。",
   "site.access.useOriginal": "此链接需要在原站打开。",

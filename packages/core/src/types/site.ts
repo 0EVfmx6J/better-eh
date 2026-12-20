@@ -123,6 +123,13 @@ export interface SiteAdapter {
    */
   readonly name: string;
   /**
+   * 解析原站给出的 IP 临时封禁剩余时长。
+   *
+   * @param text 限流提示正文。
+   * @return 剩余秒数，无法确认时返回空值。
+   */
+  ipBanSeconds?: (text: string) => number | undefined;
+  /**
    * 解析该域名下的首页地址。
    *
    * @param url 当前站点的任意地址。

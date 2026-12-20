@@ -1,4 +1,17 @@
+import type { RateLimit } from "./types/navigation";
 import type { PageCacheGroup } from "./types/site";
+
+/**
+ * 影响整个站点的访问限制会中止批量下载，导航界面可据此展示剩余时间。
+ */
+export class SiteAccessError extends Error {
+  constructor(
+    message: string,
+    readonly rateLimit?: RateLimit,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * 记录是否显示原站的地址参数和浏览器历史标记。

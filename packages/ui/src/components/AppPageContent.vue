@@ -9,6 +9,7 @@ import type { PageContentProps } from "../routing/types/page-content";
 import { useReadingLibraryStore } from "../stores/reading-library";
 import Button from "./base/Button.vue";
 import Message from "./base/Message.vue";
+import RateLimitNotice from "./RateLimitNotice.vue";
 
 const props = defineProps<PageContentProps>();
 const emit = defineEmits<{
@@ -31,6 +32,9 @@ const pageProps = computed(() => {
   if (current.kind === "library") {
     return { section: current.section };
   }
+  if (current.kind === "rate-limited") {
+    return { limit: current.limit };
+  }
   if (current.kind === "catalog" || current.kind === "gallery" || current.kind === "tags") {
     return { page: current };
   }
@@ -44,12 +48,15 @@ provide(pageContentKey, { props, openLink: (event, href) => emit("navigate", eve
   <Message
     as="div"
     type="error"
-    v-if="failure && !readerSeekFailure"
+    v-if="failure && !readerSeekFailure && !(failure.rateLimit && page.kind === 'rate-limited')"
     variant="notice"
     class="flex flex-wrap items-center gap-3"
   >
-    <span class="grow">{{ failure.message }}</span>
-    <Button appearance="compact" @click="retryNavigation" :text="t('common.action.retry')" />
+    <RateLimitNotice v-if="failure.rateLimit?.retryAt" :limit="failure.rateLimit" inline @retry="retryNavigation" />
+    <template v-else>
+      <span class="grow">{{ failure.message }}</span>
+      <Button appearance="compact" @click="retryNavigation" :text="t('common.action.retry')" />
+    </template>
     <Button
       appearance="compact"
       v-if="nativeLink"

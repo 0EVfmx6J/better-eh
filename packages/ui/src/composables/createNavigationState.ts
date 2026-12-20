@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, type Ref } from "vue";
-import type { InitialPage, SiteAdapter } from "@better-eh/core";
+import type { InitialPage, RateLimit, SiteAdapter } from "@better-eh/core";
 import type ReaderPages from "../components/ReaderPages.vue";
 import { resolveLocalPage } from "../routing/resolveLocalPage";
 import { readNavigationState } from "../utils/navigation-history";
@@ -41,6 +41,10 @@ export function createNavigationState(adapter: SiteAdapter, initialPage: Initial
        * 操作失败或需要确认时显示的详细说明。
        */
       message: string;
+      /**
+       * 原站限流时保留截止时间，便于界面动态显示剩余时间。
+       */
+      rateLimit?: RateLimit;
       /**
        * 发生错误时记录的导航模式，用于精确重试。
        */

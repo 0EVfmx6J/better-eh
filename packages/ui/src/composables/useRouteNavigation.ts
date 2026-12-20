@@ -1,7 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { nextTick, onMounted, onScopeDispose, watch, type Ref } from "vue";
 import { useRouter } from "vue-router";
-import { nativePageFlag, type PageLoader } from "@better-eh/core";
+import { nativePageFlag, SiteAccessError, type PageLoader } from "@better-eh/core";
 import { t, siteText, locale } from "../i18n";
 import { pagePath } from "../routing/pagePath";
 import { readNavigationState } from "../utils/navigation-history";
@@ -339,7 +339,12 @@ export function useRouteNavigation(
       await commitEntry(loaded, mode, plan, request.signal, source);
     } catch (error) {
       if (!request.signal.aborted) {
+        const rateLimit = error instanceof SiteAccessError ? error.rateLimit : undefined;
+        if (rateLimit && route.page.value.kind === "rate-limited") {
+          route.page.value = { ...route.page.value, limit: rateLimit };
+        }
         route.failure.value = {
+          rateLimit,
           url,
           mode,
           index,

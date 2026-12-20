@@ -1,10 +1,9 @@
-import { thumbnailBatch } from "@better-eh/core";
+import { SiteAccessError, thumbnailBatch } from "@better-eh/core";
 import type { BookCache, BookProgress, CachedPage, PageLoader, SiteAdapter, Thumbnail } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
 import { t } from "@better-eh/core/messages";
 import type { createImageCacheLoaders } from "../image-cache";
 import { pageSnapshot } from "../page-cache";
-import { SiteAccessError } from "../page-cache/origin";
 import type { BookAsset } from "../types/book-cache";
 import type { createBookDatabase } from "./database";
 import { bookAssets } from "./inventory";

@@ -9,6 +9,20 @@ import type { TagChange, TagsPage } from "./tags";
 export type InitialPage = SitePage | RateLimitedPage;
 
 /**
+ * 原站明确返回的限制信息。重试时间使用设备本地的毫秒时间戳。
+ */
+export interface RateLimit {
+  /**
+   * 原站明确指出 IP 被临时封禁。
+   */
+  ipBanned: boolean;
+  /**
+   * 原站没有给出等待时间时留空。
+   */
+  retryAt?: number;
+}
+
+/**
  * 原站限流时，在增强界面中保留阅读入口。
  */
 export interface RateLimitedPage {
@@ -16,6 +30,10 @@ export interface RateLimitedPage {
    * 表示原站返回了限流响应。
    */
   kind: "rate-limited";
+  /**
+   * 以首屏响应时间为基准，返回历史快照时仍沿用同一截止时间。
+   */
+  limit: RateLimit;
   /**
    * 用于显示限流状态的标题。
    */
