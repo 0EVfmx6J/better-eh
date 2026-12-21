@@ -3,10 +3,6 @@
  */
 export interface GalleryScrollAnchor {
   /**
-   * 主动返回详情时短暂强调目标缩略图。
-   */
-  highlight?: boolean;
-  /**
    * 指向这条记录对应的站内地址。
    */
   href: string;

@@ -35,7 +35,6 @@ const navigation = computed(
     [
       ["thumbnails", t("settings.images.showThumbnails")],
       ["cacheStatus", t("settings.images.showCache")],
-      ["returnToPage", t("settings.images.returnToPage")],
     ] as const,
 );
 const fitOptions = computed(() => [

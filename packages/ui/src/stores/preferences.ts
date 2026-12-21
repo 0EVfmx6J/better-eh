@@ -57,7 +57,6 @@ const defaultOptions = {
   retry: true,
   thumbnails: false,
   cacheStatus: true,
-  returnToPage: true,
   learn: true,
   watched: true,
   finished: true,

@@ -271,14 +271,6 @@ watch(
     }
 
     const row = restoreRow(node, scroll, index, anchor, resized);
-    if (anchor.highlight && !resized) {
-      const target = Array.from(row?.querySelectorAll<HTMLElement>("[data-gallery-href]") ?? []).find(
-        (item) => item.dataset.galleryHref === anchor.href,
-      );
-      target?.animate([{ outline: "3px solid var(--selection)" }, { outline: "3px solid transparent" }], {
-        duration: 2100,
-      });
-    }
     requestAnimationFrame(() => {
       if (cancelled) {
         return;

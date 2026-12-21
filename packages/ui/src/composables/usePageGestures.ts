@@ -1,6 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { computed, onScopeDispose, shallowRef, type Ref } from "vue";
 import { usePreferencesStore } from "../stores/preferences";
+import { readerTapTolerance } from "../utils/is-primary-click";
 
 function useVerticalSwipe(
   surface: Readonly<Ref<HTMLElement | null>>,
@@ -59,6 +60,7 @@ function useVerticalSwipe(
  * @param turnByDirection 按当前翻页方向前进或后退。
  * @param turn 按阅读顺序翻页。
  * @param toggle 显隐菜单。
+ * @param stopPlayback 手动翻页或双击缩放时停止自动阅读。
  * @return 当前变换及指针事件处理方法。
  */
 export function usePageGestures(
@@ -66,6 +68,7 @@ export function usePageGestures(
   turnByDirection: (direction: number) => void,
   turn: (delta: number) => void,
   toggle: () => void,
+  stopPlayback: () => void,
 ) {
   const prefs = usePreferencesStore();
   const points = new Map<number, PointerEvent>();
@@ -161,7 +164,7 @@ export function usePageGestures(
     }
     const dx = event.clientX - first.clientX;
     const dy = event.clientY - first.clientY;
-    if (Math.hypot(dx, dy) > 9) {
+    if (Math.hypot(dx, dy) > readerTapTolerance) {
       if (!prefs.options.vertical || event.pointerType !== "touch") {
         swipe(dx, dy);
       }
@@ -181,6 +184,7 @@ export function usePageGestures(
     if (tap && last && Math.hypot(last.clientX - event.clientX, last.clientY - event.clientY) < 40) {
       clearTimeout(tap);
       tap = undefined;
+      stopPlayback();
       if (zoom.value > 1) {
         reset();
         return;
@@ -193,11 +197,15 @@ export function usePageGestures(
       );
       return;
     }
+    const menuTap = zoom.value > 1 || (ratio >= 0.3 && ratio <= 0.7);
+    if (!menuTap) {
+      stopPlayback();
+    }
     clearTimeout(tap);
     last = event;
     tap = setTimeout(() => {
       tap = undefined;
-      if (zoom.value > 1 || (ratio >= 0.3 && ratio <= 0.7)) {
+      if (menuTap) {
         toggle();
       } else {
         turnByDirection(ratio < 0.3 ? -1 : 1);

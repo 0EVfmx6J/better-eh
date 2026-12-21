@@ -24,7 +24,9 @@ const {
   visibility,
 } = props.readerUi;
 const surface = shallowRef<HTMLElement | null>(null);
-const gestures = usePageGestures(surface, turnByDirection, turn, toggleReaderChrome);
+const gestures = usePageGestures(surface, turnByDirection, turn, toggleReaderChrome, () => {
+  props.readerUi.playing.value = false;
+});
 const { transform, reset, zoom } = gestures;
 const current = computed(() => sheetKey(visibleFrames.value[0]));
 const leaving = shallowRef<ChapterFrame[]>();

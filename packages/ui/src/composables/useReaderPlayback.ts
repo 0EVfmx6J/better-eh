@@ -3,6 +3,7 @@ import { computed, nextTick, shallowRef, watch, type Ref } from "vue";
 import { t } from "../i18n";
 import { useMessageStore } from "../stores/message";
 import { usePreferencesStore } from "../stores/preferences";
+import { isPrimaryClick, readerTapTolerance } from "../utils/is-primary-click";
 import type { ChapterFrame } from "../utils/types/reader-frames";
 import type { useNavigation } from "./useNavigation";
 import type { useReaderImages } from "./useReaderImages";
@@ -238,9 +239,42 @@ function useAutoReading(
     },
     { immediate: true },
   );
-  useEventListener(viewport, "pointerdown", (event: PointerEvent) => {
-    if (event.target instanceof Element && event.target.closest(".reader-main")) {
+  usePlaybackInput(playing, viewport);
+}
+
+/**
+ * 窄屏轻点正文用于显隐菜单。拖动或浏览器接管原生滚动时才停止自动阅读。
+ */
+function usePlaybackInput(playing: Ref<boolean>, viewport: Readonly<Ref<HTMLElement | null>>) {
+  const prefs = usePreferencesStore();
+  const target = computed(() => (playing.value ? viewport.value : null));
+  let press: PointerEvent | undefined;
+  useEventListener(target, "pointerdown", (event: PointerEvent) => {
+    press = undefined;
+    if (!(event.target instanceof Element) || !event.target.closest(".reader-main")) {
+      return;
+    }
+    if (
+      prefs.desktopNavigation ||
+      !event.isPrimary ||
+      !isPrimaryClick(event) ||
+      event.target.closest("button, a, input")
+    ) {
       playing.value = false;
+      return;
+    }
+    press = event;
+  });
+  useEventListener(target, ["pointermove", "pointerup", "pointercancel"], (event: PointerEvent) => {
+    if (!press || press.pointerId !== event.pointerId) {
+      return;
+    }
+    const movement = Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY);
+    if (event.type === "pointercancel" || movement > readerTapTolerance) {
+      playing.value = false;
+      press = undefined;
+    } else if (event.type === "pointerup" || (event.pointerType === "mouse" && !event.buttons)) {
+      press = undefined;
     }
   });
 }

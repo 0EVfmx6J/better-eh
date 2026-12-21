@@ -74,7 +74,6 @@
   "settings.images.title": "탐색 및 이미지",
   "settings.images.showThumbnails": "읽기 메뉴에서 미리보기 펼치기",
   "settings.images.showCache": "읽기 메뉴에 캐시 상태 표시",
-  "settings.images.returnToPage": "상세 화면으로 돌아갈 때 현재 페이지로 이동",
   "settings.images.retrySource": "현재 페이지 로드 실패 시 다른 소스로 한 번 재시도",
   "settings.browsing.title": "검색 및 탐색",
   "settings.browsing.preferTags": "자주 선택한 태그 먼저 표시",

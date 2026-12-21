@@ -74,7 +74,6 @@
   "settings.images.title": "Navigation and images",
   "settings.images.showThumbnails": "Show thumbnails when opening the reader menu",
   "settings.images.showCache": "Show cache status in the reader",
-  "settings.images.returnToPage": "Return to the current thumbnail in gallery details",
   "settings.images.retrySource": "Try another source once if the page fails to load",
   "settings.browsing.title": "Search and browsing",
   "settings.browsing.preferTags": "Prioritize frequently selected tags",

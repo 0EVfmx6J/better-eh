@@ -55,9 +55,8 @@ export function useRouteNavigation(
   const { route, reader, localPage } = state;
   const router = useRouter();
   const { viewport, pageContent, viewActive } = view;
-  const { syncReaderOnNavigation, captureSnapshot, restoreReaderPosition, scrollToReaderFrame, resolver } =
-    readerNavigation;
-  const { firstReaderPage, readerTargetUrl } = resolver;
+  const { syncReaderOnNavigation, captureSnapshot, restoreReaderPosition, scrollToReaderFrame } = readerNavigation;
+  const { firstReaderPage, readerTargetUrl } = readerNavigation.resolver;
   let active: AbortController | undefined;
   let pageEntrance: Animation | undefined;
 
@@ -172,26 +171,6 @@ export function useRouteNavigation(
     return readerTargetUrl(plan.current, index, signal);
   }
 
-  async function locateThumbnail(page: Page, index: number, signal: AbortSignal) {
-    if (page.kind !== "gallery") {
-      return;
-    }
-    let target = page.thumbnails.find((item) => item.index === index);
-    if (!target) {
-      const items = await resolver.galleryThumbnails(new URL(page.href), index, signal);
-      target = items.find((item) => item.index === index);
-      if (target?.galleryPageHref) {
-        const entry = await loader.load(target.galleryPageHref, signal);
-        if (entry.page.kind === "gallery") {
-          return { entry, href: target.href };
-        }
-      }
-    }
-    if (target) {
-      return { href: target.href };
-    }
-  }
-
   async function loadEntry(
     target: string,
     mode: NavigationMode,
@@ -200,8 +179,6 @@ export function useRouteNavigation(
     index?: number,
   ) {
     const { reload, readerSeek, fromStart, push } = plan;
-    const landing = route.galleryTarget.value;
-    route.galleryTarget.value = undefined;
     const local = localPage(target);
     // 前进或后退时优先使用条目自己的快照，保留之前连续加载的列表和阅读内容。
     const historyId = mode === "pop" ? readNavigationState()?.entryId : undefined;
@@ -238,26 +215,14 @@ export function useRouteNavigation(
     if (push && entry.url === route.currentUrl.value) {
       return;
     }
-
-    const thumbnail =
-      landing?.href === target
-        ? await locateThumbnail(entry.page, landing.index, signal).catch(() => undefined)
-        : undefined;
-    return { entry: thumbnail?.entry ?? entry, restored, readerSnapshot, highlight: thumbnail?.href };
+    return { entry, restored, readerSnapshot };
   }
 
   function restoreGallery(loaded: NonNullable<Awaited<ReturnType<typeof loadEntry>>>, mode: NavigationMode) {
     const position =
       loaded.restored ?? (mode === "pop" ? pageHistory.restoreScrollPosition(loaded.entry.url) : undefined);
     viewport.value?.scrollTo({ top: position?.scrollTop ?? 0, behavior: "instant" });
-    route.galleryRestoration.value = loaded.highlight
-      ? {
-          group: "thumbnails",
-          href: loaded.highlight,
-          offset: Math.max(120, (viewport.value?.clientHeight ?? 0) * 0.28),
-          highlight: true,
-        }
-      : position?.anchor;
+    route.galleryRestoration.value = position?.anchor;
   }
 
   /**
@@ -274,8 +239,8 @@ export function useRouteNavigation(
     const { nextQueue, reload, push } = plan;
     const readerQueue = entry.page.kind === "reader" ? nextQueue : undefined;
     const scroll = viewport.value;
-    const openingGallery = push && entry.page.kind === "gallery";
-    // 列表和详情共用滚动容器，先停住触屏惯性，避免详情回顶后继续滚动。
+    const openingGallery = !reload && entry.page.kind === "gallery";
+    // 列表和阅读器的触屏惯性都可能干扰详情页的滚动恢复。
     if (openingGallery && scroll?.scrollTop && window.matchMedia("(any-pointer: coarse)").matches) {
       await stopScrollMomentum(scroll);
       if (signal.aborted || viewport.value !== scroll) {

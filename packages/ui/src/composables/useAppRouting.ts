@@ -1,7 +1,6 @@
 import { computed } from "vue";
 import type { SiteAdapter, SiteNavigationItem } from "@better-eh/core";
 import { t } from "../i18n";
-import { usePreferencesStore } from "../stores/preferences";
 import { isPrimaryClick } from "../utils/is-primary-click";
 import { librarySections, libraryUrl } from "../utils/reading-library-route";
 import { syncSettingsUrl } from "../utils/sync-settings-route";
@@ -35,7 +34,6 @@ export function useAppRouting(
   const { page, currentUrl, readNavigationState, readingQueue, navigate, activeReader: reader } = navigation;
   const { readerFrames, activeFramePosition } = readerUi;
   const { galleryProgress, readingGallery } = library;
-  const preferences = usePreferencesStore();
   const links = createLinks();
 
   function createLinks() {
@@ -162,9 +160,6 @@ export function useAppRouting(
     event.preventDefault();
     if (location.href !== currentUrl.value) {
       return;
-    }
-    if (reader.value && !readingQueue.value && preferences.options.returnToPage && reader.value.gallery) {
-      navigation.galleryTarget.value = { href: destination.href, index: navigation.readerIndex.value };
     }
     if (destination.useHistory) {
       history.back();

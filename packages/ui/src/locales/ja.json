@@ -74,7 +74,6 @@
   "settings.images.title": "ページ移動と画像",
   "settings.images.showThumbnails": "メニューを開くとサムネイルを表示",
   "settings.images.showCache": "ページ移動時にキャッシュ状況を表示",
-  "settings.images.returnToPage": "詳細に戻ったときに現在のページを表示",
   "settings.images.retrySource": "読み込み失敗時に別の配信元で一度再試行",
   "settings.browsing.title": "検索と閲覧",
   "settings.browsing.preferTags": "よく選ぶタグを優先",

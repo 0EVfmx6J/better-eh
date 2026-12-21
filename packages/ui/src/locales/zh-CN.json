@@ -74,7 +74,6 @@
   "settings.images.title": "阅读导航与图片",
   "settings.images.showThumbnails": "打开阅读菜单时展开缩略图",
   "settings.images.showCache": "阅读导航显示缓存状态",
-  "settings.images.returnToPage": "返回详情时定位到当前页",
   "settings.images.retrySource": "当前页加载失败时自动换源一次",
   "settings.browsing.title": "搜索与浏览",
   "settings.browsing.preferTags": "优先显示常选的标签",
