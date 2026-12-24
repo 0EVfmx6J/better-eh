@@ -149,8 +149,7 @@ const pageCount = computed(() => {
           <span
             v-if="item.fresh"
             class="mr-[5px] rounded-[5px] bg-ink px-[6px] py-[2px] align-middle text-[12px] font-medium text-surface"
-            >{{ t("catalog.card.new") }}</span
-          >{{ item.title }}
+            >{{ t("catalog.card.new") }}</span>{{ item.title }}
         </component>
         <time v-if="item.recordedAt !== undefined" class="posted" :datetime="new Date(item.recordedAt).toISOString()">
           {{ formatDate(item.recordedAt) }}

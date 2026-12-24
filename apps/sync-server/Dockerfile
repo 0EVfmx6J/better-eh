@@ -10,7 +10,7 @@ COPY apps/sync-server/package.json ./apps/sync-server/
 COPY packages/core/package.json ./packages/core/
 COPY packages/site-eh/package.json ./packages/site-eh/
 COPY packages/site-nh/package.json ./packages/site-nh/
-RUN npm install --global pnpm@12.21.0
+RUN npm install --global pnpm@12.30.1
 
 FROM workspace AS build
 RUN pnpm --filter @better-eh/sync-server... install --frozen-lockfile --allow-build=better-sqlite3

@@ -3,7 +3,7 @@
   "private": true,
   "license": "(AGPL-3.0-only OR LicenseRef-MITNC-1.0)",
   "type": "module",
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "pnpm --filter @better-eh/userscript dev",
     "build": "pnpm --filter @better-eh/userscript build && node scripts/check-userscript-size.mjs",
