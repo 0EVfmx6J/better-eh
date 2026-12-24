@@ -110,7 +110,11 @@ export function t(key: MessageKey, values?: Record<string, unknown>): string {
 }
 
 const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "short" }));
-const listFormat = computed(() => new Intl.ListFormat(locale.value, { style: "short", type: "unit" }));
+
+/**
+ * 使用并列列表分隔页码和资源名。中文的 unit 格式会把相邻页码连成一个数字。
+ */
+const listFormat = computed(() => new Intl.ListFormat(locale.value, { style: "narrow", type: "conjunction" }));
 
 /**
  * 用当前语言显示设备本地时间。
