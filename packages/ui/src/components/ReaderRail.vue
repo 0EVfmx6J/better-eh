@@ -99,8 +99,9 @@ const items = computed(() =>
     ...pageData(index),
   })),
 );
+// 用 getter 读取 shallowRef，避免预读替换 gallery 时在页码和尺寸未变的情况下强制回中。
 watch(
-  [strip, width, () => props.index, () => prefs.readerRtl, () => props.gallery.pages],
+  [() => strip.value, () => width.value, () => props.index, () => prefs.readerRtl, () => props.gallery.pages],
   ([node, size, index]) => {
     if (node && size) {
       node.scrollLeft = (pageAt(index) - 0.5) * cell - size / 2;
