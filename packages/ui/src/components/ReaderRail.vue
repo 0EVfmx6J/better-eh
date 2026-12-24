@@ -180,11 +180,12 @@ watch(
             :label="t('reader.progress.goToPage', { page: item.index })"
             @click="emit('seek', item.index)"
           >
-            <ThumbnailTile v-if="item.thumb" :thumb="item.thumb" /><span
-              v-else
+            <span
+              v-if="!item.thumb && (failed || thumbs?.has(item.index))"
               class="grid aspect-[4/5] place-items-center rounded bg-panel text-muted"
-              >{{ thumbs?.has(item.index) ? t("common.status.none") : "…" }}</span
+              >{{ t("common.status.none") }}</span
             >
+            <ThumbnailTile v-else :thumb="item.thumb" />
             <span class="flex min-h-[24px] items-center justify-center gap-[5px] tabular-nums"
               ><span v-if="item.status" class="rail-dot" :data-image="item.status" aria-hidden="true"></span
               >{{ item.index }}</span

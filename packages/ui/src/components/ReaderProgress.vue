@@ -7,7 +7,6 @@ import type { useReaderPreviews } from "../composables/useReaderPreviews";
 import { t } from "../i18n";
 import Button from "./base/Button.vue";
 import RetryMessage from "./base/RetryMessage.vue";
-import LoadingSpinner from "./LoadingSpinner.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<{
@@ -236,11 +235,10 @@ async function selectReaderChapter(chapter: number): Promise<void> {
             aria-hidden="true"
           >
             <div class="grid h-[min(132px,28dvh)] place-items-center bg-panel text-muted">
-              <ThumbnailTile v-if="thumbnail" :thumb="thumbnail" fill />
-              <span v-else-if="failedPage === previewPage || batch?.has(previewPage)" class="text-[14px]">{{
+              <span v-if="!thumbnail && (failedPage === previewPage || batch?.has(previewPage))" class="text-[14px]">{{
                 t("reader.thumbnails.missing")
               }}</span>
-              <LoadingSpinner v-else :size="20" />
+              <ThumbnailTile v-else :thumb="thumbnail" fill />
             </div>
             <div class="px-2 py-1 text-center text-[14px] font-semibold tabular-nums">
               {{ t("common.page.ratio", { page: previewPage, total: totalPages }) }}

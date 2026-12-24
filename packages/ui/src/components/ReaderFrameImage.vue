@@ -83,6 +83,7 @@ const canPreview = computed(
     !navigation.restoringReader.value,
 );
 const delayed = shallowRef(false);
+const previewPending = shallowRef(false);
 const preview = computed(() => {
   if (canPreview.value && (showPreview.value || delayed.value)) {
     return readerUi.thumbnails.previews.get(props.frame.chapter)?.get(props.frame.index);
@@ -93,6 +94,7 @@ watch(
   [canPreview, () => props.frame.chapter, () => props.frame.index, navigation.readerRevision],
   ([active, chapter, index], _, cleanup) => {
     delayed.value = false;
+    previewPending.value = false;
     if (!active) {
       return;
     }
@@ -100,7 +102,10 @@ watch(
     let cancel: (() => void) | undefined;
     const timer = setTimeout(() => {
       delayed.value = true;
-      cancel = readerUi.thumbnails.request(chapter, index);
+      cancel = readerUi.thumbnails.request(chapter, index, () => {
+        previewPending.value = false;
+      });
+      previewPending.value = Boolean(cancel);
     }, 120);
     cleanup(() => {
       clearTimeout(timer);
@@ -131,7 +136,7 @@ function imageFailed(): void {
 
 <template>
   <ThumbnailTile
-    v-if="preview"
+    v-if="preview || (previewPending && !broken)"
     :thumb="preview"
     class="reader-frame-preview pointer-events-none opacity-70"
     fill

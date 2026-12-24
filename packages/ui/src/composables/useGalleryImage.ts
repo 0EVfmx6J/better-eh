@@ -7,11 +7,11 @@ import { useCachedImage } from "./useCachedImage";
  * 为即将显示的画廊图片选择缓存或原站地址，并管理临时图源。
  *
  * @param image 原站图片地址。
- * @param target 用于判断图片何时可见的元素。
+ * @param target 用于判断图片何时可见的图片容器。
  * @param eager 是否立即读取图片。
  * @param galleryPage 缩略图所属批次的详情地址。
  * @param cover 详情页封面所属的画廊地址。
- * @return 当前图源及处理加载结果的方法。
+ * @return 当前图源、显示状态及处理图片加载结果的方法。
  */
 export function useGalleryImage(
   image: () => string | undefined,
@@ -23,6 +23,7 @@ export function useGalleryImage(
   const loadImage = inject(galleryImageLoaderKey, undefined);
   const { source, unavailable, load, loaded, failed } = useCachedImage();
   const visible = shallowRef(false);
+  const ready = shallowRef(false);
 
   if (loadImage) {
     const { stop, isSupported } = useIntersectionObserver(
@@ -40,14 +41,32 @@ export function useGalleryImage(
 
   watch(
     [image, () => !loadImage || eager() || visible.value, () => galleryPage?.(), () => cover?.()],
-    ([url, ready, galleryPageHref, coverHref]) => {
-      if (!ready || !url || !loadImage) {
-        return load(ready ? url : undefined);
+    ([url, canLoad, galleryPageHref, coverHref]) => {
+      if (!canLoad || !url || !loadImage) {
+        return load(canLoad ? url : undefined);
       }
       return load(url, (signal) => loadImage(url, signal, galleryPageHref, coverHref));
     },
     { immediate: true },
   );
 
-  return { source, loaded, failed, unavailable };
+  watch(source, () => {
+    ready.value = false;
+  });
+
+  function settle(event: Event) {
+    // 以图源为 key 替换图片后，旧节点的事件不能结束骨架或触发缓存回填。
+    const picture = event.currentTarget;
+    if (!(picture instanceof HTMLImageElement) || !target.value?.contains(picture)) {
+      return;
+    }
+    if (event.type === "load") {
+      ready.value = true;
+      loaded();
+    } else {
+      failed();
+    }
+  }
+
+  return { source, ready, unavailable, settle };
 }
