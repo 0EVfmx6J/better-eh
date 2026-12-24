@@ -22,7 +22,7 @@ const syncActions = {
  * 根据整本任务和同步阶段选择当前可执行的操作。
  *
  * @param current 当前画廊任务，首次缓存时为空。
- * @param remote 本机已完成且启用了服务器缓存。
+ * @param remote 本机已缓存整本且启用同步，或当前正校验、补传本机资源。
  * @return 按钮文案与对应图标。
  */
 export function bookAction(current: BookTask | undefined, remote: boolean) {

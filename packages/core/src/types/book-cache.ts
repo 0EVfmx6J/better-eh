@@ -232,14 +232,14 @@ export interface BookCache {
    *
    * @param gallery 已规范化地址的画廊信息。
    * @param signal 用户暂停任务的信号。
-   * @param report 接收最新缓存进度的方法。
+   * @param report 接收本机和服务器进度，限流后补传时同时告知下载中断原因。
    * @param selection 指定的页码，省略时才按整本清单补齐。
    * @return 处理完可下载的资源后完成，跳过的页码通过进度回调返回。
    */
   save(
     gallery: ReadingGallery,
     signal: AbortSignal,
-    report: (progress: BookProgress, server?: ServerBookProgress, activePage?: number) => void,
+    report: (progress: BookProgress, server?: ServerBookProgress, activePage?: number, interruption?: string) => void,
     selection?: readonly number[],
   ): Promise<void>;
   /**

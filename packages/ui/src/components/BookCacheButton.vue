@@ -21,7 +21,12 @@ const props = defineProps<{
 }>();
 const cache = useBookCacheStore();
 const task = computed(() => cache.lookup(props.gallery.href));
-const remote = computed(() => Boolean(cache.serverScope && task.value?.progress?.complete));
+const remote = computed(() => {
+  const current = task.value;
+  return Boolean(
+    cache.serverScope && (current?.progress?.complete || (current?.status === "saving" && current.server)),
+  );
+});
 const action = computed(() => bookAction(task.value, remote.value));
 const card = computed(() => props.placement === "card");
 </script>

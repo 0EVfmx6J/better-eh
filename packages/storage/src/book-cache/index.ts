@@ -13,6 +13,41 @@ import type { createBookSync } from "./sync";
 type Database = ReturnType<typeof createBookDatabase>;
 type Images = ReturnType<typeof createImageCacheLoaders>;
 type ImageResult = Awaited<ReturnType<Images["loadReaderImage"]>>;
+type BookSync = ReturnType<typeof createBookSync>;
+type Report = Parameters<BookCache["save"]>[2];
+
+function hasSyncResources(progress: BookProgress, scope: BookSync["scope"]) {
+  return (
+    (scope !== "images" && (progress.details > 0 || progress.readers > 0)) || (scope !== "pages" && progress.bytes > 0)
+  );
+}
+
+async function reconcileBook(
+  sync: BookSync,
+  progress: BookProgress,
+  signal: AbortSignal,
+  report: Report,
+  selected?: ReadonlySet<number>,
+  interruption?: SiteAccessError,
+) {
+  try {
+    await sync.reconcile(progress, signal, (server) => report(progress, server, undefined, interruption?.message), {
+      selected,
+    });
+  } catch (error) {
+    // 本轮没有完成复核，下次阅读需重新核对本机清单。
+    sync.forget(progress.gallery.href);
+    signal.throwIfAborted();
+    if (!interruption) {
+      throw error;
+    }
+    const reason = error instanceof Error ? error.message : t("cache.server.verifyError");
+    throw new SiteAccessError(`${interruption.message} ${reason}`, interruption.rateLimit);
+  }
+  if (interruption) {
+    throw interruption;
+  }
+}
 
 /**
  * 仅在获取单个资源时容错。取消、站点访问限制和数据库异常仍交给任务处理。
@@ -59,7 +94,7 @@ function createTask(
   progress: BookProgress,
   resuming: boolean,
   signal: AbortSignal,
-  publish: Parameters<BookCache["save"]>[2],
+  publish: Report,
 ) {
   let current = progress;
   let activePage: number | undefined;
@@ -323,7 +358,7 @@ export function createBookCache(
   rules: CacheRules,
   reading: ReturnType<typeof createReadingCache>,
   batchUrl: SiteAdapter["galleryThumbnailPageUrl"],
-  sync?: ReturnType<typeof createBookSync>,
+  sync?: BookSync,
 ): BookCache {
   async function exclusive(href: string, task: () => Promise<void>) {
     if (!navigator.locks) {
@@ -354,6 +389,8 @@ export function createBookCache(
       exclusive(gallery.href, async () => {
         await reading.pause(gallery.href);
         let current: BookProgress | undefined;
+        let fullCheckStarted = false;
+        let interruption: SiteAccessError | undefined;
         try {
           signal.throwIfAborted();
           const selected = selection && new Set(selection);
@@ -364,30 +401,36 @@ export function createBookCache(
           report(progress);
           current = progress;
           if (!progress.complete) {
-            const task = createTask(
-              db,
-              loader,
-              images,
-              rules,
-              progress,
-              resuming,
-              signal,
-              (value, server, activePage) => {
-                current = value;
-                report(value, server, activePage);
-              },
-            );
-            current = selected ? await task.saveSelected(selected, batchUrl) : await task.saveAll();
+            const publish: Report = (value, server, activePage) => {
+              current = value;
+              report(value, server, activePage);
+            };
+            const task = createTask(db, loader, images, rules, progress, resuming, signal, publish);
+            try {
+              current = selected ? await task.saveSelected(selected, batchUrl) : await task.saveAll();
+            } catch (error) {
+              signal.throwIfAborted();
+              if (
+                selected ||
+                !sync ||
+                !(error instanceof SiteAccessError) ||
+                !error.rateLimit ||
+                !hasSyncResources(current, sync.scope)
+              ) {
+                throw error;
+              }
+              // 原站限流只中断下载。保留未完成标记，按本机已落盘的清单补传。
+              interruption = error;
+            }
             report(current);
           }
           signal.throwIfAborted();
           if (sync) {
-            const result = current;
-            // 有缺页时也要校验本轮已保存的资源，服务器按自己的清单计算进度。
-            await sync.reconcile(result, signal, (server) => report(result, server), { selected });
+            fullCheckStarted = !selected;
+            await reconcileBook(sync, current, signal, report, selected, interruption);
           }
         } finally {
-          reading.resume(gallery.href, current, Boolean(selection));
+          reading.resume(gallery.href, current, fullCheckStarted);
         }
       }),
   };

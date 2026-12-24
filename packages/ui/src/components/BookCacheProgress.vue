@@ -31,7 +31,8 @@ const sources = computed(() => {
     return [];
   }
   const scope = cache.serverScope;
-  const localStatus = current.progress?.complete ? t("cache.status.cached") : t(bookStatus[current.status]);
+  const localState = current.error && current.status === "saving" ? "failed" : current.status;
+  const localStatus = current.progress?.complete ? t("cache.status.cached") : t(bookStatus[localState]);
   const local = {
     icon: HardDrive,
     remote: false,

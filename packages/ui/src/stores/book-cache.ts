@@ -219,10 +219,10 @@ export const useBookCacheStore = defineStore("book-cache", () => {
       await repository.save(
         gallery,
         controller.signal,
-        (saved, remote, activePage) => {
+        (saved, remote, activePage, interruption) => {
           server = remote;
           progress = saved;
-          update("saving", undefined, activePage);
+          update("saving", interruption, activePage);
         },
         selection,
       );
@@ -239,6 +239,10 @@ export const useBookCacheStore = defineStore("book-cache", () => {
       } else if (selection) {
         finishSelection(href);
       } else {
+        // 服务器未返回最终清单时也要结束忙碌状态，保留已复核的进度和失败页。
+        if (server && ["checking", "uploading", "verifying"].includes(server.phase)) {
+          server = cancelled ? undefined : { ...server, phase: "failed", upload: undefined };
+        }
         update(cancelled ? "paused" : "failed", cancelled ? undefined : failureMessage(error));
       }
     } finally {

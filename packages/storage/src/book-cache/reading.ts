@@ -295,15 +295,15 @@ export function createReadingCache(
     await book.writes;
   }
 
-  function resume(href: string, progress?: BookProgress, selected = false) {
+  function resume(href: string, progress: BookProgress | undefined, fullCheckStarted: boolean) {
     const book = books.get(rules.address(href)?.galleryId ?? "");
     if (book) {
       book.paused = false;
       if (progress && (!book.progress || book.progress.revision <= progress.revision)) {
         book.server = undefined;
         book.progress = progress;
-        // 选页任务只核对指定资源，其他普通阅读产生的变更仍需校验。
-        if (!selected && (progress.complete || (progress.skipped && !progress.unfinished))) {
+        // 整本任务已接管这个版本的校验，失败或暂停后也不在后台重复补传。
+        if (fullCheckStarted) {
           book.changes.clear();
           return;
         }
