@@ -97,9 +97,6 @@
 .book-row-cover {
   @apply grid aspect-[4/5] place-items-center overflow-hidden rounded-lg bg-panel text-muted;
 }
-.book-row-cover img {
-  @apply h-full w-full object-cover;
-}
 .book-row-actions {
   @apply flex flex-wrap items-center justify-end gap-2;
 }

@@ -25,6 +25,32 @@
 .back-to-top-leave-active {
   @apply pointer-events-none;
 }
+.cover-skeleton {
+  @apply pointer-events-none absolute inset-0 bg-line/50;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cover-skeleton::before {
+    content: "";
+    @apply absolute inset-0;
+    background: linear-gradient(100deg, transparent 20%, #ffffff24 30%, #ffffffbf, #ffffff24 70%, transparent 80%);
+    animation: cover-shimmer 1.6s linear 120ms infinite both paused;
+  }
+  [data-theme="dark"] .cover-skeleton::before {
+    opacity: 0.09;
+  }
+  .cover-skeleton.is-visible::before {
+    animation-play-state: running;
+  }
+}
+@keyframes cover-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .loading-note {
   @apply fixed flex items-center gap-[8px];
   right: max(16px, calc(env(safe-area-inset-right) + 8px));

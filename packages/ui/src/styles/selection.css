@@ -44,20 +44,19 @@
   height: 36px;
   color: #c8c8cc;
 }
-.selection-covers > img {
+.selection-covers > .gallery-cover {
   grid-area: 1 / 1;
   width: 26px;
   height: 34px;
   border: 1px solid #ffffffb3;
   border-radius: 4px;
-  object-fit: cover;
   background: #555;
   box-shadow: 0 1px 4px #0004;
 }
-.selection-covers img:first-child:not(:only-child) {
+.selection-covers .gallery-cover:first-child:not(:only-child) {
   transform: translateX(-5px) rotate(-12deg);
 }
-.selection-covers img + img {
+.selection-covers .gallery-cover + .gallery-cover {
   transform: translateX(5px) rotate(7deg);
 }
 .selection-all {

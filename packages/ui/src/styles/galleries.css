@@ -227,8 +227,9 @@
   @apply relative grid aspect-[4/5] place-items-center overflow-hidden bg-panel;
 }
 .poster img {
-  @apply h-full w-full object-cover;
-  transition: transform 0.25s ease;
+  transition:
+    transform 0.25s ease,
+    opacity 150ms ease-out;
 }
 @media (hover: hover) {
   .card-link:hover .poster img {
