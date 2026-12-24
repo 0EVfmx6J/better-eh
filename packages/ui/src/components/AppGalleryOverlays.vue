@@ -111,14 +111,7 @@ const { current } = storeToRefs(messages);
     <Bookmark :size="17" />
   </span>
   <Transition name="message-toast">
-    <Message
-      v-if="current"
-      variant="toast"
-      :type="current.type"
-      :text="current.text"
-      @focusin="messages.pause()"
-      @focusout="messages.resume()"
-    >
+    <Message v-if="current" variant="toast" :type="current.type" :text="current.text" v-on="messages.events">
       <template v-if="current.action" #action>
         <a
           :ref="library.bookmarkNoticeDestination"

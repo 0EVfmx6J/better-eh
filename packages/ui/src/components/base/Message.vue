@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Check } from "@lucide/vue";
+import { Check, X } from "@lucide/vue";
+import { t } from "../../i18n";
+import Button from "./Button.vue";
 
 defineProps<{
   /**
@@ -19,6 +21,12 @@ defineProps<{
    */
   as?: "p" | "span" | "div" | "section";
 }>();
+const emit = defineEmits<{
+  /**
+   * 用户主动关闭悬浮提示。
+   */
+  dismiss: [];
+}>();
 </script>
 
 <template>
@@ -28,11 +36,20 @@ defineProps<{
     :class="{ notice: variant === 'notice', 'message-toast': variant === 'toast' }"
   >
     <template v-if="variant === 'toast'">
-      <p>
-        <Check v-if="type === 'success'" :size="18" aria-hidden="true" />
+      <p class="min-w-0 flex-1 wrap-anywhere">
+        <Check v-if="type === 'success'" class="shrink-0" :size="18" aria-hidden="true" />
         <slot>{{ text }}</slot>
       </p>
       <slot name="action" />
+      <Button
+        appearance="plain"
+        class="notice-dismiss"
+        :icon="X"
+        :icon-size="18"
+        :label="t('common.action.close')"
+        tooltip
+        @click="emit('dismiss')"
+      />
     </template>
     <slot v-else>{{ text }}</slot>
   </component>

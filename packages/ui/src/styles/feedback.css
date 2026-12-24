@@ -222,6 +222,9 @@
 .notice-dismiss {
   @apply grid size-9 shrink-0 place-items-center rounded-md text-xl hover:bg-current/15 active:bg-current/20;
 }
+.message-toast .notice-dismiss {
+  @apply -me-[8px] size-[44px] touch-manipulation;
+}
 
 .native-frame-notice a:focus-visible,
 .notice-dismiss:focus-visible {

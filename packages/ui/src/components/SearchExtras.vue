@@ -12,6 +12,7 @@ import {
 } from "@lucide/vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { searchTokens, type SavedSearch, type SearchFilters } from "@better-eh/core";
+import { useToast } from "../composables/useToast";
 import { t } from "../i18n";
 import { useSavedSearchesStore } from "../stores/saved-searches";
 import Button from "./base/Button.vue";
@@ -22,6 +23,7 @@ import NumberField from "./base/NumberField.vue";
 import RetryMessage from "./base/RetryMessage.vue";
 import Select from "./base/Select.vue";
 import Switch from "./base/Switch.vue";
+import ConfirmationDialog from "./ConfirmationDialog.vue";
 
 const props = defineProps<{
   /**
@@ -57,6 +59,10 @@ const editor = ref<{
    */
   draft: SavedSearch;
 }>();
+const removal = shallowRef<SavedSearch>();
+const removalError = shallowRef("");
+const notice = useToast();
+const { current } = notice;
 const groups = computed(() => saved.groups.map((group) => ({ ...group, terms: searchTokens(group.query) })));
 const choices = computed(() => {
   const selected = new Set(props.conditions);
@@ -72,7 +78,7 @@ const conflict = computed(() => {
     return "";
   }
   const { original, draft } = state;
-  if (original && !saved.groups.some((item) => item.name === original.name && item.query === original.query)) {
+  if (original && findGroup(original) < 0) {
     return t("search.saved.changed");
   }
   if (saved.groups.some((item) => item.name !== original?.name && item.name === draft.name.trim())) {
@@ -139,7 +145,11 @@ function clearFilter(key: keyof SearchFilters) {
   filters.value = next;
 }
 function edit(original?: SavedSearch) {
+  notice.clear();
   editor.value = { original, draft: original ? { ...original } : { name: "", query: props.expression } };
+}
+function findGroup(target: SavedSearch) {
+  return saved.groups.findIndex((group) => group.name === target.name && group.query === target.query);
 }
 function submitEditor(event: KeyboardEvent) {
   if (!event.isComposing && event.target instanceof HTMLInputElement) {
@@ -164,12 +174,32 @@ function save() {
     editor.value = undefined;
   }
 }
-function remove(index: number) {
+function requestRemoval(group: SavedSearch) {
+  notice.clear();
+  removalError.value = "";
+  removal.value = group;
+}
+function confirmRemoval() {
+  const target = removal.value;
+  if (!target) {
+    return;
+  }
+  // 等待确认期间，其他标签页可能已经修改组合或调整顺序。
+  const index = findGroup(target);
+  if (index < 0) {
+    removalError.value = t("search.saved.changed");
+    return;
+  }
   const next = saved.groups.filter((_, position) => position !== index);
-  const clearEditor = saved.groups[index]?.name === editor.value?.original?.name;
-  if (saved.save(next) && clearEditor) {
+  if (!saved.save(next)) {
+    removalError.value = saved.error;
+    return;
+  }
+  if (target.name === editor.value?.original?.name) {
     editor.value = { draft: { name: "", query: "" } };
   }
+  removal.value = undefined;
+  notice.success(t("search.saved.deleted"), { duration: 2200 });
 }
 function move(index: number, by: number) {
   const next = [...saved.groups];
@@ -346,9 +376,28 @@ function move(index: number, by: number) {
             @click="move(index, 1)"
           />
           <Button appearance="icon" :icon="Pencil" :label="t('search.saved.edit')" tooltip @click="edit(group)" />
-          <Button appearance="icon" :icon="Trash2" :label="t('search.saved.delete')" tooltip @click="remove(index)" />
+          <Button
+            appearance="icon"
+            :icon="Trash2"
+            :label="t('search.saved.delete')"
+            aria-haspopup="dialog"
+            tooltip
+            @click="requestRemoval(group)"
+          />
         </div>
       </div>
+      <Transition name="message-toast">
+        <Message v-if="current" variant="toast" :type="current.type" :text="current.text" v-on="notice.events" />
+      </Transition>
     </Dialog>
+    <ConfirmationDialog
+      v-if="removal"
+      :title="t('search.saved.confirmTitle')"
+      :message="t('search.saved.confirmMessage', { name: removal.name })"
+      :confirm-label="t('common.action.delete')"
+      :error="removalError"
+      @cancel="removal = undefined"
+      @confirm="confirmRemoval"
+    />
   </div>
 </template>
