@@ -353,6 +353,10 @@
   border: 1px solid var(--line);
   @apply bg-panel;
 }
+.detail-cover .gallery-cover {
+  /* 怪异模式下，百分比高度会取到整个详情区的高度，把阅读按钮挤到缩略图区。 */
+  @apply h-auto;
+}
 .detail-cover img {
   @apply h-auto w-full;
   max-height: min(420px, 46svh);
