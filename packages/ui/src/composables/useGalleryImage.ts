@@ -28,8 +28,9 @@ export function useGalleryImage(
   if (loadImage) {
     const { stop, isSupported } = useIntersectionObserver(
       target,
-      ([entry]) => {
-        if (entry?.isIntersecting) {
+      (entries) => {
+        // 快速滚动时，同一张图的离开和进入可能一起送达，以最后一次状态为准。
+        if (entries.at(-1)?.isIntersecting) {
           visible.value = true;
           stop();
         }
