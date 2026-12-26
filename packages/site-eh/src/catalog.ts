@@ -82,9 +82,6 @@ function firstCatalogPage(base: URL): URL {
 }
 
 function defaultFilters(base: URL): CatalogPage["defaultFilters"] {
-  if (base.pathname !== "/") {
-    return undefined;
-  }
   // 这一项同时切换三种站点默认过滤，直接访问带部分参数的链接仍可一键全开。
   const disabled = defaultFilterParams.every((key) => base.searchParams.get(key) === "on");
   const target = firstCatalogPage(base);
@@ -145,9 +142,8 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
   }
   const query = base.searchParams.get("f_search") ?? "";
   const resultSummary = text(doc.querySelector(".searchtext")).replace(/\s*\[Disable Filters\]$/, "");
-  const section = ehNavigation(base).find(
-    (item) => item.id !== "home" && new URL(item.href).pathname === base.pathname,
-  );
+  const pathname = base.pathname.replace(/\/$/, "");
+  const section = ehNavigation(base).find((item) => item.id !== "home" && new URL(item.href).pathname === pathname);
   return {
     kind: "catalog",
     watched: section?.id === "watched",
@@ -161,7 +157,7 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
     resultSummary: resultSummary || undefined,
     items: [...entries.values()],
     categories: categories(doc, base),
-    defaultFilters: defaultFilters(base),
+    defaultFilters: base.pathname === "/" || section?.id === "popular" ? defaultFilters(base) : undefined,
     previous: link(doc.querySelector("#uprev, #dprev"), base),
     next: link(doc.querySelector("#unext, #dnext"), base),
   };
