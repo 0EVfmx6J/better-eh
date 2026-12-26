@@ -91,6 +91,26 @@
 .gallery-selection-bar .selection-apply:focus-visible {
   outline-color: currentColor;
 }
+@media (min-width: 650px) {
+  .tag-selection:has(.selection-apply + .selection-apply) {
+    width: min(494px, calc(100% - 2 * var(--bar-gap)));
+  }
+}
+.tag-selection .selection-apply {
+  min-width: 88px;
+}
+.tag-selection .selection-apply + .selection-apply {
+  margin-inline-start: 8px;
+}
+@media (max-width: 480px) {
+  .tag-selection .selection-apply.pill {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .tag-selection .selection-apply span {
+    display: none;
+  }
+}
 .thumbnail-selection {
   @apply flex-wrap;
 }
@@ -180,7 +200,7 @@
   .gallery-selection-bar .selection-apply {
     min-width: 76px;
   }
-  .selection-apply svg {
+  .gallery-selection-bar:not(.tag-selection) .selection-apply svg {
     display: none;
   }
 }

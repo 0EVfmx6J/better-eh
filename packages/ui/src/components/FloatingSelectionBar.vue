@@ -2,8 +2,10 @@
 import { X } from "@lucide/vue";
 import { useEventListener } from "@vueuse/core";
 import { inject, useTemplateRef, watch, watchEffect } from "vue";
+import { t } from "../i18n";
 import { galleryViewportKey } from "../utils/gallery-scroll";
 import Button from "./base/Button.vue";
+import Message from "./base/Message.vue";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -15,6 +17,23 @@ const props = defineProps<{
    * 选页表单支持在页码输入框按回车提交。
    */
   as?: "div" | "form";
+  /**
+   * 列表多选的计数和全选状态，手动输入页码时不显示。
+   */
+  selection?: {
+    /**
+     * 已本地化的选中数量。
+     */
+    summary: string;
+    /**
+     * 当前列表是否已全选。
+     */
+    allSelected: boolean;
+    /**
+     * 当前列表没有可选项时禁用全选。
+     */
+    empty: boolean;
+  };
   /**
    * 当前多选操作的关闭按钮名称。
    */
@@ -29,6 +48,10 @@ const emit = defineEmits<{
    * 取消当前选择并把焦点交回入口。
    */
   exit: [];
+  /**
+   * 全选或取消全选当前列表中的项目。
+   */
+  toggleAll: [];
 }>();
 const viewport = inject(galleryViewportKey)?.viewport;
 const exit = useTemplateRef("exit");
@@ -66,6 +89,20 @@ watchEffect((cleanup) => {
         :aria-busy="busy"
         @keydown.esc.prevent="!busy && emit('exit')"
       >
+        <template v-if="selection">
+          <Message as="span" class="selection-summary" aria-atomic="true">
+            <span class="selection-covers" aria-hidden="true"><slot name="preview" /></span>
+            <span class="selection-count">{{ selection.summary }}</span>
+          </Message>
+          <Button
+            appearance="plain"
+            class="selection-all"
+            :text="selection.allSelected ? t('common.selection.none') : t('common.selection.all')"
+            :aria-pressed="selection.allSelected"
+            :disabled="busy || selection.empty"
+            @click="emit('toggleAll')"
+          />
+        </template>
         <slot />
         <Button
           ref="exit"

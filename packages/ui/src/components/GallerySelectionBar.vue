@@ -4,7 +4,6 @@ import { computed } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
 import { t } from "../i18n";
 import Button from "./base/Button.vue";
-import Message from "./base/Message.vue";
 import FloatingSelectionBar from "./FloatingSelectionBar.vue";
 import GalleryCover from "./GalleryCover.vue";
 
@@ -55,26 +54,17 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
   <FloatingSelectionBar
     :open="open"
     :busy="busy"
+    :selection="{ summary: t('catalog.selection.selected', { count: items.length }), allSelected, empty }"
     role="group"
     :aria-label="t('catalog.selection.label')"
     :exit-label="t('catalog.selection.exit')"
     @exit="emit('exit')"
+    @toggle-all="emit('toggleAll')"
   >
-    <Message as="span" class="selection-summary" aria-atomic="true">
-      <span class="selection-covers" aria-hidden="true">
-        <ListChecks v-if="!covers.length" :size="22" />
-        <GalleryCover v-for="item in covers" :key="item.href" :image="item.cover" lazy />
-      </span>
-      <span class="selection-count">{{ t("catalog.selection.selected", { count: items.length }) }}</span>
-    </Message>
-    <Button
-      appearance="plain"
-      class="selection-all"
-      :text="allSelected ? t('common.selection.none') : t('common.selection.all')"
-      :aria-pressed="allSelected"
-      :disabled="busy || empty"
-      @click="emit('toggleAll')"
-    />
+    <template #preview>
+      <ListChecks v-if="!covers.length" :size="22" />
+      <GalleryCover v-for="item in covers" :key="item.href" :image="item.cover" lazy />
+    </template>
     <Button
       class="selection-apply"
       :variant="action === 'delete' ? 'danger-subtle' : 'primary'"

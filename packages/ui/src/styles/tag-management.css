@@ -3,19 +3,22 @@
   line-height: 1.15;
   letter-spacing: -0.04em;
 }
-.tags-tools,
-.tags-bulk {
+.tags-tools {
   @apply my-[16px];
 }
 .tags-filter {
-  @apply flex min-h-[42px] items-center gap-[8px] px-[12px];
+  @apply flex min-h-[42px] min-w-0 flex-[1_1_180px] items-center gap-[8px] px-[12px];
   border: 1px solid var(--line);
   @apply rounded-lg bg-surface text-muted;
 }
+@media (min-width: 560px) {
+  .tags-filter {
+    max-width: 261px;
+  }
+}
 .tags-filter input {
-  width: min(210px, 58vw);
   background: transparent;
-  @apply text-[16px] text-ink;
+  @apply w-full min-w-0 text-[16px] text-ink;
 }
 .tags-editor {
   @apply my-[16px] grid gap-[12px] p-[16px];
@@ -44,7 +47,7 @@
   @apply inline-flex min-h-[38px] cursor-pointer items-center gap-[6px];
 }
 .tags-row-header > .tags-check {
-  @apply justify-center;
+  @apply absolute inset-0 ps-[10px];
 }
 .tags-check input {
   @apply h-[16px] w-[16px];
@@ -56,9 +59,13 @@
   @apply list-none;
 }
 .tags-row-header {
-  @apply grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  @apply min-h-[59px] items-center gap-[8px] py-[6px];
+  @apply relative flex min-h-[59px] items-center gap-[8px] py-[6px];
+}
+.tags-list.is-selecting .tags-row-header {
+  @apply ps-[46px];
+}
+.tags-list.is-selecting :is(.tags-row-header > .pill, .tags-row-editor) {
+  @apply hidden;
 }
 .tag-color {
   @apply h-[10px] w-[10px] flex-none;
@@ -72,9 +79,6 @@
 .tag-state {
   padding: 1px 5px;
   @apply rounded-sm bg-panel;
-}
-.tags-row-header > .pill {
-  grid-column: 3;
 }
 .tags-row-header > .pill[aria-expanded="true"] {
   @apply bg-panel;

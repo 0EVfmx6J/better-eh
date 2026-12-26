@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { Plus, Search } from "@lucide/vue";
-import { computed, nextTick, ref, shallowRef, useId } from "vue";
+import { FolderInput, Plus, Search, Tags, Trash2 } from "@lucide/vue";
+import { computed, nextTick, ref, shallowRef, useId, useTemplateRef } from "vue";
 import type { TagChange, TagsPage } from "@better-eh/core";
 import Button from "../components/base/Button.vue";
+import Dialog from "../components/base/Dialog.vue";
+import DialogActions from "../components/base/DialogActions.vue";
 import Message from "../components/base/Message.vue";
 import Select from "../components/base/Select.vue";
+import ConfirmationDialog from "../components/ConfirmationDialog.vue";
+import FloatingSelectionBar from "../components/FloatingSelectionBar.vue";
+import SelectionToggle from "../components/SelectionToggle.vue";
 import TagEditor from "../components/TagEditor.vue";
 import { usePageContent } from "../composables/usePageContent";
 import { useTagChanges } from "../composables/useTagChanges";
@@ -34,23 +39,49 @@ const editor = shallowRef<{
   tagId?: string;
 }>();
 const editorId = useId();
-const { selected, target, confirmRemove, saving, feedback, apply, move, remove } = useTagChanges(
-  navigation.commitTagChange,
-);
+const selectionStart = useTemplateRef("selectionStart");
 const groups = computed(() => props.page.groups.filter((group) => group.id !== props.page.activeGroup));
-const rows = computed(() => {
+const visible = computed(() => {
   const query = filter.value.trim().toLowerCase();
-  const visible = props.page.tags.filter(
+  return props.page.tags.filter(
     (tag) => tag.name.toLowerCase().includes(query) || tags.translate?.(tag.name)?.toLowerCase().includes(query),
   );
+});
+const {
+  selecting,
+  selected,
+  allSelected,
+  toggleAll,
+  action,
+  setAction,
+  target,
+  actionError,
+  submitSelection,
+  saving,
+  feedback,
+  apply,
+} = useTagChanges(navigation.commitTagChange, () => visible.value);
+const rows = computed(() => {
   const editedId = editor.value?.tagId;
   const edited = editedId === undefined ? undefined : props.page.tags.find((tag) => tag.id === editedId);
   // 搜索暂时隐藏这行时继续保留编辑草稿。
-  if (edited && !visible.includes(edited)) {
-    return { tags: [...visible, edited], hiddenId: edited.id, count: visible.length };
+  if (edited && !visible.value.includes(edited)) {
+    return { tags: [...visible.value, edited], hiddenId: edited.id };
   }
-  return { tags: visible, hiddenId: undefined, count: visible.length };
+  return { tags: visible.value, hiddenId: undefined };
 });
+
+function changeSelection(event: Event, id: string): void {
+  const checkbox = event.currentTarget;
+  if (!(checkbox instanceof HTMLInputElement)) {
+    return;
+  }
+  if (checkbox.checked) {
+    selected.add(id);
+  } else {
+    selected.delete(id);
+  }
+}
 
 async function closeEditor(): Promise<void> {
   const trigger = editor.value?.trigger;
@@ -96,7 +127,7 @@ async function save(change: TagChange): Promise<void> {
         :icon-size="17"
         v-if="page.canAdd"
         :aria-expanded="Boolean(editor && editor.tagId === undefined)"
-        :disabled="saving"
+        :disabled="saving || selecting"
         @click="toggleEditor"
         :text="t('tags.editor.add')"
       />
@@ -114,7 +145,7 @@ async function save(change: TagChange): Promise<void> {
       />
     </nav>
 
-    <div class="tags-tools flex flex-wrap items-center justify-between gap-3">
+    <div class="tags-tools flex flex-wrap items-center gap-x-3 gap-y-2" @keydown.esc="selectionStart?.exit()">
       <label class="tags-filter">
         <Search :size="17" aria-hidden="true" />
         <input
@@ -124,10 +155,18 @@ async function save(change: TagChange): Promise<void> {
           :placeholder="t('tags.list.filter')"
         />
       </label>
-      <span class="count"
-        >{{ t("tags.list.count", { count: rows.count, total: page.tags.length })
-        }}<span v-if="!page.groupEnabled"> · {{ t("tags.groups.disabled") }}</span></span
-      >
+      <div class="ms-auto flex items-center gap-3">
+        <span class="count">
+          {{ t("tags.list.count", { count: visible.length, total: page.tags.length }) }}
+          <span v-if="!page.groupEnabled"> · {{ t("tags.groups.disabled") }}</span>
+        </span>
+        <SelectionToggle
+          v-if="page.tags.length || selecting"
+          ref="selectionStart"
+          v-model="selecting"
+          :disabled="saving || (!selecting && !visible.length)"
+        />
+      </div>
     </div>
 
     <template v-if="feedback && feedback.tagId === undefined">
@@ -137,70 +176,112 @@ async function save(change: TagChange): Promise<void> {
 
     <TagEditor
       v-if="editor && editor.tagId === undefined"
+      v-show="!selecting"
       :default-color="page.defaultColor"
       :saving="saving"
       @save="save"
       @cancel="closeEditor"
     />
 
-    <div v-if="selected.length" class="tags-bulk flex flex-wrap items-center gap-2">
-      <span class="count">{{ t("tags.list.selected", { count: selected.length }) }}</span>
-      <template v-if="confirmRemove">
-        <Button
-          appearance="compact"
-          variant="danger"
-          :disabled="saving"
-          @click="remove"
-          :text="t('tags.list.delete')"
-        />
-        <Button
-          appearance="compact"
-          :disabled="saving"
-          @click="confirmRemove = false"
-          :text="t('common.action.cancel')"
-        />
-      </template>
-      <template v-else>
-        <Select v-if="groups.length" v-model="target" :aria-label="t('tags.groups.target')" :disabled="saving">
+    <FloatingSelectionBar
+      :open="selecting"
+      class="tag-selection"
+      role="group"
+      :aria-label="t('catalog.selection.label')"
+      :exit-label="t('catalog.selection.exit')"
+      :selection="{ summary: t('tags.list.selected', { count: selected.size }), allSelected, empty: !visible.length }"
+      :busy="saving"
+      @exit="selectionStart?.exit()"
+      @toggle-all="toggleAll"
+    >
+      <template #preview><Tags :size="22" /></template>
+      <Button
+        v-if="groups.length"
+        class="selection-apply"
+        variant="primary"
+        :icon="FolderInput"
+        :icon-size="17"
+        :label="t('common.action.move')"
+        aria-haspopup="dialog"
+        tooltip
+        :disabled="saving || !selected.size"
+        @click="setAction('move')"
+      >
+        <span>{{ t("common.action.move") }}</span>
+      </Button>
+      <Button
+        class="selection-apply"
+        variant="danger-subtle"
+        :icon="Trash2"
+        :icon-size="17"
+        :label="t('common.action.delete')"
+        aria-haspopup="dialog"
+        tooltip
+        :disabled="saving || !selected.size"
+        @click="setAction('remove')"
+      >
+        <span>{{ t("common.action.delete") }}</span>
+      </Button>
+    </FloatingSelectionBar>
+    <Dialog
+      v-if="action === 'move'"
+      class="confirmation-dialog"
+      :aria-label="t('tags.groups.target')"
+      :busy="saving"
+      @dismiss="setAction()"
+    >
+      <div class="confirmation-content grid gap-4 p-5">
+        <h2>{{ t("tags.groups.move", { count: selected.size }) }}</h2>
+        <Select v-model="target" :aria-label="t('tags.groups.target')" :disabled="saving" autofocus>
           <option value="">{{ t("tags.groups.choose") }}</option>
           <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option>
         </Select>
-        <Button
-          appearance="compact"
-          v-if="groups.length"
-          :disabled="saving || !target"
-          @click="move"
-          :text="t('common.action.move')"
+        <Message v-if="actionError" type="error" class="wrap-anywhere" :text="actionError" />
+        <DialogActions
+          :confirm="t('common.action.move')"
+          :disabled="!target"
+          :busy="saving"
+          @confirm="submitSelection"
+          @cancel="setAction()"
         />
-        <Button
-          appearance="compact"
-          variant="danger-subtle"
-          :disabled="saving"
-          @click="confirmRemove = true"
-          :text="t('common.action.delete')"
-        />
-        <Button appearance="compact" :disabled="saving" @click="selected = []" :text="t('common.selection.clear')" />
-      </template>
-    </div>
+      </div>
+    </Dialog>
+    <ConfirmationDialog
+      v-if="action === 'remove'"
+      :title="t('tags.list.delete')"
+      :message="t('tags.list.deleteMessage', { count: selected.size })"
+      :confirm-label="t('common.action.confirmDelete')"
+      :busy="saving"
+      :error="actionError"
+      @confirm="submitSelection"
+      @cancel="setAction()"
+    />
 
-    <ul v-if="rows.tags.length" v-show="rows.count > 0" class="tags-list" :aria-label="t('tags.list.label')">
+    <ul
+      v-if="rows.tags.length"
+      v-show="visible.length > 0"
+      class="tags-list"
+      :class="{ 'is-selecting': selecting }"
+      :aria-label="t('tags.list.label')"
+    >
       <li
         v-for="tag in rows.tags"
         v-show="tag.id !== rows.hiddenId"
         :key="tag.id"
         class="tags-row [border-bottom:1px_solid_var(--line)]"
       >
-        <div class="tags-row-header">
-          <label class="tags-check">
+        <div class="tags-row-header" @keydown.esc="selectionStart?.exit()">
+          <label v-if="selecting" class="tags-check">
             <input
-              v-model="selected"
+              :checked="selected.has(tag.id)"
               type="checkbox"
               :value="tag.id"
               :aria-label="t('common.selection.item', { name: tag.name })"
               :disabled="saving"
+              @change="changeSelection($event, tag.id)"
             />
           </label>
-          <div class="tag-info flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <div class="tag-info flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span class="tag-color" :style="{ backgroundColor: tag.color || page.defaultColor }" aria-hidden="true" />
             <strong class="tag-name wrap-anywhere" :title="tag.name">
               {{ tags.translate?.(tag.name) || tag.name }}
@@ -242,6 +323,6 @@ async function save(change: TagChange): Promise<void> {
         />
       </li>
     </ul>
-    <p v-if="!rows.count" class="empty">{{ filter.trim() ? t("tags.list.noMatch") : t("tags.list.empty") }}</p>
+    <p v-if="!visible.length" class="empty">{{ filter.trim() ? t("tags.list.noMatch") : t("tags.list.empty") }}</p>
   </section>
 </template>

@@ -1,15 +1,15 @@
 <script setup lang="ts" generic="Item extends GalleryCardItem">
 import { Grid2X2, List } from "@lucide/vue";
 import { storeToRefs } from "pinia";
-import { computed, nextTick, useId, useTemplateRef } from "vue";
+import { computed, useId, useTemplateRef } from "vue";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
 import { useGallerySelection } from "../composables/useGallerySelection";
 import { t } from "../i18n";
 import { usePreferencesStore } from "../stores/preferences";
-import Button from "./base/Button.vue";
 import GalleryCard from "./GalleryCard.vue";
 import GalleryRows from "./GalleryRows.vue";
 import GallerySelectionBar from "./GallerySelectionBar.vue";
+import SelectionToggle from "./SelectionToggle.vue";
 import type { GalleryCardItem } from "./types/gallery-card";
 import ViewSwitch from "./ViewSwitch.vue";
 
@@ -143,19 +143,10 @@ const groups = computed(() => {
   const main = { id: "main", title: props.itemsTitle, items: props.items };
   return props.featured ? [{ id: "featured", ...props.featured }, main] : [main];
 });
-
-async function exitSelection() {
-  if (!selecting.value || props.selectionBusy) {
-    return;
-  }
-  selecting.value = false;
-  await nextTick();
-  selectionStart.value?.focus({ preventScroll: true });
-}
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" @keydown.esc="exitSelection">
+  <section :aria-labelledby="headingId" @keydown.esc="selectionStart?.exit()">
     <div class="catalog-title flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 :id="headingId" tabindex="-1">{{ title }}</h1>
@@ -165,15 +156,11 @@ async function exitSelection() {
       <div class="catalog-controls">
         <span class="count">{{ t("catalog.list.count", { count: allItems.length }) }}</span>
         <slot name="controls" />
-        <Button
-          v-if="allItems.length"
+        <SelectionToggle
+          v-if="allItems.length || selecting"
           ref="selectionStart"
+          v-model="selecting"
           :disabled="selectionBusy"
-          :aria-expanded="selecting"
-          :variant="selecting ? 'primary' : 'secondary'"
-          @click="selecting = !selecting"
-          :label="selecting ? t('catalog.selection.cancel') : undefined"
-          :text="selecting ? t('common.action.cancel') : t('catalog.selection.enter')"
         />
         <div class="flex min-w-0 items-center gap-2">
           <slot name="view-options" />
@@ -196,7 +183,7 @@ async function exitSelection() {
       :all-selected="allSelected"
       :action="bulkAction"
       :busy="selectionBusy"
-      @exit="exitSelection"
+      @exit="selectionStart?.exit()"
       @toggle-all="toggleAll"
       @apply="emit('applySelection', selectedItems, $event, deselect)"
     />
