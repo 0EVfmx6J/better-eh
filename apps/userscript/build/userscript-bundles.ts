@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import { createParser } from "@intlify/message-compiler";
 import { rolldown } from "rolldown";
 import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
+import type { LicenseTexts } from "@better-eh/ui";
 import { messages } from "../../../packages/ui/src/locales/index.ts";
 import { userscriptLicenses } from "./userscript-licenses.ts";
 
@@ -66,13 +67,45 @@ function validateMessages() {
   }
 }
 
-function packStyle(code: string, id: string) {
-  if (!normalizePath(id).endsWith("/packages/ui/src/style.css?inline")) {
+function packText(text: string) {
+  return gzipSync(text, { level: 9 }).toString("base64");
+}
+
+function transformResources(code: string, id: string) {
+  const path = normalizePath(id);
+  const locale = path.endsWith("/packages/ui/src/locales/index.ts");
+  if (!locale && !path.endsWith(".css?inline")) {
     return;
   }
-  const packed = gzipSync(inlineStyle(code), { level: 9 }).toString("base64");
   const helper = normalizePath(fileURLToPath(new URL("../src/unpack-text.ts", import.meta.url)));
-  return `import { unpackText } from ${JSON.stringify(helper)}; export default unpackText("${packed}");`;
+  if (locale) {
+    return `import { readResource } from ${JSON.stringify(helper)}; export const messages = readResource(__BETTER_EH_MESSAGES__);`;
+  }
+  return `import { unpackText } from ${JSON.stringify(helper)}; export default unpackText("${packText(inlineStyle(code))}");`;
+}
+
+/**
+ * 依赖许可在链接后才齐全。一次替换两个占位符，避免资源正文里的特殊字符或标记被再次替换。
+ */
+function embedResources(script: string, licenses: LicenseTexts, format: "runtime" | "standalone") {
+  const pending = new Map<string, typeof messages | LicenseTexts>([
+    ["__BETTER_EH_MESSAGES__", messages],
+    ["__BETTER_EH_LICENSES__", licenses],
+  ]);
+  const code = script.replace(/__BETTER_EH_(?:MESSAGES|LICENSES)__/g, (marker) => {
+    const resource = pending.get(marker);
+    if (!resource) {
+      throw new Error("构建资源占位符重复：" + marker);
+    }
+    pending.delete(marker);
+    return format === "runtime"
+      ? JSON.stringify(resource, null, 2)
+      : JSON.stringify(packText(JSON.stringify(resource)));
+  });
+  if (pending.size) {
+    throw new Error("缺少构建资源占位符：" + [...pending.keys()].join(", "));
+  }
+  return code;
 }
 
 async function linkScript(
@@ -114,8 +147,13 @@ async function linkScript(
 async function linkUserscripts(entry: Rolldown.OutputChunk, chunks: Rolldown.OutputChunk[], targets: string[]) {
   const modules = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   const runtime = chunks.find((chunk) => chunk.name === "runtime");
-  if (!runtime || runtime.imports.length || runtime.dynamicImports.length || !runtime.exports.includes("messages")) {
-    throw new Error("运行库必须包含界面词表，并且能在主脚本之前独立加载。");
+  if (
+    !runtime ||
+    runtime.imports.length ||
+    runtime.dynamicImports.length ||
+    !["messages", "styles", "readLicenses"].every((key) => runtime.exports.includes(key))
+  ) {
+    throw new Error("运行库必须包含界面词表、样式和许可，并且能在主脚本之前独立加载。");
   }
   const compressed = await linkScript(entry.fileName, modules, {
     minify: { compress: { target: targets }, mangle: true },
@@ -174,8 +212,9 @@ export function userscriptBundles(metadata: Metadata, attribution: string, targe
     {
       name: "better-eh-userscripts",
       enforce: "post",
+      config: () => ({ define: { "import.meta.env.BETTER_EH_LICENSES": "__BETTER_EH_LICENSES__" } }),
       buildStart: validateMessages,
-      transform: packStyle,
+      transform: transformResources,
       async generateBundle(_options, bundle) {
         const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
         const entry = chunks.find((chunk) => chunk.isEntry);
@@ -183,24 +222,30 @@ export function userscriptBundles(metadata: Metadata, attribution: string, targe
           this.error("没有生成用户脚本入口。");
         }
         const scripts = await linkUserscripts(entry, chunks, targets);
-        const { code, attach, runtime } = licenses.collect(chunks, scripts.main, scripts.dependencies, attribution);
+        const { code, banner, dependencies, texts } = licenses.collect(
+          chunks,
+          scripts.main,
+          scripts.dependencies,
+          attribution,
+        );
         for (const chunk of chunks) {
           if (chunk !== entry) {
             delete bundle[chunk.fileName];
           }
         }
-        const compressed = userscriptHeader(metadata) + "\n\n" + attach(scripts.compressed);
+        const compressed =
+          userscriptHeader(metadata) + "\n\n" + banner + embedResources(scripts.compressed, texts, "standalone");
         if (entry.fileName.endsWith(".min.user.js")) {
           entry.code = compressed;
           return;
         }
-        const asset = runtimeAsset(runtime, metadata);
+        const asset = runtimeAsset(banner + embedResources(dependencies, texts, "runtime"), metadata);
         const header = userscriptHeader({ ...metadata, require: asset.url });
         const guard = `if (typeof BetterEhRuntime === "undefined" || BetterEhRuntime?.id !== "${asset.id}") {
     console.warn("Better EH runtime missing or outdated. Reinstall the script or use better-eh.min.user.js.");
     return;
   }`;
-        entry.code = header + "\n\n" + attach(`(function () {\n"use strict";\n  ${guard}\n${code}\n})();\n`);
+        entry.code = header + "\n\n" + banner + `(function () {\n"use strict";\n  ${guard}\n${code}\n})();\n`;
         this.emitFile({ type: "asset", fileName: asset.fileName, source: asset.source });
         this.emitFile({ type: "asset", fileName: "better-eh.min.user.js", source: compressed });
       },

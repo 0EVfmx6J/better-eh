@@ -30,8 +30,42 @@ function readAsset(name) {
   if (!file.length || file.length > limit) {
     throw new Error(`${name} 为 ${file.length} B，文件应非空且不超过 ${limit} B。`);
   }
+  if (file.includes("__BETTER_EH_LICENSES__") || file.includes("__BETTER_EH_MESSAGES__")) {
+    throw new Error(name + " 尚有未填入的构建资源。");
+  }
   console.log(`${name}：${file.length} / ${limit} B`);
   return file;
+}
+
+function packedTexts(code) {
+  const blocks = code.matchAll(/["'`](H4sI[A-Za-z0-9+/]+={0,2})["'`]/g);
+  return Array.from(blocks, ([, data]) => gunzipSync(Buffer.from(data, "base64")).toString("utf8"));
+}
+
+function checkRuntimeResources(modules, source) {
+  deepStrictEqual(structuredClone(modules.messages), messages, "运行库词表应与四种语言的原始词条一致。");
+  const { app, pull } = modules.styles;
+  if (
+    !app.includes(".settings-page") ||
+    !app.includes(".eh-app") ||
+    !pull.includes(".cord") ||
+    !pull.includes(".handle")
+  ) {
+    throw new Error("运行库缺少增强界面或原站拉环的样式。");
+  }
+  const texts = structuredClone(modules.readLicenses());
+  const { notice, agpl, mitnc, thirdParty } = texts;
+  deepStrictEqual([notice, agpl, mitnc], licenses, "运行库中的许可文本与仓库不一致。");
+  if (
+    !thirdParty.includes("Permission is hereby granted") ||
+    !thirdParty.includes("ISC License") ||
+    source.split("Better EH · Third-party notices").length !== 2
+  ) {
+    throw new Error("运行库应保留唯一一份可读的第三方许可与署名。");
+  }
+  const styles = [app, pull].sort();
+  deepStrictEqual(packedTexts(source).sort(), styles, "运行库只应压缩两份内联样式。");
+  return { styles, licenses: texts };
 }
 
 function checkRuntime() {
@@ -49,11 +83,16 @@ function checkRuntime() {
   if (!source.includes(expression) || source.includes("// ==UserScript==")) {
     throw new Error("运行库应包含授权说明，并作为普通 JavaScript 分发。");
   }
-  const context = {};
+  const context = { atob, TextDecoder };
   new Script(source, { filename: name }).runInNewContext(context, { timeout: 5000 });
   const { id, modules } = context.BetterEhRuntime;
-  deepStrictEqual(structuredClone(modules.messages), messages, "运行库词表应与四种语言的原始词条一致。");
-  return { id, source, require: `// @require ${repository}/releases/download/${tag}/${name}#sha256=${digest}` };
+  const resources = checkRuntimeResources(modules, source);
+  return {
+    id,
+    source,
+    ...resources,
+    require: `// @require ${repository}/releases/download/${tag}/${name}#sha256=${digest}`,
+  };
 }
 
 /**
@@ -78,12 +117,32 @@ function checkStartup(source, expected) {
 function checkRequirements(header, body, standalone, runtime) {
   const requires = header.match(/^\/\/\s*@require\b.*$/gm) ?? [];
   deepStrictEqual(requires, standalone ? [] : [runtime.require], "脚本引用的运行库地址或校验值错误。");
+  if (body.includes("Better EH · Third-party notices") || body.includes(messages.en["settings.general.description"])) {
+    throw new Error("安装脚本不应重复内嵌明文许可或界面词表。");
+  }
   if (standalone) {
     if (body.includes("BetterEhRuntime")) {
       throw new Error("压缩版必须能独立启动。");
     }
+    const packed = packedTexts(body);
+    const data = packed.filter((text) => text.startsWith("{")).map((text) => JSON.parse(text));
+    deepStrictEqual(data.length, 2, "压缩版应只包含一份词表和一份许可数据。");
+    deepStrictEqual(
+      data.find((item) => item.en),
+      messages,
+      "压缩版必须以 gzip + Base64 内嵌完整词表。",
+    );
+    deepStrictEqual(
+      data.find((item) => item.notice),
+      runtime.licenses,
+      "压缩版必须以 gzip + Base64 内嵌相同的许可正文。",
+    );
+    deepStrictEqual(packed.filter((text) => !text.startsWith("{")).sort(), runtime.styles, "两种版本的样式不一致。");
     checkStartup(body, true);
     return;
+  }
+  if (packedTexts(body).length || body.includes(".cord{") || body.includes(".settings-page{")) {
+    throw new Error("可读版主脚本不应重复内嵌运行库资源。");
   }
   if (!/^[\da-f]{16}$/.test(runtime.id) || !body.includes(runtime.id)) {
     throw new Error("可读版与运行库的内容标识不一致。");
@@ -95,7 +154,6 @@ function checkRequirements(header, body, standalone, runtime) {
 }
 
 const runtime = checkRuntime();
-let licenseBlock;
 
 for (const name of ["better-eh.user.js", "better-eh.min.user.js"]) {
   const file = readAsset(name);
@@ -117,31 +175,4 @@ for (const name of ["better-eh.user.js", "better-eh.min.user.js"]) {
   ) {
     throw new Error(name + " 缺少双授权标识或源码入口。");
   }
-  const resources = body.matchAll(/["'`](H4sI[A-Za-z0-9+/]+={0,2})["'`]/g);
-  let data;
-  for (const [, packed] of resources) {
-    const text = gunzipSync(Buffer.from(packed, "base64")).toString("utf8");
-    if (text.startsWith("{") && text.includes(expression)) {
-      data = text;
-      break;
-    }
-  }
-  if (!data) {
-    throw new Error(name + " 缺少离线许可资源。");
-  }
-  const { notice, agpl, mitnc, thirdParty } = JSON.parse(data);
-  if (notice !== licenses[0] || agpl !== licenses[1] || mitnc !== licenses[2]) {
-    throw new Error(name + " 的许可文本与仓库不一致。");
-  }
-  if (
-    !thirdParty.includes("Permission is hereby granted") ||
-    !thirdParty.includes("ISC License") ||
-    !runtime.source.includes(thirdParty.replace(/^/gm, "// "))
-  ) {
-    throw new Error(name + " 缺少第三方许可正文。");
-  }
-  if (licenseBlock !== undefined && licenseBlock !== data) {
-    throw new Error("可读版与压缩版的许可段不一致。");
-  }
-  licenseBlock = data;
 }

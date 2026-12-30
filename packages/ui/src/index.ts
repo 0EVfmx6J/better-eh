@@ -35,6 +35,10 @@ export type { SyncSettingsControls } from "./components/types/sync-settings";
  */
 export { licenseKey } from "./utils/licenseKey";
 /**
+ * 约定用户脚本打包和设置页展示的许可内容。
+ */
+export type { LicenseTexts } from "./utils/types/licenses";
+/**
  * 公开原站页面加载失败时的提示信息。
  */
 export type { FrameNotice } from "./components/types/native-frame";

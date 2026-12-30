@@ -1,10 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { gzipSync } from "node:zlib";
 import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
-
-const licenseMarker = "__BETTER_EH_LICENSES_GZIP__";
 
 interface StyleNotices {
   /**
@@ -59,9 +56,9 @@ function collectPackageFiles(directories: Set<string>): string[] {
 }
 
 /**
- * 许可清单取决于实际打包的模块，等产物生成后再填入压缩文本。
+ * 根据依赖裁剪后的许可清单生成短声明和设置页的完整正文。
  */
-function packLicenses(thirdParty: string) {
+function licenseTexts(thirdParty: string) {
   const read = (file: string) =>
     readFileSync(new URL("../../../" + file, import.meta.url), "utf8")
       .replaceAll("\r\n", "\n")
@@ -78,17 +75,7 @@ function packLicenses(thirdParty: string) {
     mitnc: read("LICENSES/LicenseRef-MITNC-1.0.txt"),
     thirdParty,
   };
-  const packed = gzipSync(JSON.stringify(texts), { level: 9 }).toString("base64");
-  function attach(script: string) {
-    const index = script.indexOf(licenseMarker);
-    if (index === -1 || index !== script.lastIndexOf(licenseMarker)) {
-      throw new Error("用户脚本需要唯一的许可资源占位符。");
-    }
-    return "/*\n" + header + "\n*/\n\n" + script.replace(licenseMarker, packed);
-  }
-  // 运行库单独分发，也要随附第三方许可。使用行注释，保留许可中可能出现的注释结束符。
-  const runtimeHeader = [header, thirdParty].join("\n\n").replace(/^/gm, "// ");
-  return { attach, runtimeHeader };
+  return { banner: "/*\n" + header + "\n*/\n\n", texts };
 }
 
 function extractScriptNotices(code: string, notices: Set<string>): string {
@@ -126,7 +113,6 @@ export function userscriptLicenses() {
     apply: "build",
     config() {
       return {
-        define: { "import.meta.env.BETTER_EH_LICENSES": JSON.stringify(licenseMarker) },
         css: {
           postcss: {
             plugins: [
@@ -182,8 +168,7 @@ export function userscriptLicenses() {
     const code = extractScriptNotices(main, notices);
     const dependencies = extractScriptNotices(runtime, notices);
     const sections = [attribution, ...collectPackageFiles(directories), ...[...notices].sort()];
-    const { attach, runtimeHeader } = packLicenses(sections.join("\n\n"));
-    return { code, attach, runtime: runtimeHeader + "\n\n" + dependencies };
+    return { code, dependencies, ...licenseTexts(sections.join("\n\n")) };
   }
   return { plugin, collect };
 }

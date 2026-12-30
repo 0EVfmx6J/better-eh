@@ -59,10 +59,10 @@ const metadata = {
 const targets = ["safari16", "chrome105", "firefox102"];
 
 /**
- * 中文词表还引用了 core 的站点文案，和其他语言一起放进运行库，避免反向引用主脚本。
+ * 运行库自带词表、两份内联样式、许可和解压方法，不能反向引用主脚本。
  */
 const runtimeModules =
-  /(?:\/node_modules\/|^\0rolldown\/|vite-browser-external|\/packages\/ui\/src\/locales\/|\/packages\/core\/src\/messages\.ts$)/;
+  /(?:\/node_modules\/|^\0rolldown\/|vite-browser-external|\/packages\/ui\/src\/locales\/|\/packages\/core\/src\/messages\.ts$|\/apps\/userscript\/src\/(?:runtime-resources|unpack-text)\.ts$|\.css\?inline$)/;
 
 /**
  * 配置开发预览、引用运行库的可读版以及独立安装的压缩版。

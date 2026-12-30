@@ -9,10 +9,7 @@ import {
   type FrameNotice,
   type SyncSettingsControls,
 } from "@better-eh/ui";
-import { unpackText } from "./unpack-text";
-import styles from "@better-eh/ui/style.css?inline";
-
-const packedLicenses: string | undefined = import.meta.env.BETTER_EH_LICENSES;
+import { readLicenses, styles } from "./runtime-resources";
 
 /**
  * 在页面的 Shadow DOM 中挂载 Better EH，并返回切换视图和卸载用的接口。
@@ -40,7 +37,7 @@ export function mount(
   const frameNotice = shallowRef<FrameNotice>();
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = styles;
+  style.textContent = styles.app;
   const root = document.createElement("div");
   shadow.append(style, root);
   const app = createApp(BetterEhApp, {
@@ -54,8 +51,8 @@ export function mount(
     storage,
     syncSettings,
   });
-  if (packedLicenses) {
-    app.provide(licenseKey, () => JSON.parse(unpackText(packedLicenses)));
+  if (readLicenses) {
+    app.provide(licenseKey, readLicenses);
   }
   const pinia = createPinia();
   app.use(pinia);

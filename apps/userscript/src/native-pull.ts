@@ -1,6 +1,6 @@
 import { h, render } from "vue";
 import { Button, themeStorageKey, t, locale } from "@better-eh/ui";
-import styles from "./native-pull.css?inline";
+import { styles } from "./runtime-resources";
 
 /**
  * 读取系统是否启用了减少动态效果。
@@ -35,7 +35,7 @@ export function createNativePull(id: string, resume: () => Promise<void>) {
   host.id = id;
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = styles;
+  style.textContent = styles.pull;
   shadow.append(style);
   render(
     h(Button, { appearance: "plain", label: t("navigation.native.return"), tooltip: true, onClick: activate }, () => [
