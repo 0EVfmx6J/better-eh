@@ -37,9 +37,3 @@ Better EH 的用户脚本、共享包、同步服务和项目文档采用双授�
 - [MIT + NO CLAUDE 1.0](LICENSES/LicenseRef-MITNC-1.0.txt)（`LicenseRef-MITNC-1.0`）提供宽松授权，第 2 条列出的主体除外。该排除条款仅适用于 MITNC 授权。
 
 脚本头的 `@license` 标注 `AGPL-3.0-only`，脚本头下方列出双授权标识。在「Better EH 设置 → 许可证与声明」中可离线查看两份协议全文和第三方署名。第三方依赖、图标及词库各自遵循原许可。详见[双授权声明](LICENSE)和[第三方词库说明](THIRD_PARTY_NOTICES.md)。
-
-在 [GitHub Releases](https://github.com/0EVfmx6J/better-eh/releases) 中找到与脚本头 `@version` 对应的版本，下载 Source code 即可取得该版源码和构建脚本。使用 Node.js 24 和根目录 `package.json` 指定的 pnpm，在仓库根目录依次运行 `pnpm install --frozen-lockfile` 和 `pnpm run build`，产物位于 `apps/userscript/dist/`。
-
-可读版的 `@require` 固定到发布标签和 `better-eh.runtime.<内容摘要>.js`，并附带完整 SHA-256。运行库包含第三方依赖、界面词表、完整许可正文，以及增强界面和原站拉环的样式。词表和许可在运行库中保留明文，在单文件压缩版中使用 gzip 压缩后以 Base64 内嵌。两种版本均可离线展开许可正文。
-
-开发时使用 `pnpm dev`，或直接安装本地构建的压缩版。未发布的本地构建可能还没有对应的线上运行库。
