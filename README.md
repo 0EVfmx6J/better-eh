@@ -14,7 +14,7 @@
 
 任选一个版本安装即可。
 
-- [压缩版 better-eh.min.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js) 内嵌第三方库和四种界面语言的词表，适合单文件安装。
+- [压缩版 better-eh.min.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js) 内嵌第三方库和全部界面词表，适合单文件安装。
 - [可读版 better-eh.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js) 保留代码排版。安装或升级时，脚本管理器通过 `@require` 从同一版 GitHub Release 下载运行库，无需手动安装第二个文件。
 
 桌面用 Tampermonkey。装好扩展后，打开上面的链接并点安装。若运行库下载失败或版本不匹配，页面会保留原站界面。可以重新安装可读版，或改用压缩版。

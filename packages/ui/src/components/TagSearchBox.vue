@@ -4,7 +4,7 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
 import type { CompleteTags, SearchHistoryEntry, TagCompletion } from "@better-eh/core";
 import { useTagSuggestions } from "../composables/useTagSuggestions";
-import { t, locale } from "../i18n";
+import { isChinese, t } from "../i18n";
 import { useSearchHistoryStore } from "../stores/search-history";
 import { useSearchOptionsStore } from "../stores/search-options";
 import Button from "./base/Button.vue";
@@ -263,7 +263,7 @@ function submit(): void {
             <History v-else :size="16" class="shrink-0 text-muted" aria-hidden="true" />
             <span>{{ option.term }}</span>
           </span>
-          <template v-else-if="locale === 'zh-CN'">
+          <template v-else-if="isChinese">
             <span>{{ option.label }}</span>
             <small>{{ option.key }}</small>
           </template>

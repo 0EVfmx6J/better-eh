@@ -35,8 +35,10 @@ const metadata = {
   name: {
     "": "Better EH",
     "zh-CN": "Better EH 画廊浏览器",
+    "zh-TW": "Better EH 畫廊瀏覽器",
     ja: "Better EH ギャラリービューアー",
     ko: "Better EH 갤러리 뷰어",
+    ru: "Better EH — просмотр галерей",
   },
   namespace: "better-eh",
   version: manifest.version,
@@ -46,8 +48,10 @@ const metadata = {
   description: {
     "": "A gallery browser for E-Hentai, ExHentai and nHentai on desktop and iOS",
     "zh-CN": "适用于桌面 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 画廊浏览器。",
+    "zh-TW": "適用於桌面版 Tampermonkey 和 iOS Userscripts 的 E-Hentai、ExHentai 和 nHentai 畫廊瀏覽器。",
     ja: "デスクトップと iOS で E-Hentai、ExHentai、nHentai のギャラリーを検索・閲覧できます。",
     ko: "데스크톱과 iOS에서 E-Hentai, ExHentai, nHentai 갤러리를 검색하고 읽을 수 있습니다.",
+    ru: "Поиск и просмотр галерей E-Hentai, ExHentai и nHentai в Tampermonkey на компьютере и в Userscripts на iOS.",
   },
   match: [...ehMatchPatterns, ...nhMatchPatterns],
   "run-at": "document-end",

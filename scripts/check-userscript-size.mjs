@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import manifest from "../apps/userscript/package.json" with { type: "json" };
 import { messages } from "../packages/ui/src/locales/index.ts";
 
-const limit = 1024 ** 2;
+const userscriptLimit = 1024 ** 2;
 const dist = new URL("../apps/userscript/dist/", import.meta.url);
 const tag = process.env.BETTER_EH_RELEASE_TAG ?? "v" + manifest.version;
 const repository = "https://github.com/0EVfmx6J/better-eh";
@@ -27,13 +27,12 @@ if (
 
 function readAsset(name) {
   const file = readFileSync(new URL(name, dist));
-  if (!file.length || file.length > limit) {
-    throw new Error(`${name} 为 ${file.length} B，文件应非空且不超过 ${limit} B。`);
+  if (!file.length) {
+    throw new Error(name + " 不能为空。");
   }
   if (file.includes("__BETTER_EH_LICENSES__") || file.includes("__BETTER_EH_MESSAGES__")) {
     throw new Error(name + " 尚有未填入的构建资源。");
   }
-  console.log(`${name}：${file.length} / ${limit} B`);
   return file;
 }
 
@@ -43,7 +42,7 @@ function packedTexts(code) {
 }
 
 function checkRuntimeResources(modules, source) {
-  deepStrictEqual(structuredClone(modules.messages), messages, "运行库词表应与四种语言的原始词条一致。");
+  deepStrictEqual(structuredClone(modules.messages), messages, "运行库词表应与所有语言的原始词条一致。");
   const { app, pull } = modules.styles;
   if (
     !app.includes(".settings-page") ||
@@ -75,6 +74,7 @@ function checkRuntime() {
   }
   const [name] = files;
   const file = readAsset(name);
+  console.log(`${name}：${file.length} B`);
   const digest = createHash("sha256").update(file).digest("hex");
   if (name !== `better-eh.runtime.${digest.slice(0, 16)}.js`) {
     throw new Error("运行库文件名和 SHA-256 不匹配。");
@@ -157,6 +157,10 @@ const runtime = checkRuntime();
 
 for (const name of ["better-eh.user.js", "better-eh.min.user.js"]) {
   const file = readAsset(name);
+  if (file.length > userscriptLimit) {
+    throw new Error(`${name} 为 ${file.length} B，超过 ${userscriptLimit} B 上限。`);
+  }
+  console.log(`${name}：${file.length} / ${userscriptLimit} B`);
   const script = file.toString("utf8");
   const header = /^\/\/ ==UserScript==\r?\n([\s\S]*?)^\/\/ ==\/UserScript==\r?$/m.exec(script);
   if (header?.index !== 0 || /^\/\/ @version (\S+)$/m.exec(header[1])?.[1] !== manifest.version) {

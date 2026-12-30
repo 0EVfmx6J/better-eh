@@ -7,10 +7,14 @@ import { messages } from "./locales";
 /**
  * 语言选择器始终用各语言自己的名称显示选项。
  */
-export const languages = { "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" } as const satisfies Record<
-  keyof typeof messages,
-  string
->;
+export const languages = {
+  "zh-CN": "简体中文",
+  "zh-TW": "繁體中文",
+  en: "English",
+  ja: "日本語",
+  ko: "한국어",
+  ru: "Русский",
+} as const satisfies Record<keyof typeof messages, string>;
 
 type Language = keyof typeof languages;
 type MessageKey = keyof typeof messages.en;
@@ -27,7 +31,7 @@ export const language = computed({
 });
 
 /**
- * 按偏好顺序匹配浏览器语言，中文地区变体共用简体中文。
+ * 按浏览器偏好顺序匹配。中文优先遵循指定的字形，未指定时按地区选择繁简。
  */
 export const locale = computed<Language>(() => {
   if (language.value !== "auto") {
@@ -35,16 +39,26 @@ export const locale = computed<Language>(() => {
   }
   const preferred = browserLanguages.value;
   for (const requested of preferred?.length ? preferred : [globalThis.navigator?.language ?? "en"]) {
-    const code = requested.toLowerCase().split(/[-_]/)[0];
+    const [code, variant] = requested.toLowerCase().split(/[-_]/);
     if (code === "zh") {
-      return "zh-CN";
+      return variant === "hant" || variant === "tw" || variant === "hk" || variant === "mo" ? "zh-TW" : "zh-CN";
     }
-    if (code === "ja" || code === "ko" || code === "en") {
+    if (code === "ja" || code === "ko" || code === "en" || code === "ru") {
       return code;
     }
   }
   return "en";
 });
+
+/**
+ * 简繁中文共用站点提供的中文标签词库。
+ */
+export const isChinese = computed(() => locale.value.startsWith("zh-"));
+
+/**
+ * 俄语词表的三种整数词形按 1、2、5 的顺序排列，11–14、21 等由浏览器按语言规则判断。
+ */
+const russianPlurals = new Intl.PluralRules("ru");
 
 function createTranslations() {
   return createI18n({
@@ -53,6 +67,12 @@ function createTranslations() {
     flatJson: true,
     locale: locale.value,
     fallbackLocale: "en",
+    pluralRules: {
+      ru(count) {
+        const form = russianPlurals.select(count);
+        return form === "one" ? 0 : form === "few" ? 1 : 2;
+      },
+    },
     messages,
   });
 }
@@ -105,6 +125,9 @@ export function t(key: MessageKey, values?: Record<string, unknown>): string {
   const count = values?.count;
   if (typeof count === "number") {
     return composer.t(key, { ...values, count: numberFormat.value.format(count) }, count);
+  }
+  if (typeof values?.n === "number") {
+    return composer.t(key, { ...values, n: numberFormat.value.format(values.n) });
   }
   return values ? composer.t(key, values) : composer.t(key);
 }

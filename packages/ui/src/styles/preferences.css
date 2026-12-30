@@ -114,7 +114,7 @@
   margin: 16px 0 12px;
 }
 .preferences .keycap {
-  @apply w-[102px] cursor-pointer text-center font-semibold;
+  @apply w-[102px] shrink-0 cursor-pointer text-center font-semibold;
 }
 .shortcut-help {
   margin-block: 4px 10px;
