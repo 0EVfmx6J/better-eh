@@ -37,6 +37,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm run ci
+        env:
+          BETTER_EH_RELEASE_TAG: ${{ github.ref_name }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -44,6 +46,7 @@ jobs:
           path: |
             apps/userscript/dist/better-eh.user.js
             apps/userscript/dist/better-eh.min.user.js
+            apps/userscript/dist/better-eh.runtime.*.js
           if-no-files-found: error
 
   publish:
@@ -56,6 +59,30 @@ jobs:
         with:
           name: better-eh-userscript
           path: release-assets
+
+      # 先校验用户脚本管理器实际下载的内容，再让两个分发站点看到可读版。
+      - name: Publish and verify the versioned runtime
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(release-assets/better-eh.runtime.*.js)
+          [[ ${#files[@]} -eq 1 ]]
+          file="${files[0]}"
+          name="${file##*/}"
+          digest="$(sha256sum "$file" | cut -d ' ' -f 1)"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$name"
+          grep -Fxq "// @require $url#sha256=$digest" release-assets/better-eh.user.js
+          # 重跑任务时复用已上传的同名文件，不撤下已有脚本依赖的运行库。
+          assets="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! grep -Fxq "$name" <<< "$assets"; then
+            gh release upload --repo "$GITHUB_REPOSITORY" -- "$GITHUB_REF_NAME" "$file"
+          fi
+          curl --fail --silent --show-error --location --proto '=https' --retry 4 --retry-all-errors \
+            --max-time 60 --output "$RUNNER_TEMP/$name" "$url"
+          cmp "$file" "$RUNNER_TEMP/$name"
 
       # OpenUserJS 由 0EVfmx6J/better-eh-openuserjs 的 sync-openuserjs.yml 定时拉取最新正式版。
       - name: Upload release assets

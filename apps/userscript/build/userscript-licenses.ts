@@ -79,13 +79,16 @@ function packLicenses(thirdParty: string) {
     thirdParty,
   };
   const packed = gzipSync(JSON.stringify(texts), { level: 9 }).toString("base64");
-  return (script: string) => {
+  function attach(script: string) {
     const index = script.indexOf(licenseMarker);
     if (index === -1 || index !== script.lastIndexOf(licenseMarker)) {
       throw new Error("用户脚本需要唯一的许可资源占位符。");
     }
     return "/*\n" + header + "\n*/\n\n" + script.replace(licenseMarker, packed);
-  };
+  }
+  // 运行库单独分发，也要随附第三方许可。使用行注释，保留许可中可能出现的注释结束符。
+  const runtimeHeader = [header, thirdParty].join("\n\n").replace(/^/gm, "// ");
+  return { attach, runtimeHeader };
 }
 
 function extractScriptNotices(code: string, notices: Set<string>): string {
@@ -114,7 +117,7 @@ function extractScriptNotices(code: string, notices: Set<string>): string {
 /**
  * 收集打入用户脚本的 JS 和 CSS 依赖的许可文件、附带通知与源码横幅。
  *
- * @return 样式编译钩子和生成单文件授权说明的方法。
+ * @return 样式编译钩子和生成安装脚本及运行库授权说明的方法。
  */
 export function userscriptLicenses() {
   const styles = new Map<string, StyleNotices>();
@@ -160,7 +163,7 @@ export function userscriptLicenses() {
       };
     },
   };
-  function collect(chunks: Rolldown.OutputChunk[], script: string, attribution: string) {
+  function collect(chunks: Rolldown.OutputChunk[], main: string, runtime: string, attribution: string) {
     const directories = new Set<string>();
     const notices = new Set<string>();
     for (const chunk of chunks) {
@@ -176,9 +179,11 @@ export function userscriptLicenses() {
         }
       }
     }
-    const code = extractScriptNotices(script, notices);
+    const code = extractScriptNotices(main, notices);
+    const dependencies = extractScriptNotices(runtime, notices);
     const sections = [attribution, ...collectPackageFiles(directories), ...[...notices].sort()];
-    return { code, attach: packLicenses(sections.join("\n\n")) };
+    const { attach, runtimeHeader } = packLicenses(sections.join("\n\n"));
+    return { code, attach, runtime: runtimeHeader + "\n\n" + dependencies };
   }
   return { plugin, collect };
 }

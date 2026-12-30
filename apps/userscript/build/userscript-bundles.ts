@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { baseCompile } from "@intlify/message-compiler";
+import { createParser } from "@intlify/message-compiler";
 import { rolldown } from "rolldown";
 import { normalizePath, parseSync, type Plugin, type Rolldown } from "vite";
 import { messages } from "../../../packages/ui/src/locales/index.ts";
@@ -43,45 +44,42 @@ function inlineStyle(code: string) {
 }
 
 /**
- * 所有语言按同一键表预编译，运行时只保留 Vue I18n 的消息解释器。
+ * 只校验词条和插值语法。两个版本都直接使用 Vue I18n 的原始字符串词表。
  */
-function compileMessages() {
+function validateMessages() {
   const keys = Object.keys(messages.en) as (keyof typeof messages.en)[];
-  const locales = Object.entries(messages).map(([language, dictionary]) => {
+  for (const [language, dictionary] of Object.entries(messages)) {
     if (Object.keys(dictionary).length !== keys.length) {
       throw new Error(language + " 的词条数与英语词表不一致。");
     }
-    const values = keys.map((key) => {
+    for (const key of keys) {
       const text = dictionary[key];
       if (typeof text !== "string") {
         throw new Error(language + " 缺少词条 " + key);
       }
-      return baseCompile(text, { jit: true, minify: true, location: false }).ast;
-    });
-    return [language, values];
-  });
-  return JSON.stringify([keys, locales]);
+      createParser({
+        onError(error) {
+          throw new Error(language + " 的词条 " + key + " 无效：" + error.message);
+        },
+      }).parse(text);
+    }
+  }
 }
 
-function packResource(code: string, id: string) {
-  const resource = normalizePath(id);
-  const locale = resource.endsWith("/packages/ui/src/locales/index.ts");
-  if (!locale && !resource.endsWith("/packages/ui/src/style.css?inline")) {
+function packStyle(code: string, id: string) {
+  if (!normalizePath(id).endsWith("/packages/ui/src/style.css?inline")) {
     return;
   }
-  const text = locale ? compileMessages() : inlineStyle(code);
-  const packed = gzipSync(text, { level: 9 }).toString("base64");
+  const packed = gzipSync(inlineStyle(code), { level: 9 }).toString("base64");
   const helper = normalizePath(fileURLToPath(new URL("../src/unpack-text.ts", import.meta.url)));
-  const unpack = locale ? "unpackMessages" : "unpackText";
-  const declaration = locale ? "export const messages =" : "export default";
-  return `import { ${unpack} } from ${JSON.stringify(helper)}; ${declaration} ${unpack}("${packed}");`;
+  return `import { unpackText } from ${JSON.stringify(helper)}; export default unpackText("${packed}");`;
 }
 
 async function linkScript(
   entry: string,
   modules: Map<string, Rolldown.OutputChunk>,
   outputOptions: Rolldown.OutputOptions,
-  externalVendor?: Rolldown.OutputChunk,
+  externalRuntime?: Rolldown.OutputChunk,
 ) {
   const linked = await rolldown({
     input: entry,
@@ -94,12 +92,11 @@ async function linkScript(
           return importer ? posix.join(posix.dirname(importer), source) : source;
         },
         load(id) {
-          if (id === externalVendor?.fileName) {
+          if (id === externalRuntime?.fileName) {
             // 共享依赖只解构一次，避免每个 Vue 模板调用都生成相同的命名空间访问。
-            const bindings = externalVendor.exports.map((name) => "_" + name);
-            const fields = externalVendor.exports.map((name, index) => name + ": " + bindings[index]);
-            const exports = externalVendor.exports.map((name, index) => bindings[index] + " as " + name);
-            return `const { ${fields.join(", ")} } = BetterEhVendor; export { ${exports.join(", ")} };`;
+            const fields = externalRuntime.exports.map((name) => name + ": _" + name);
+            const exports = externalRuntime.exports.map((name) => "_" + name + " as " + name);
+            return `const { ${fields.join(", ")} } = BetterEhRuntime.modules; export { ${exports.join(", ")} };`;
           }
           return modules.get(id)?.code ?? this.error(`用户脚本引用了未打包的模块：${id}`);
         },
@@ -116,11 +113,16 @@ async function linkScript(
 
 async function linkUserscripts(entry: Rolldown.OutputChunk, chunks: Rolldown.OutputChunk[], targets: string[]) {
   const modules = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
-  const vendor = chunks.find((chunk) => chunk.name === "vendor");
-  const minify = { compress: { target: targets }, mangle: true };
-  const compressed = await linkScript(entry.fileName, modules, { minify, comments: false });
-  // 可读版分段生成以保留第三方代码的压缩排版。依赖对象只在同一安装文件内部可见。
-  // 可读版也消除冗余表达式，保留函数名、变量名、独立语句和缩进。
+  const runtime = chunks.find((chunk) => chunk.name === "runtime");
+  if (!runtime || runtime.imports.length || runtime.dynamicImports.length || !runtime.exports.includes("messages")) {
+    throw new Error("运行库必须包含界面词表，并且能在主脚本之前独立加载。");
+  }
+  const compressed = await linkScript(entry.fileName, modules, {
+    minify: { compress: { target: targets }, mangle: true },
+    comments: false,
+  });
+  const comments = { legal: true, annotation: false, jsdoc: false };
+  // 可读版和运行库均保留变量名与排版。主脚本只从运行库中解构实际用到的导出。
   const main = await linkScript(
     entry.fileName,
     modules,
@@ -130,37 +132,50 @@ async function linkUserscripts(entry: Rolldown.OutputChunk, chunks: Rolldown.Out
         mangle: false,
         codegen: { removeWhitespace: false },
       },
-      comments: { legal: true, annotation: false, jsdoc: false },
+      comments,
     },
-    vendor,
+    runtime,
   );
-  if (!vendor) {
-    return { readable: main, compressed };
+  const dependencies = await linkScript(runtime.fileName, modules, { name: "modules", comments });
+  return { main, dependencies, compressed };
+}
+
+function sha256(text: string) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+function runtimeAsset(runtime: string, metadata: Metadata) {
+  const version = String(metadata.version);
+  const tag = process.env.BETTER_EH_RELEASE_TAG ?? "v" + version;
+  if (tag !== version && tag !== "v" + version) {
+    throw new Error("发布标签与运行库版本不匹配。");
   }
-  const dependencies = await linkScript(vendor.fileName, modules, {
-    name: "BetterEhVendor",
-    minify,
-    comments: { legal: true, annotation: false, jsdoc: false },
-  });
-  return { readable: `(function () {\n"use strict";\n${dependencies}\n${main}\n})();\n`, compressed };
+  // 内容标识用于检测管理器里的旧缓存，完整文件摘要交由支持 SRI 的管理器核验。
+  const id = sha256(runtime).slice(0, 16);
+  const source = `var BetterEhRuntime = (function () {\n"use strict";\n${runtime}\nreturn { id: "${id}", modules };\n})();\n`;
+  const digest = sha256(source);
+  const fileName = `better-eh.runtime.${digest.slice(0, 16)}.js`;
+  const url = `${metadata.homepageURL}/releases/download/${tag}/${fileName}#sha256=${digest}`;
+  return { id, source, fileName, url };
 }
 
 /**
- * 给最终脚本添加安装头和授权说明，可读版先压缩第三方模块再合入同一作用域。
+ * 生成可读版、同版本运行库以及独立安装的压缩版。
  *
  * @param metadata 安装权限、站点匹配规则及脚本信息。
  * @param attribution 随代码分发的授权说明。
  * @param targets 压缩依赖时须兼容的浏览器版本。
- * @return 收集样式许可并生成独立用户脚本的构建插件。
+ * @return 收集样式许可并生成用户脚本和运行库的构建插件。
  */
-export function singleFileUserscript(metadata: Metadata, attribution: string, targets: string[]): Plugin[] {
+export function userscriptBundles(metadata: Metadata, attribution: string, targets: string[]): Plugin[] {
   const licenses = userscriptLicenses();
   return [
     licenses.plugin,
     {
-      name: "better-eh-single-file",
+      name: "better-eh-userscripts",
       enforce: "post",
-      transform: packResource,
+      buildStart: validateMessages,
+      transform: packStyle,
       async generateBundle(_options, bundle) {
         const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
         const entry = chunks.find((chunk) => chunk.isEntry);
@@ -168,24 +183,26 @@ export function singleFileUserscript(metadata: Metadata, attribution: string, ta
           this.error("没有生成用户脚本入口。");
         }
         const scripts = await linkUserscripts(entry, chunks, targets);
-        const { code: readable, attach } = licenses.collect(chunks, scripts.readable, attribution);
+        const { code, attach, runtime } = licenses.collect(chunks, scripts.main, scripts.dependencies, attribution);
         for (const chunk of chunks) {
           if (chunk !== entry) {
             delete bundle[chunk.fileName];
           }
         }
-        const header = userscriptHeader(metadata) + "\n\n";
-        const compressed = header + attach(scripts.compressed);
+        const compressed = userscriptHeader(metadata) + "\n\n" + attach(scripts.compressed);
         if (entry.fileName.endsWith(".min.user.js")) {
           entry.code = compressed;
-        } else {
-          entry.code = header + attach(readable);
-          this.emitFile({
-            type: "asset",
-            fileName: entry.fileName.replace(/\.user\.js$/, ".min.user.js"),
-            source: compressed,
-          });
+          return;
         }
+        const asset = runtimeAsset(runtime, metadata);
+        const header = userscriptHeader({ ...metadata, require: asset.url });
+        const guard = `if (typeof BetterEhRuntime === "undefined" || BetterEhRuntime?.id !== "${asset.id}") {
+    console.warn("Better EH runtime missing or outdated. Reinstall the script or use better-eh.min.user.js.");
+    return;
+  }`;
+        entry.code = header + "\n\n" + attach(`(function () {\n"use strict";\n  ${guard}\n${code}\n})();\n`);
+        this.emitFile({ type: "asset", fileName: asset.fileName, source: asset.source });
+        this.emitFile({ type: "asset", fileName: "better-eh.min.user.js", source: compressed });
       },
     },
   ];

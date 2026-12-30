@@ -12,13 +12,14 @@
 
 ## 安装和使用
 
-两个版本都内嵌运行依赖，任选一个文件即可安装。可读版保留项目代码的函数名和排版，第三方库已压缩。
+任选一个版本安装即可。
 
-- [压缩版 better-eh.min.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js)
-- [可读版 better-eh.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js)
+- [压缩版 better-eh.min.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js) 内嵌第三方库和四种界面语言的词表，适合单文件安装。
+- [可读版 better-eh.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js) 保留代码排版。安装或升级时，脚本管理器通过 `@require` 从同一版 GitHub Release 下载运行库，无需手动安装第二个文件。
 
-- 桌面用 Tampermonkey。装好扩展后，打开上面的链接并点安装。
-- iPhone 或 iPad 用 Userscripts。在 Safari 启用扩展并允许它访问站点，再把下载的脚本放进 Userscripts 的脚本目录。
+桌面用 Tampermonkey。装好扩展后，打开上面的链接并点安装。若运行库下载失败或版本不匹配，页面会保留原站界面。可以重新安装可读版，或改用压缩版。
+
+iPhone 或 iPad 用 Userscripts，建议选压缩版。在 Safari 启用扩展并允许它访问站点，再把下载的脚本放进 Userscripts 的脚本目录。
 
 装好后刷新站点页面即可。手机上阅读时，轻点画面中间可以显示或收起菜单和进度条，拖动进度条可以跳页。
 
@@ -38,3 +39,5 @@ Better EH 的用户脚本、共享包、同步服务和项目文档采用双授�
 脚本头的 `@license` 标注 `AGPL-3.0-only`，脚本头下方列出双授权标识。在「Better EH 设置 → 许可证与声明」中可离线查看两份协议全文和第三方署名。第三方依赖、图标及词库各自遵循原许可。详见[双授权声明](LICENSE)和[第三方词库说明](THIRD_PARTY_NOTICES.md)。
 
 在 [GitHub Releases](https://github.com/0EVfmx6J/better-eh/releases) 中找到与脚本头 `@version` 对应的版本，下载 Source code 即可取得该版源码和构建脚本。使用 Node.js 24 和根目录 `package.json` 指定的 pnpm，在仓库根目录依次运行 `pnpm install --frozen-lockfile` 和 `pnpm run build`，产物位于 `apps/userscript/dist/`。
+
+可读版的 `@require` 固定到发布标签和 `better-eh.runtime.<内容摘要>.js`，并附带完整 SHA-256。运行库包含第三方依赖和原始界面词表。开发时使用 `pnpm dev`，或直接安装本地构建的压缩版。未发布的本地构建可能还没有对应的线上运行库。

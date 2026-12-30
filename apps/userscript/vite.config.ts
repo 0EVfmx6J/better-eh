@@ -6,7 +6,7 @@ import monkey, { type MonkeyUserScript } from "vite-plugin-monkey";
 import vueRouter from "vue-router/vite";
 import { ehMatchPatterns, ehTagCountHosts } from "@better-eh/site-eh/metadata";
 import { nhMatchPatterns } from "@better-eh/site-nh/metadata";
-import { singleFileUserscript } from "./build/single-file-userscript.ts";
+import { userscriptBundles } from "./build/userscript-bundles.ts";
 import manifest from "./package.json" with { type: "json" };
 import { originImageHosts } from "./src/load-origin-image.ts";
 
@@ -59,7 +59,13 @@ const metadata = {
 const targets = ["safari16", "chrome105", "firefox102"];
 
 /**
- * 配置开发预览及两种独立安装的用户脚本产物。
+ * 中文词表还引用了 core 的站点文案，和其他语言一起放进运行库，避免反向引用主脚本。
+ */
+const runtimeModules =
+  /(?:\/node_modules\/|^\0rolldown\/|vite-browser-external|\/packages\/ui\/src\/locales\/|\/packages\/core\/src\/messages\.ts$)/;
+
+/**
+ * 配置开发预览、引用运行库的可读版以及独立安装的压缩版。
  */
 export default defineConfig(({ command, mode }) => {
   const minified = mode === "userscript-min";
@@ -78,12 +84,12 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       command === "serve"
         ? monkey({ entry, userscript: metadata, styleImport: false })
-        : singleFileUserscript(metadata, attribution, targets),
+        : userscriptBundles(metadata, attribution, targets),
     ],
     define: {
       "process.env.NODE_ENV": JSON.stringify("production"),
       __VUE_OPTIONS_API__: false,
-      __INTLIFY_DROP_MESSAGE_COMPILER__: command === "build",
+      __INTLIFY_DROP_MESSAGE_COMPILER__: false,
       __VUE_I18N_FULL_INSTALL__: false,
       __VUE_I18N_LEGACY_API__: false,
       __INTLIFY_PROD_DEVTOOLS__: false,
@@ -97,9 +103,8 @@ export default defineConfig(({ command, mode }) => {
         experimental: { attachDebugInfo: "none" },
         output: {
           comments: { legal: true, annotation: true, jsdoc: false },
-          codeSplitting: {
-            groups: [{ name: "vendor", test: /(?:\/node_modules\/|^\0rolldown\/|vite-browser-external)/ }],
-          },
+          minifyInternalExports: false,
+          codeSplitting: { groups: [{ name: "runtime", test: runtimeModules }] },
         },
       },
       emptyOutDir: !minified,
