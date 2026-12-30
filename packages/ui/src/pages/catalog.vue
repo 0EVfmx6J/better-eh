@@ -5,6 +5,7 @@ import { computed, shallowRef, watch } from "vue";
 import type { CatalogPage } from "@better-eh/core";
 import Button from "../components/base/Button.vue";
 import BookmarkButton from "../components/BookmarkButton.vue";
+import CatalogJumpButton from "../components/CatalogJumpButton.vue";
 import GalleryList from "../components/GalleryList.vue";
 import { usePageContent } from "../composables/usePageContent";
 import { t, siteText } from "../i18n";
@@ -106,6 +107,20 @@ function toggleFilters(event: MouseEvent): void {
         {{ t("search.scope.ignoreFilters") }}
         <span class="filter-switch-track" aria-hidden="true"></span>
       </Button>
+    </template>
+    <template #controls>
+      <nav v-if="page.searchSort?.length" class="catalog-sort" :aria-label="t('catalog.sort.label')">
+        <Button
+          v-for="option in page.searchSort"
+          :key="option.order"
+          appearance="plain"
+          :href="option.href"
+          :aria-current="option.selected ? 'page' : undefined"
+          :text="t(`catalog.sort.${option.order}`)"
+          @click="openLink($event, option.href)"
+        />
+      </nav>
+      <CatalogJumpButton v-if="page.jump" :key="currentUrl" :jump="page.jump" :navigation="context.navigation" />
     </template>
     <template #filters>
       <nav v-if="page.categories.length" class="filters flex" :aria-label="t('catalog.list.categories')">

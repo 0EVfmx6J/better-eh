@@ -431,8 +431,8 @@
   @apply border-muted;
 }
 .pagination {
-  @apply grid;
-  grid-template-columns: 1fr 1fr;
+  @apply grid items-center;
+  grid-template-columns: 1fr auto 1fr;
   @apply mt-[22px] pt-[14px];
   border-top: 1px solid var(--line);
   @apply gap-[8px];
@@ -440,8 +440,11 @@
 .pagination a {
   @apply justify-self-start;
 }
-.pagination .next {
+.pagination .catalog-jump {
   grid-column: 2;
+}
+.pagination .next {
+  grid-column: 3;
   @apply justify-self-end;
 }
 .empty,

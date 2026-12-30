@@ -1,3 +1,114 @@
+.catalog-title:has(.catalog-sort) {
+  container: search-results / inline-size;
+}
+.catalog-controls:has(> .catalog-sort) {
+  @apply w-full pb-2;
+  border-bottom: 1px solid var(--line);
+}
+.catalog-sort {
+  @apply order-first me-auto flex items-stretch gap-7 self-stretch;
+}
+.catalog-sort a {
+  @apply relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm text-[15px] font-medium whitespace-nowrap text-muted hover:text-ink;
+}
+.catalog-sort a[aria-current] {
+  @apply font-bold text-ink;
+}
+.catalog-sort a[aria-current]::after {
+  content: "";
+  @apply absolute -bottom-[9px] h-[3px] w-7 rounded-full bg-ink;
+}
+@container search-results (width < 840px) {
+  .catalog-controls:has(> .catalog-sort) {
+    @apply pb-0;
+  }
+  .catalog-controls:has(> .catalog-sort) > .count {
+    @apply me-auto;
+  }
+  .catalog-sort {
+    @apply order-last w-full justify-between gap-0;
+  }
+  .catalog-sort a {
+    @apply text-[14px];
+  }
+  .catalog-sort a[aria-current]::after {
+    bottom: -1px;
+  }
+}
+@container search-results (width < 332px) {
+  .catalog-controls:has(> .catalog-sort) {
+    @apply gap-x-1;
+  }
+  .catalog-sort a {
+    @apply text-[13px];
+  }
+}
+
+.catalog-jump {
+  @apply tabular-nums;
+}
+@media (max-width: 520px) {
+  .catalog-controls:has(> .catalog-jump) {
+    @apply w-full;
+  }
+  .catalog-controls:has(> .catalog-jump) > .count {
+    @apply me-auto;
+  }
+  .catalog-controls:has(> .catalog-jump) > div:has(.filter-switch) {
+    @apply grow justify-between;
+  }
+  .pagination:has(> .catalog-jump) a {
+    @apply size-[44px] gap-0 p-0 text-[0px];
+  }
+}
+@container search-results (width < 390px) {
+  .catalog-controls:has(> .catalog-jump) > .count {
+    @apply sr-only;
+  }
+  .catalog-controls:has(> .catalog-jump) > .action-button {
+    @apply px-2;
+  }
+  .catalog-controls > .catalog-jump {
+    @apply me-auto;
+  }
+}
+.time-jump {
+  @apply grid gap-3 px-5 pt-3 pb-5;
+}
+.time-jump h2 + button {
+  @apply -me-2;
+}
+.time-jump h2:focus {
+  outline: none;
+}
+.time-jump .form-field {
+  padding-inline-end: 46px;
+}
+.time-jump .form-field[aria-invalid="true"] {
+  border-color: var(--danger-subtle-text);
+  outline-color: var(--danger-subtle-text);
+}
+.time-jump label {
+  @apply absolute end-0 top-0 text-muted;
+}
+.time-jump input[type="date"] {
+  @apply absolute inset-0 h-full w-full cursor-pointer opacity-0;
+}
+.time-jump input::-webkit-calendar-picker-indicator {
+  @apply absolute inset-0 h-full w-full cursor-pointer opacity-0;
+}
+.time-jump label:focus-within {
+  outline: 2px solid var(--ink);
+}
+.time-jump .pill[aria-pressed] {
+  @apply px-1 font-medium;
+}
+.time-jump .pill[aria-pressed="true"] {
+  background: var(--settings-tint);
+  border-color: var(--settings-accent);
+  color: var(--settings-accent);
+}
+
 .search-panel-desktop .search-form {
   --shell-width: 1060px;
 }

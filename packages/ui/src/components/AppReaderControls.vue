@@ -15,7 +15,7 @@ import {
   RotateCw,
 } from "@lucide/vue";
 import { useMediaQuery, useEventListener } from "@vueuse/core";
-import { computed, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import type { useNavigation } from "../composables/useNavigation";
 import type { useReader } from "../composables/useReader";
 import { t } from "../i18n";
@@ -23,8 +23,7 @@ import { useMessageStore } from "../stores/message";
 import { shortcutKey, usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
-import DialogActions from "./base/DialogActions.vue";
-import NumberField from "./base/NumberField.vue";
+import PageJumpDialog from "./base/PageJumpDialog.vue";
 import ReaderMode from "./ReaderMode.vue";
 import ReaderProgress from "./ReaderProgress.vue";
 import ReaderRail from "./ReaderRail.vue";
@@ -119,21 +118,8 @@ const actions = computed(() => {
   return buttons;
 });
 const hasMoreActions = computed(() => compact.value || spread.value || Boolean(current.value?.originalHref));
-const number = shallowRef("1");
-const jumpInput = useTemplateRef("jumpInput");
 function openJump() {
-  if (!props.readerTotal) {
-    return;
-  }
-  number.value = String(readerIndex.value);
-  jump.value = true;
-}
-function submitJump() {
-  const index = Number(number.value);
-  if (index >= 1 && index <= props.readerTotal && Number.isInteger(index)) {
-    jump.value = false;
-    seek(index);
-  }
+  jump.value = Boolean(props.readerTotal);
 }
 async function toggleScreen() {
   try {
@@ -356,19 +342,5 @@ useEventListener(window, "keydown", (event) => {
       />
     </div>
   </Dialog>
-  <Dialog
-    v-if="jump"
-    class="confirmation-dialog"
-    :aria-label="t('reader.navigation.jump')"
-    @dismiss="jump = false"
-    @opened="jumpInput?.select()"
-  >
-    <form class="rail-jump grid gap-[18px] p-[20px] text-[16px]" @submit.prevent="submitJump">
-      <label class="grid gap-[10px] font-semibold"
-        >{{ t("reader.progress.range", { total: readerTotal })
-        }}<NumberField autofocus class="font-normal" ref="jumpInput" v-model="number" required :max="readerTotal"
-      /></label>
-      <DialogActions submit :confirm="t('common.action.go')" @cancel="jump = false" />
-    </form>
-  </Dialog>
+  <PageJumpDialog v-if="jump" :page="readerIndex" :total="readerTotal" @dismiss="jump = false" @jump="seek" />
 </template>

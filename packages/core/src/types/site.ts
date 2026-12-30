@@ -1,4 +1,4 @@
-import type { CatalogPage } from "./catalog";
+import type { CatalogJump, CatalogPage } from "./catalog";
 import type { GalleryComments, GalleryPage, GalleryTag } from "./gallery";
 import type { ReaderPage } from "./reader";
 import type { CompleteTags, TagDirectory } from "./tag-completion";
@@ -190,6 +190,23 @@ export interface SiteAdapter {
    * @return 可以打开的搜索结果页地址。
    */
   search: (url: URL, query: string, filters?: SearchFilters) => string;
+  /**
+   * 按原站的页码规则生成搜索结果地址。
+   *
+   * @param href 当前的搜索地址，含排序条件。
+   * @param page 已校验的目标页码。
+   * @return 对应页的站内地址。
+   */
+  catalogPageUrl?: (href: string, page: number) => string;
+  /**
+   * 根据原站的时间定位规则校验跳转输入。
+   *
+   * @param jump 当前批次的跳转范围和起点。
+   * @param value 用户输入的日期或时间间隔。
+   * @param direction 相对游标的翻页方向。
+   * @return 跳转地址，输入或方向无效时返回空值。
+   */
+  catalogTimeUrl?: (jump: CatalogJump, value: string, direction: keyof PageLinks) => string | undefined;
   /**
    * 站点支持的高级筛选，显式参数优先。
    *

@@ -10,7 +10,31 @@ import { siteLabels } from "@better-eh/core/messages";
 import { positiveInteger } from "./dom";
 import { favoritesPath, galleryPath, galleryUrl, tagPath } from "./urls";
 
-const searchPath = /^\/search(?:\/popular(?:-(?:today|week|month))?)?\/?$/;
+const searchPath = /^\/search(?:\/(popular(?:-(?:today|week|month))?))?\/?$/;
+const searchOrders = [
+  ["recent", "date"],
+  ["today", "popular-today"],
+  ["week", "popular-week"],
+  ["allTime", "popular"],
+] as const;
+
+function searchSort(doc: SiteDocument, base: URL): CatalogPage["searchSort"] {
+  const path = searchPath.exec(base.pathname);
+  if (!path) {
+    return;
+  }
+  // 旧链接把排序写在路径里，切换时使用原站当前的 sort 参数并回到第一页。
+  const active = localLink(doc.querySelector(".sort-type a.current"), base);
+  const current = active?.searchParams.get("sort") ?? base.searchParams.get("sort") ?? path[1] ?? "date";
+  const target = new URL(base);
+  target.pathname = "/search";
+  target.searchParams.delete("page");
+  target.hash = "";
+  return searchOrders.map(([order, sort]) => {
+    target.searchParams.set("sort", sort);
+    return { order, href: target.href, selected: current === sort };
+  });
+}
 
 function catalogTitle(doc: SiteDocument, url: URL): string | undefined {
   const path = url.pathname.replace(/\/$/, "");
@@ -71,14 +95,43 @@ function parseCard(card: Element, base: URL): GallerySummary | undefined {
   };
 }
 
-function paginationLink(doc: SiteDocument, base: URL, selector: string): string | undefined {
-  const target = localLink(doc.querySelector(selector), base);
-  if (
-    target &&
-    target.pathname.replace(/\/$/, "") === base.pathname.replace(/\/$/, "") &&
-    target.search !== base.search
-  ) {
-    return target.href;
+function paginationLink(anchor: Element | null, base: URL): URL | undefined {
+  const target = localLink(anchor, base);
+  if (!target || target.pathname.replace(/\/$/, "") !== base.pathname.replace(/\/$/, "")) {
+    return;
+  }
+  if (searchPath.test(base.pathname)) {
+    // 仅带页码的相对链接也应延续当前搜索词和排序。
+    for (const key of ["q", "sort"]) {
+      const value = base.searchParams.get(key);
+      if (value && !target.searchParams.has(key)) {
+        target.searchParams.set(key, value);
+      }
+    }
+  }
+  if (target.search !== base.search) {
+    return target;
+  }
+}
+
+function searchJump(doc: SiteDocument, base: URL): CatalogPage["jump"] {
+  if (!searchPath.test(base.pathname)) {
+    return;
+  }
+  const page =
+    positiveInteger(text(doc.querySelector(".pagination .page.current"))) ||
+    positiveInteger(base.searchParams.get("page")) ||
+    1;
+  // 末页不再提供 last，桌面和移动端的两套分页栏也可能同时存在。
+  let total = page;
+  for (const anchor of doc.querySelectorAll(".pagination a.last, .pagination a.page")) {
+    const link = paginationLink(anchor, base);
+    if (link) {
+      total = Math.max(total, positiveInteger(link.searchParams.get("page")) || positiveInteger(text(anchor)));
+    }
+  }
+  if (total > 1) {
+    return { kind: "page", page, total };
   }
 }
 
@@ -130,7 +183,9 @@ export function parseCatalog(doc: SiteDocument, base: URL): CatalogPage | undefi
     itemsTitle: home ? siteLabels["site.catalog.latest"] : undefined,
     items: [...entries.values()],
     categories: [],
-    previous: paginationLink(doc, base, ".pagination a.previous, .pagination a[rel~='prev']"),
-    next: paginationLink(doc, base, ".pagination a.next, .pagination a[rel~='next']"),
+    jump: entries.size ? searchJump(doc, base) : undefined,
+    searchSort: searchSort(doc, base),
+    previous: paginationLink(doc.querySelector(".pagination a.previous, .pagination a[rel~='prev']"), base)?.href,
+    next: paginationLink(doc.querySelector(".pagination a.next, .pagination a[rel~='next']"), base)?.href,
   };
 }

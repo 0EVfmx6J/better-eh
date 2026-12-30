@@ -49,6 +49,16 @@ export function useNavigation(
   const siteActions = useSitePageActions(adapter, route, loader, loader.cache, pageHistory);
   return {
     bookCache: loader.bookCache,
+    catalogTimeUrl: adapter.catalogTimeUrl,
+    jumpCatalogPage(page: number) {
+      // 连续加载不改地址栏，从页尾选回起始页时直接回到顶部。
+      const current = route.page.value;
+      if (current.kind === "catalog" && current.jump?.kind === "page" && current.jump.page === page) {
+        viewport.value?.scrollTo(0, 0);
+      } else {
+        void router.navigate(adapter.catalogPageUrl?.(route.currentUrl.value, page));
+      }
+    },
     ...route,
     ...pagination,
     ...pager,

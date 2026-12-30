@@ -105,6 +105,7 @@ export function createNavigationPager(
       route.page.value = {
         ...current,
         items: appendUnique(current.items, entry.page.items, (item) => item.href),
+        tailJump: entry.page.jump ?? null,
         next: entry.page.next === targetUrl ? undefined : entry.page.next,
       };
       return;

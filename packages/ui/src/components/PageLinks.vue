@@ -32,6 +32,7 @@ const emit = defineEmits<{
       @click="emit('navigate', $event, previous)"
       :text="t('common.page.previous')"
     />
+    <slot />
     <Button appearance="compact" v-if="next" class="next" :href="next" @click="emit('navigate', $event, next)">
       {{ t("common.page.next") }} <ArrowRight :size="16" aria-hidden="true" />
     </Button>

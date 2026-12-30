@@ -41,7 +41,7 @@ export { createTagDirectoryLoader, processTagRows } from "./tag-directory";
 /**
  * 公开列表页及其分类筛选项。
  */
-export type { CatalogPage, Category } from "./types/catalog";
+export type { CatalogJump, CatalogPage, Category } from "./types/catalog";
 /**
  * 公开画廊列表、详情、评论、收藏和缩略图所用的类型。
  */

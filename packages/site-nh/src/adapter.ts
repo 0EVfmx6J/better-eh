@@ -22,6 +22,12 @@ export const nhAdapter: SiteAdapter = {
   search(url, query) {
     return query ? searchUrl(url, query) : nhAdapter.home(url);
   },
+  catalogPageUrl(href, page) {
+    const target = new URL(href);
+    target.searchParams.set("page", String(page));
+    target.hash = "";
+    return target.href;
+  },
   completeTags,
   parseCommentsResponse,
   galleryCommentsUrl,

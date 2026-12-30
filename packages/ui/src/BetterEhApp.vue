@@ -9,6 +9,7 @@ import AppPageContent from "./components/AppPageContent.vue";
 import AppReaderControls from "./components/AppReaderControls.vue";
 import BackToTopButton from "./components/BackToTopButton.vue";
 import Message from "./components/base/Message.vue";
+import CatalogJumpButton from "./components/CatalogJumpButton.vue";
 import InfiniteScroll from "./components/InfiniteScroll.vue";
 import LoadingSpinner from "./components/LoadingSpinner.vue";
 import NativeFrameNotice from "./components/NativeFrameNotice.vue";
@@ -126,6 +127,13 @@ const motion = usePreferredReducedMotion();
 const reducedMotion = computed(() => motion.value === "reduce");
 const compactSearch = computed(() => !desktopNavigation.value);
 const busy = computed(() => Boolean(pending.value || loadingMore.value || loadingPrevious.value));
+const footerJump = computed(() => {
+  const current = page.value;
+  if (current.kind === "catalog") {
+    return current.tailJump === undefined ? current.jump : current.tailJump;
+  }
+  return undefined;
+});
 
 const galleryLibrary = useGalleryLibrary({
   adapter: props.adapter,
@@ -280,11 +288,18 @@ function activate(event: MouseEvent, url: string | undefined) {
     </template>
     <template #after-content>
       <PageLinks
-        v-if="(page.kind === 'catalog' || page.kind === 'gallery') && (page.previous || page.next)"
+        v-if="(page.kind === 'catalog' || page.kind === 'gallery') && (page.previous || page.next || footerJump)"
         :previous="page.previous"
         :next="page.next"
         @navigate="activate"
-      />
+      >
+        <CatalogJumpButton
+          v-if="footerJump"
+          :key="navigation.currentUrl.value"
+          :jump="footerJump"
+          :navigation="navigation"
+        />
+      </PageLinks>
     </template>
     <template #after="{ pullOffset }">
       <AppReaderControls

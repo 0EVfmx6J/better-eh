@@ -1,5 +1,5 @@
 import type { SiteAdapter } from "@better-eh/core";
-import { parseCatalog } from "./catalog";
+import { catalogTimeUrl, parseCatalog } from "./catalog";
 import { parseGallery } from "./gallery";
 import { ehNavigation, ehPageCacheGroup, isNativePage } from "./navigation";
 import { parseReader } from "./reader";
@@ -41,6 +41,7 @@ export const ehAdapter: SiteAdapter = {
   loadTagDirectory,
   starterTags,
   search: searchUrl,
+  catalogTimeUrl,
   searchFilters,
   optionalTags: true,
   uploaderSearch(url, uploader) {
