@@ -91,16 +91,41 @@
 .gallery-selection-bar .selection-apply:focus-visible {
   outline-color: currentColor;
 }
+.library-selection {
+  width: min(510px, calc(100% - 2 * var(--bar-gap)));
+}
+.library-selection .selection-summary {
+  flex: 1 0 78px;
+}
+.library-selection .selection-apply {
+  padding-block: 4px;
+  white-space: normal;
+  line-height: 1.15;
+}
 @media (min-width: 650px) {
   .tag-selection:has(.selection-apply + .selection-apply) {
     width: min(494px, calc(100% - 2 * var(--bar-gap)));
   }
 }
-.tag-selection .selection-apply {
+.tag-selection .selection-apply,
+.selection-apply + .selection-apply {
   min-width: 88px;
 }
-.tag-selection .selection-apply + .selection-apply {
+.selection-apply + .selection-apply {
   margin-inline-start: 8px;
+}
+@media (max-width: 520px) {
+  .library-selection .selection-all {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+  .library-selection .selection-apply + .selection-apply {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .library-selection .selection-apply + .selection-apply span {
+    display: none;
+  }
 }
 @media (max-width: 480px) {
   .tag-selection .selection-apply.pill {
@@ -200,8 +225,23 @@
   .gallery-selection-bar .selection-apply {
     min-width: 76px;
   }
-  .gallery-selection-bar:not(.tag-selection) .selection-apply svg {
+  .gallery-selection-bar:not(.tag-selection, .library-selection) .selection-apply svg {
     display: none;
+  }
+  .library-selection .selection-apply.pill {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .library-selection .selection-apply span {
+    display: none;
+  }
+  .library-selection .selection-summary {
+    flex-basis: 70px;
+    font-size: 12px;
+  }
+  .library-selection .selection-all {
+    min-width: 64px;
+    font-size: 12px;
   }
 }
 @container selection (width < 150px) {

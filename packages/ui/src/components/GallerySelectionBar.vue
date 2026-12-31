@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookmarkPlus, ListChecks, Trash2 } from "@lucide/vue";
+import { BookOpen, BookmarkPlus, ListChecks, Trash2 } from "@lucide/vue";
 import { computed } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
 import { t } from "../i18n";
@@ -25,9 +25,13 @@ const props = defineProps<{
    */
   allSelected: boolean;
   /**
-   * 目录加入稍后阅读，阅读库则删除所选记录。
+   * 选中画廊后可加入稍后阅读或按列表顺序连读。
    */
-  action: "save" | "delete";
+  action?: "save" | "read";
+  /**
+   * 允许删除所选记录，整本缓存仅提供此操作。
+   */
+  removable?: boolean;
   /**
    * 批量操作提交期间锁定操作条。
    */
@@ -43,9 +47,13 @@ const emit = defineEmits<{
    */
   toggleAll: [];
   /**
-   * 保留原始按钮事件用于书签动画和确认框焦点恢复。
+   * 保留原始按钮事件用于书签动画。
    */
   apply: [event: MouseEvent];
+  /**
+   * 请求删除并保留确认框的焦点来源。
+   */
+  remove: [event: MouseEvent];
 }>();
 const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) => (cover ? [{ href, cover }] : [])));
 </script>
@@ -53,6 +61,7 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
 <template>
   <FloatingSelectionBar
     :open="open"
+    :class="{ 'library-selection': action && removable }"
     :busy="busy"
     :selection="{ summary: t('catalog.selection.selected', { count: items.length }), allSelected, empty }"
     role="group"
@@ -66,16 +75,31 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
       <GalleryCover v-for="item in covers" :key="item.href" :image="item.cover" lazy />
     </template>
     <Button
+      v-if="action"
       class="selection-apply"
-      :variant="action === 'delete' ? 'danger-subtle' : 'primary'"
-      :icon="action === 'delete' ? Trash2 : BookmarkPlus"
+      variant="primary"
+      :icon="action === 'read' ? BookOpen : BookmarkPlus"
       :icon-size="17"
-      :text="action === 'delete' ? t('common.action.delete') : t('library.section.later')"
-      :label="action === 'delete' ? t('catalog.selection.delete') : t('catalog.selection.saveLater')"
-      :aria-haspopup="action === 'delete' ? 'dialog' : undefined"
+      :label="action === 'read' ? t('library.list.readSelected') : t('catalog.selection.saveLater')"
       tooltip
       :disabled="busy || !items.length"
       @click="emit('apply', $event)"
-    />
+    >
+      <span>{{ action === "read" ? t("library.list.readSelected") : t("library.section.later") }}</span>
+    </Button>
+    <Button
+      v-if="removable"
+      class="selection-apply"
+      variant="danger-subtle"
+      :icon="Trash2"
+      :icon-size="17"
+      :label="t('catalog.selection.delete')"
+      aria-haspopup="dialog"
+      tooltip
+      :disabled="busy || !items.length"
+      @click="emit('remove', $event)"
+    >
+      <span>{{ t("common.action.delete") }}</span>
+    </Button>
   </FloatingSelectionBar>
 </template>

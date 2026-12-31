@@ -26,6 +26,7 @@ const {
   cardActionSheet,
   openCardActionSheet,
   requestRemoval,
+  saveSelectedForLater,
   readAll,
 } = context.library;
 const readingLibrary = useReadingLibraryStore();
@@ -37,6 +38,7 @@ const {
   savingLibrary: saving,
 } = storeToRefs(readingLibrary);
 const loading = computed(() => readingLibrary.sectionBusy(props.section));
+const applySelection = computed(() => (props.section === "history" ? saveSelectedForLater : readAll));
 const error = computed(() => sectionErrors.value[props.section] ?? sectionErrors.value.progress);
 const rows = computed(() => {
   if (props.section === "history") {
@@ -91,10 +93,12 @@ function removeSelected(items: readonly ReadingGallery[], event: MouseEvent): vo
     :title="t(librarySections[section])"
     :items="visibleRows"
     :list-key="section"
-    bulk-action="delete"
-    :selection-busy="loading || saving"
+    :bulk-action="section === 'history' ? 'save' : 'read'"
+    removable
+    :selection-busy="loading || readingLibrary.bookmarksBusy || Boolean(pending)"
     @navigate="openLink"
-    @apply-selection="removeSelected"
+    @apply-selection="applySelection"
+    @remove-selection="removeSelected"
   >
     <template #controls>
       <Select v-if="rows.length" v-model="status" :disabled="selecting" :aria-label="t('library.filter.label')">

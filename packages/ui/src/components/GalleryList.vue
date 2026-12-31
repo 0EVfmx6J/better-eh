@@ -60,9 +60,13 @@ const props = defineProps<{
    */
   openActionHref?: string;
   /**
-   * 批量加入稍后阅读或移出当前分组。
+   * 批量加入稍后阅读或连读所选画廊。
    */
-  bulkAction: "save" | "delete";
+  bulkAction: "save" | "read";
+  /**
+   * 阅读库同时支持从当前分组移除所选记录。
+   */
+  removable?: boolean;
   /**
    * 批量写入时禁止重复提交。
    */
@@ -87,6 +91,10 @@ const emit = defineEmits<{
    * 提交所选画廊并允许上层解除已处理项的选中状态。
    */
   applySelection: [items: Item[], event: MouseEvent, deselect: (hrefs: readonly string[]) => void];
+  /**
+   * 请求批量移除选中的画廊。
+   */
+  removeSelection: [items: Item[], event: MouseEvent];
 }>();
 defineSlots<{
   /**
@@ -182,10 +190,12 @@ const groups = computed(() => {
       :empty="!allItems.length"
       :all-selected="allSelected"
       :action="bulkAction"
+      :removable="removable"
       :busy="selectionBusy"
       @exit="selectionStart?.exit()"
       @toggle-all="toggleAll"
       @apply="emit('applySelection', selectedItems, $event, deselect)"
+      @remove="emit('removeSelection', selectedItems, $event)"
     />
 
     <template v-for="group in groups" :key="group.id">
