@@ -7,6 +7,7 @@ import BookCacheButton from "./BookCacheButton.vue";
 import DeviceSourceIcon from "./DeviceSourceIcon.vue";
 import GalleryCover from "./GalleryCover.vue";
 import GalleryMoreButton from "./GalleryMoreButton.vue";
+import ReadLaterCover from "./ReadLaterCover.vue";
 import type { GalleryCardItem } from "./types/gallery-card";
 
 const props = defineProps<{
@@ -89,6 +90,7 @@ const pageCount = computed(() => {
     <a class="card-link" :href="selecting ? undefined : item.href" @click="!selecting && emit('navigate', $event)">
       <div class="poster">
         <GalleryCover v-if="item.cover" :image="item.cover" lazy />
+        <ReadLaterCover v-else-if="item.recoverCover" :href="item.href" />
         <Image v-else :size="24" class="muted" aria-hidden="true" />
         <DeviceSourceIcon v-if="item.sourceDevice" class="card-device-source" :device="item.sourceDevice" />
         <span v-if="pageCount" class="page-count">{{ pageCount }}</span>

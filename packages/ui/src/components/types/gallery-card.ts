@@ -12,6 +12,10 @@ export type GalleryCardItem = ReadingGallery &
      */
     recordedAt?: number;
     /**
+     * 旧版稍后阅读记录缺少封面时，仅在卡片可见后读取详情。
+     */
+    recoverCover?: boolean;
+    /**
      * 可继续阅读的页码。
      */
     progressIndex?: number;

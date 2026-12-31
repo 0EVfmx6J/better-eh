@@ -106,7 +106,7 @@ const {
 const { theme, desktopNavigation } = storeToRefs(usePreferencesStore());
 useBookCacheStore().initialize(props.adapter, navigation.bookCache);
 const readingLibrary = useReadingLibraryStore();
-readingLibrary.initialize(props.storage.readingLibrary);
+readingLibrary.initialize(props.storage.readingLibrary, navigation.loadGalleryCover);
 const { bookmarksBusy } = storeToRefs(readingLibrary);
 const { readLibrary } = readingLibrary;
 useSearchHistoryStore().initialize(props.storage.searchHistory);

@@ -8,8 +8,10 @@ import type {
   ReadingLibraryWriteResult,
 } from "@better-eh/core";
 import { t } from "../i18n";
+import { useBookCacheStore } from "./book-cache";
 
 const sections: readonly ReadingLibrarySection[] = ["history", "progress", "later"];
+type CoverLoader = (href: string, signal: AbortSignal) => Promise<string | undefined>;
 
 /**
  * 为界面提供阅读库和独立的本地、远端读写状态。
@@ -17,6 +19,7 @@ const sections: readonly ReadingLibrarySection[] = ["history", "progress", "late
  * @return 当前 Pinia 实例中的阅读库状态和操作。
  */
 export const useReadingLibraryStore = defineStore("reading-library", () => {
+  const books = useBookCacheStore();
   const library = shallowRef<ReadingLibrary>({ history: [], later: [] });
   const loadingLibrary = shallowRef(false);
   const savingLibrary = shallowRef(false);
@@ -44,6 +47,7 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     return errors;
   });
   let repository: ReadingLibraryRepository | undefined;
+  let loadGalleryCover: CoverLoader | undefined;
   let unsubscribe: (() => void) | undefined;
   let queue = Promise.resolve();
 
@@ -51,11 +55,12 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     return loadingLibrary.value || (refreshing.value && remoteSections.value.includes(section));
   }
 
-  function initialize(source: ReadingLibraryRepository): void {
+  function initialize(source: ReadingLibraryRepository, loadCover: CoverLoader): void {
     if (repository) {
       return;
     }
     repository = source;
+    loadGalleryCover = loadCover;
     remoteSections.value = source.remoteSections;
     unsubscribe = source.subscribe(() => {
       void publish(source);
@@ -99,6 +104,23 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     }
   }
 
+  function knownCover(href: string) {
+    return historyByGalleryHref.value.get(href)?.gallery.cover ?? books.lookup(href)?.gallery.cover;
+  }
+
+  async function resolveCover(href: string, signal?: AbortSignal) {
+    const existing = knownCover(href);
+    if (existing || !loadGalleryCover) {
+      return existing;
+    }
+    // 直达阅读页时可能没有详情记录。限流或超时也要保存书签。
+    try {
+      return await loadGalleryCover(href, signal ?? AbortSignal.timeout(4000));
+    } catch {
+      return undefined;
+    }
+  }
+
   async function changeLibrary(change: ReadingLibraryChange): Promise<ReadingLibraryWriteResult | undefined> {
     const source = repository;
     const explicit = change.type !== "visit";
@@ -109,7 +131,13 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
       savingLibrary.value = true;
     }
     try {
-      const result = await source.apply(change, Date.now());
+      const time = Date.now();
+      if (change.type === "save-for-later" && !change.gallery.cover) {
+        const { gallery } = change;
+        const cover = await resolveCover(gallery.href);
+        change = { ...change, gallery: { ...gallery, cover } };
+      }
+      const result = await source.apply(change, time);
       if (result.refreshFailed !== undefined) {
         remoteUnavailable.value = result.refreshFailed;
       }
@@ -128,6 +156,7 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     unsubscribe?.();
     unsubscribe = undefined;
     repository = undefined;
+    loadGalleryCover = undefined;
   });
 
   return {
@@ -138,6 +167,8 @@ export const useReadingLibraryStore = defineStore("reading-library", () => {
     sectionErrors,
     bookmarksBusy,
     historyByGalleryHref,
+    knownCover,
+    resolveCover,
     progressByGalleryHref,
     savedGalleryUrls,
     initialize,

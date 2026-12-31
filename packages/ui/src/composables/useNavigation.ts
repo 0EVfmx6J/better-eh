@@ -49,6 +49,17 @@ export function useNavigation(
   const siteActions = useSitePageActions(adapter, route, loader, loader.cache, pageHistory);
   return {
     bookCache: loader.bookCache,
+    async loadGalleryCover(href: string, signal: AbortSignal) {
+      const group = adapter.pageCacheGroup(new URL(href));
+      if (group.kind !== "gallery") {
+        return;
+      }
+      const { page } = await loader.load(href, signal, false, 3);
+      // 跳转到其他画廊时不能把它的封面写到原记录上。
+      if (page.kind === "gallery" && adapter.pageCacheGroup(new URL(page.href)).key === group.key) {
+        return page.cover;
+      }
+    },
     catalogTimeUrl: adapter.catalogTimeUrl,
     jumpCatalogPage(page: number) {
       // 连续加载不改地址栏，从页尾选回起始页时直接回到顶部。

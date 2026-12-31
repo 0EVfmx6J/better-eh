@@ -49,8 +49,11 @@ const rows = computed(() => {
   }
   return library.value.later.map((entry) => {
     const history = historyByGalleryHref.value.get(entry.gallery.href);
+    const cover = entry.gallery.cover ?? readingLibrary.knownCover(entry.gallery.href);
     return {
       ...entry.gallery,
+      cover,
+      recoverCover: !cover,
       pages: history?.gallery.pages || entry.gallery.pages,
       recordedAt: entry.savedAt,
       progressIndex: progressByGalleryHref.value[entry.gallery.href]?.index,
