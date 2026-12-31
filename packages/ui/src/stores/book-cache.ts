@@ -255,7 +255,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     const href = key(gallery.href);
     const task = tasks.get(href);
     if (!repository || removing.value === href || selection?.length === 0) {
-      return;
+      return false;
     }
     if (isBookBusy(task)) {
       if (selection && task?.selection) {
@@ -263,12 +263,36 @@ export const useBookCacheStore = defineStore("book-cache", () => {
         const pages = new Set([...task.selection, ...selection]);
         tasks.set(href, { ...task, selection: [...pages] });
       }
-      return;
+      return false;
     }
     const item = { href, title: gallery.title, pages: gallery.pages, cover: gallery.cover };
     tasks.set(href, { gallery: item, progress: task?.progress, server: task?.server, status: "queued", selection });
     queue.set(href, item);
     void drain();
+    return true;
+  }
+
+  function bookTargets(galleries: readonly ReadingGallery[]) {
+    const unique = new Map<string, ReadingGallery>();
+    for (const gallery of galleries) {
+      const href = key(gallery.href);
+      const task = tasks.get(href);
+      const complete = task?.progress?.complete && (!serverScope.value || task.server?.phase === "verified");
+      if (!complete && !isBookBusy(task) && href !== removing.value && !unique.has(href)) {
+        unique.set(href, gallery);
+      }
+    }
+    return [...unique.values()];
+  }
+
+  function saveBooks(galleries: readonly ReadingGallery[]) {
+    let count = 0;
+    for (const gallery of bookTargets(galleries)) {
+      if (enqueue(gallery)) {
+        count++;
+      }
+    }
+    return count;
   }
 
   function savePages(gallery: ReadingGallery, indexes: readonly number[]) {
@@ -321,6 +345,8 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     pageIndex,
     onPageSaved,
     readerFailed,
+    bookTargets,
+    saveBooks,
     savePages,
     toggle,
     remove,

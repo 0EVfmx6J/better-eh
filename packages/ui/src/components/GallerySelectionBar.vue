@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { BookOpen, BookmarkPlus, ListChecks, Trash2 } from "@lucide/vue";
-import { computed } from "vue";
+import { BookOpen, BookmarkPlus, Download, ListChecks, Trash2 } from "@lucide/vue";
+import { computed, shallowRef, watch } from "vue";
 import type { ReadingGallery } from "@better-eh/core";
 import { t } from "../i18n";
+import { useBookCacheStore } from "../stores/book-cache";
+import { useMessageStore } from "../stores/message";
 import Button from "./base/Button.vue";
+import ConfirmationDialog from "./ConfirmationDialog.vue";
 import FloatingSelectionBar from "./FloatingSelectionBar.vue";
 import GalleryCover from "./GalleryCover.vue";
 
@@ -56,12 +59,42 @@ const emit = defineEmits<{
   remove: [event: MouseEvent];
 }>();
 const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) => (cover ? [{ href, cover }] : [])));
+const cache = useBookCacheStore();
+const messages = useMessageStore();
+const cacheable = computed(() => props.action && cache.available);
+const requested = shallowRef<readonly ReadingGallery[]>();
+watch(
+  () => props.open,
+  () => {
+    requested.value = undefined;
+  },
+);
+
+function requestCache() {
+  const targets = cache.bookTargets(props.items);
+  if (!targets.length) {
+    messages.success(t("cache.batch.alreadyCached"));
+    return;
+  }
+  messages.clear();
+  requested.value = targets;
+}
+
+function confirmCache() {
+  if (!requested.value || props.busy) {
+    return;
+  }
+  const count = cache.saveBooks(requested.value);
+  requested.value = undefined;
+  emit("exit");
+  messages.success(count ? t("cache.batch.queued", { count }) : t("cache.batch.alreadyCached"));
+}
 </script>
 
 <template>
   <FloatingSelectionBar
     :open="open"
-    :class="{ 'library-selection': action && removable }"
+    :class="{ 'library-selection': action && (removable || cacheable), 'with-cache': cacheable && removable }"
     :busy="busy"
     :selection="{ summary: t('catalog.selection.selected', { count: items.length }), allSelected, empty }"
     role="group"
@@ -88,6 +121,19 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
       <span>{{ action === "read" ? t("library.list.readSelected") : t("library.section.later") }}</span>
     </Button>
     <Button
+      v-if="cacheable"
+      class="selection-apply selection-cache"
+      :icon="Download"
+      :icon-size="17"
+      :label="t('cache.batch.title')"
+      aria-haspopup="dialog"
+      tooltip
+      :disabled="busy || !items.length"
+      @click="requestCache"
+    >
+      <span>{{ t("cache.library.title") }}</span>
+    </Button>
+    <Button
       v-if="removable"
       class="selection-apply"
       variant="danger-subtle"
@@ -102,4 +148,15 @@ const covers = computed(() => props.items.slice(0, 2).flatMap(({ href, cover }) 
       <span>{{ t("common.action.delete") }}</span>
     </Button>
   </FloatingSelectionBar>
+  <ConfirmationDialog
+    v-if="open && requested"
+    :title="t('cache.batch.title')"
+    :message="t('cache.batch.message', { count: requested.length })"
+    :confirm-label="t('cache.batch.confirm')"
+    :danger="false"
+    :busy="busy"
+    @keydown.esc.stop
+    @cancel="requested = undefined"
+    @confirm="confirmCache"
+  />
 </template>
