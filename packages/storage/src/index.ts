@@ -95,7 +95,10 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
   const reading = images && books && loaders && createReadingCache(books, loaders, images.rules, sync);
   const storage: Storage = {
     searchHistory: createSearchHistory(browser, features.searchHistory ? client : undefined),
-    syncTagPicks: features.tagPicks && client ? createTagSync(client, browser) : undefined,
+    syncTagPicks:
+      features.tagPicks && client && connection
+        ? createTagSync(client, browser, connection.endpoint, connection.pairingCode)
+        : undefined,
     savedSearches: createSavedSearches(browser, features.savedSearches ? client : undefined, connection),
     readingLibrary: createReadingLibrary(browser, scope, client),
     loadGalleryImage: reading?.loadGalleryImage,

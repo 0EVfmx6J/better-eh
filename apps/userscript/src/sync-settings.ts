@@ -1,6 +1,7 @@
 import type { SyncFeatures } from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
 import { createStorage } from "@better-eh/storage";
+import { createServerBackup } from "@better-eh/storage/backup";
 import { t, type SyncSettingsControls } from "@better-eh/ui";
 import { loadOriginImage } from "./load-origin-image";
 import type { SyncSettings } from "./types/sync-settings";
@@ -102,6 +103,7 @@ export async function initializeSyncSettings(site: string, cacheRules: CacheRule
     server: typeof settings?.server === "string" ? settings.server : "",
     enabled,
     features,
+    backup: endpoint && settings?.pairingCode ? createServerBackup(endpoint, settings.pairingCode) : undefined,
     async check(address, code) {
       await verify(resolveConnection(address, code));
     },

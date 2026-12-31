@@ -9,6 +9,10 @@ export class CacheIndex {
 
   constructor(private readonly db: SyncDatabase) {}
 
+  reset() {
+    this.galleries.clear();
+  }
+
   track(key: string) {
     const gallery = /^([^/]+\/gallery\/\d+)\//.exec(key)?.[1];
     if (gallery) {

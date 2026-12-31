@@ -154,3 +154,97 @@
     width: min(240px, calc(100% - 88px));
   }
 }
+
+.sync-backup {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  padding: var(--settings-padding);
+  display: grid;
+  gap: 14px;
+}
+.backup-heading,
+.backup-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.backup-heading {
+  justify-content: space-between;
+}
+.backup-heading > div:first-child {
+  flex: 1 1 330px;
+}
+.sync-backup p,
+.backup-options span > span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.backup-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.backup-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 10px;
+}
+.backup-options label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.backup-options label:has(:checked) {
+  border-color: var(--settings-accent);
+  background: var(--settings-tint);
+}
+.backup-options input,
+.backup-panel progress {
+  accent-color: var(--settings-accent);
+}
+.backup-panel progress {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: var(--line);
+}
+.backup-panel progress::-webkit-progress-bar {
+  background: transparent;
+}
+.backup-panel progress::-webkit-progress-value {
+  background: var(--settings-accent);
+  border-radius: inherit;
+}
+.backup-panel progress::-moz-progress-bar {
+  background: var(--settings-accent);
+}
+.backup-panel progress:indeterminate {
+  background:
+    linear-gradient(var(--settings-accent), var(--settings-accent)) no-repeat center / 28% 100%,
+    var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backup-panel progress:indeterminate {
+    animation: backup-progress 1.3s ease-in-out infinite alternate;
+  }
+}
+@keyframes backup-progress {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}

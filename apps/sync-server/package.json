@@ -25,11 +25,15 @@
     "fastify": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
+    "yauzl": "catalog:",
+    "yazl": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/better-sqlite3": "catalog:",
     "@types/node": "catalog:",
+    "@types/yauzl": "catalog:",
+    "@types/yazl": "catalog:",
     "typescript": "catalog:"
   }
 }

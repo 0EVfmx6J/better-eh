@@ -33,7 +33,7 @@ function openDatabase(path: string) {
     client.pragma("journal_mode = WAL");
     const ddl = readFileSync(schema, "utf8");
     db.transaction(() => client.exec(ddl), { behavior: "immediate" });
-    return { db, close: () => client.close() };
+    return { db, client, close: () => client.close() };
   } catch (error) {
     client.close();
     throw error;
@@ -44,11 +44,13 @@ function openDatabase(path: string) {
 // 持有应用共享的 Drizzle 连接，并在 HTTP 服务关闭后释放底层数据库。
 export class DatabaseConnection implements OnApplicationShutdown {
   readonly db: SyncDatabase;
+  readonly client: Database.Database;
   private readonly close: () => void;
 
   constructor(@Inject(databasePathToken) path: string) {
     const database = openDatabase(path);
     this.db = database.db;
+    this.client = database.client;
     this.close = database.close;
   }
 

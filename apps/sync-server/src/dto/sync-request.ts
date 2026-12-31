@@ -52,6 +52,51 @@ const picks = z
   .max(256)
   .refine((items) => new Set(items.map((item) => JSON.stringify([item.prefix, item.key]))).size === items.length);
 
+// 校验导入的同步记录，包括历史删除标记。
+export const backupRecordSchema = z
+  .object({
+    site: z.enum(siteHosts),
+    key: z.string().max(2048),
+    revision: z.int().positive(),
+    progressAt: timestamp.nullable(),
+    deletedRevision: revision,
+  })
+  .and(
+    z.discriminatedUnion("collection", [
+      z.object({
+        collection: z.literal("search"),
+        entry: z.object({ searchedAt: timestamp, sourceDevice }).nullable(),
+      }),
+      z.object({ collection: z.literal("history"), entry: historyEntry.nullable() }),
+      z.object({ collection: z.literal("progress"), entry: z.object({ progress, progressAt: timestamp }).nullable() }),
+      z.object({ collection: z.literal("later"), entry: laterEntry.nullable() }),
+      z.object({ collection: z.literal("saved-searches"), entry: z.object({ groups: savedSearches }) }),
+      z.object({ collection: z.literal("tag-picks"), entry: z.object({ picks, clearedAt: timestamp }) }),
+    ]),
+  )
+  .refine(({ collection, entry, site, key, deletedRevision, revision }) => {
+    if (deletedRevision > revision) {
+      return false;
+    }
+    if (collection === "search") {
+      return entry ? term.safeParse(key).success : key.length <= 1024;
+    }
+    if (collection === "saved-searches") {
+      return key === "groups";
+    }
+    if (collection === "tag-picks") {
+      return key === "picks";
+    }
+    const links = [key];
+    if (entry && "gallery" in entry && entry.gallery.href !== key) {
+      return false;
+    }
+    if (entry && "progress" in entry && entry.progress) {
+      links.push(entry.progress.href);
+    }
+    return links.every((link) => webUrl.safeParse(link).success && URL.parse(link)?.origin === "https://" + site);
+  });
+
 const changes = z.discriminatedUnion("type", [
   put.extend({ type: z.literal("put-search"), term, searchedAt: timestamp, sourceDevice }),
   change.extend({ type: z.literal("clear-search") }),

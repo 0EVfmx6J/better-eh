@@ -6,36 +6,15 @@ import type { z } from "zod";
 import type { BookScope } from "@better-eh/core";
 import { cachedImageExtension, cachedImageType, maxCachedImageBytes } from "@better-eh/core/image-cache";
 import { decodeCachedPage, encodeCacheFiles, maxCachedPageBytes } from "@better-eh/core/page-cache";
+import { recoverTransfers } from "../backup/swap.ts";
 import { DatabaseConnection } from "../config/database.ts";
 import { imageCacheConfigToken, type resolveImageCacheConfig } from "../config/image-cache.ts";
 import type { bookCheckSchema } from "../dto/cache-request.ts";
 import { CacheIndex } from "../repository/cache-index.ts";
 import { cacheRules } from "../sites.ts";
+import type { CacheEntry, CacheSnapshot } from "../types/backup.ts";
 import { bookInventory } from "./book-inventory.ts";
 import { cacheFileKey, imageCachePath, pageCachePath } from "./cache-path.ts";
-
-interface CacheEntry {
-  /**
-   * 缓存根目录内的相对文件名。
-   */
-  name: string;
-  /**
-   * 已保存的图片字节数。
-   */
-  size: number;
-  /**
-   * 文件的写入时间，替换时保留淘汰顺序。
-   */
-  writtenAt: number;
-  /**
-   * 上次核对通过的磁盘文件状态，文件改变后重新读取并计算摘要。
-   */
-  verifiedAt?: number;
-  /**
-   * 阅读页校验通过后只保存总页数，后续汇总无需重复解析正文快照。
-   */
-  readerTotal?: number;
-}
 
 async function removeFile(path: string): Promise<void> {
   await unlink(path).catch((error: NodeJS.ErrnoException) => {
@@ -66,6 +45,9 @@ async function removeCacheFile(root: string, name: string): Promise<void> {
 async function* cacheFiles(root: string, folder = ""): AsyncGenerator<string> {
   for (const entry of await readdir(join(root, folder), { withFileTypes: true })) {
     const name = folder ? folder + "/" + entry.name : entry.name;
+    if (!folder && name === ".better-eh-transfer") {
+      continue;
+    }
     if (entry.isDirectory()) {
       yield* cacheFiles(root, name);
     }
@@ -100,12 +82,38 @@ export class CacheService implements OnModuleInit {
 
   constructor(
     @Inject(imageCacheConfigToken) private readonly config: ReturnType<typeof resolveImageCacheConfig>,
-    connection: DatabaseConnection,
+    private readonly connection: DatabaseConnection,
   ) {
     this.index = new CacheIndex(connection.db);
   }
 
-  async onModuleInit(): Promise<void> {
+  async onModuleInit() {
+    if (this.config.directory) {
+      await recoverTransfers(this.config.directory, this.connection.client);
+      await this.scan();
+    }
+  }
+
+  withSnapshot<T>(run: (snapshot: CacheSnapshot) => Promise<T>, refresh = false) {
+    return this.enqueue(async () => {
+      const { directory, maxBytes } = this.config;
+      if (!directory) {
+        throw new Error("Cache unavailable");
+      }
+      const result = await run({ directory, maxBytes, entries: this.entries, db: this.connection.client });
+      if (refresh) {
+        this.entries.clear();
+        this.index.reset();
+        this.totalBytes = 0;
+        this.lastWrite = 0;
+        this.revision = randomUUID();
+        await this.scan();
+      }
+      return result;
+    });
+  }
+
+  private async scan(): Promise<void> {
     const { directory } = this.config;
     if (!directory) {
       return;

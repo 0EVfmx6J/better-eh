@@ -1,4 +1,4 @@
-import type { SyncFeatures } from "@better-eh/core";
+import type { SyncFeatures, ServerBackup } from "@better-eh/core";
 
 /**
  * 用户脚本提供的设备同步设置与连接操作。
@@ -16,6 +16,10 @@ export interface SyncSettingsControls {
    * 本机已保存的独立开关。
    */
   features: SyncFeatures;
+  /**
+   * 当前已配对服务的备份操作。
+   */
+  backup?: ServerBackup;
   /**
    * 验证服务地址和配对码，留空时尝试使用当前地址的已保存配对码。
    *

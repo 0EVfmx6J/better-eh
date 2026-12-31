@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./backup": "./src/backup.ts",
     "./rate-limit": "./src/page-cache/isRateLimited.ts"
   },
   "dependencies": {

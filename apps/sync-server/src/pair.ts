@@ -1,11 +1,9 @@
 import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
+import { resolveDatabasePath } from "./config/database.ts";
 import { SyncEncryptionService } from "./service/sync-encryption.service.ts";
-import { SyncModule } from "./sync.module.ts";
 
-const app = await NestFactory.createApplicationContext(SyncModule.register(), { logger: false, abortOnError: false });
-try {
-  console.log(app.get(SyncEncryptionService).exportPairingCode());
-} finally {
-  await app.close();
-}
+/**
+ * 读取配对码时无需启动第二个服务，避免清理正在执行的备份任务。
+ */
+const service = new SyncEncryptionService(resolveDatabasePath());
+console.log(service.exportPairingCode());

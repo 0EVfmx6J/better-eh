@@ -4,11 +4,14 @@ import { computed, onMounted, ref, toRef, useId, useTemplateRef } from "vue";
 import Button from "../components/base/Button.vue";
 import Message from "../components/base/Message.vue";
 import ConfirmationDialog from "../components/ConfirmationDialog.vue";
+import ServerBackup from "../components/ServerBackup.vue";
 import SettingRow from "../components/SettingRow.vue";
 import { usePageContent } from "../composables/usePageContent";
 import { t, listText } from "../i18n";
+import { useBackupStore } from "../stores/backup";
 
 const { props } = usePageContent();
+const backup = useBackupStore();
 const settings = toRef(props, "syncSettings");
 
 const id = useId();
@@ -86,7 +89,7 @@ function resetFeedback(): void {
 
 async function run(action: Action): Promise<void> {
   const current = settings.value;
-  if (!current || busy.value) {
+  if (!current || busy.value || backup.running) {
     return;
   }
   const { server, pairing } = connection.value;
@@ -141,7 +144,7 @@ function changeDisconnectConfirmation(show: boolean): void {
         <Button
           v-if="settings?.server"
           variant="danger-subtle"
-          :disabled="Boolean(busy)"
+          :disabled="Boolean(busy) || backup.running"
           @click="changeDisconnectConfirmation(true)"
           :text="t('sync.disconnect.action')"
         />
@@ -164,7 +167,7 @@ function changeDisconnectConfirmation(show: boolean): void {
               autocapitalize="off"
               spellcheck="false"
               :required="field.type === 'url'"
-              :disabled="Boolean(busy)"
+              :disabled="Boolean(busy) || backup.running"
             />
             <p v-if="field.help" :id="id + '-pairing-help'">{{ field.help }}</p>
           </div>
@@ -174,7 +177,7 @@ function changeDisconnectConfirmation(show: boolean): void {
             :icon="Cable"
             :loading="busy === 'check'"
             :icon-size="16"
-            :disabled="Boolean(busy)"
+            :disabled="Boolean(busy) || backup.running"
             @click="run('check')"
             :text="busy === 'check' ? t('sync.connection.testing') : t('sync.connection.test')"
           />
@@ -193,11 +196,11 @@ function changeDisconnectConfirmation(show: boolean): void {
             class="sync-switch-row sync-switch-master"
             :label="t('sync.scope.enable')"
             v-model="enabled"
-            :disabled="Boolean(busy)"
+            :disabled="Boolean(busy) || backup.running"
           />
           <fieldset
             class="sync-feature-list"
-            :disabled="!enabled || Boolean(busy)"
+            :disabled="!enabled || Boolean(busy) || backup.running"
             :aria-label="t('sync.scope.switches')"
           >
             <SettingRow
@@ -211,6 +214,11 @@ function changeDisconnectConfirmation(show: boolean): void {
           </fieldset>
         </section>
 
+        <ServerBackup
+          v-if="settings.backup"
+          :transfer="settings.backup"
+          :disabled="Boolean(busy) || serverChanged || Boolean(connection.pairing.trim())"
+        />
         <footer class="sync-save">
           <Message
             v-if="errors.save"
@@ -227,7 +235,7 @@ function changeDisconnectConfirmation(show: boolean): void {
           <Button
             type="submit"
             variant="primary"
-            :disabled="Boolean(busy)"
+            :disabled="Boolean(busy) || backup.running"
             :loading="busy === 'save'"
             :icon-size="16"
             :text="busy === 'save' ? t('sync.save.saving') : t('sync.save.all')"

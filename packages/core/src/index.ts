@@ -1,4 +1,8 @@
 /**
+ * 服务器数据备份和进度。
+ */
+export type { BackupInput, BackupProgress, ServerBackup } from "./types/backup";
+/**
  * 公开整本缓存的资源类型与范围计算。
  */
 export { bookResources, bookTargets, thumbnailBatch } from "./book-targets";
