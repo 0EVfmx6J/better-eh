@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useElementSize, useScroll } from "@vueuse/core";
 import { computed, watch, shallowRef, useTemplateRef } from "vue";
 import type { ReadingGallery, Thumbnail } from "@better-eh/core";
 import { useBookCacheInspection } from "../composables/useBookCacheInspection";
 import type { useReaderPreviews } from "../composables/useReaderPreviews";
+import { useReaderRail } from "../composables/useReaderRail";
 import { useThumbnailCache } from "../composables/useThumbnailCache";
 import { t } from "../i18n";
 import { useBookCacheStore } from "../stores/book-cache";
@@ -50,22 +50,18 @@ const emit = defineEmits<{
 const prefs = usePreferencesStore();
 const cache = useBookCacheStore();
 const strip = useTemplateRef("strip");
-const { width } = useElementSize(strip);
-const { x } = useScroll(strip);
-const cell = 80;
-/**
- * 底层滚动坐标始终从左侧起算，虚拟窗口以实际页码取图和跳转。
- */
-function pageAt(position: number) {
-  const page = Math.min(props.gallery.pages, Math.max(1, position));
-  return prefs.readerRtl ? props.gallery.pages + 1 - page : page;
-}
-const center = computed(() => pageAt(Math.floor((x.value + width.value / 2) / cell) + 1));
-const pages = computed(() => {
-  const start = Math.max(1, center.value - 6);
-  const count = Math.max(0, Math.min(props.gallery.pages, center.value + 6) - start + 1);
-  return Array.from({ length: count }, (_, i) => start + (prefs.readerRtl ? count - 1 - i : i));
-});
+const {
+  width,
+  center,
+  numbers: pages,
+  trackStyle,
+  onWheel,
+} = useReaderRail(
+  strip,
+  () => props.index,
+  () => props.gallery.pages,
+  80,
+);
 let cancel: (() => void) | undefined;
 const thumbs = computed(() => props.thumbnails.previews.get(props.chapter));
 /**
@@ -75,13 +71,6 @@ const available = computed(() =>
   Array.from(thumbs.value?.values() ?? []).filter((item): item is Thumbnail => Boolean(item)),
 );
 const failed = shallowRef(false);
-function onWheel(event: WheelEvent) {
-  if (!strip.value || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
-    return;
-  }
-  event.preventDefault();
-  strip.value.scrollLeft += prefs.readerRtl ? -event.deltaY : event.deltaY;
-}
 const { pageState, remote, task } = useThumbnailCache(() => ({
   href: props.gallery.href,
   thumbnails: available.value,
@@ -98,17 +87,6 @@ const items = computed(() =>
     thumb: thumbs.value?.get(index),
     ...pageData(index),
   })),
-);
-// 用 getter 读取 shallowRef，避免预读替换 gallery 时在页码和尺寸未变的情况下强制回中。
-watch(
-  [() => strip.value, () => width.value, () => props.index, () => prefs.readerRtl, () => props.gallery.pages],
-  ([node, size, index]) => {
-    if (node && size) {
-      node.scrollLeft = (pageAt(index) - 0.5) * cell - size / 2;
-      x.value = node.scrollLeft;
-    }
-  },
-  { flush: "post", immediate: true },
 );
 function fetchMissing() {
   if (!width.value) {
@@ -163,14 +141,7 @@ watch(
       class="rail-window relative overflow-x-auto overscroll-contain"
       :aria-label="t('reader.thumbnails.title')"
     >
-      <div
-        class="rail-pages"
-        :style="{
-          width: gallery.pages * cell + 'px',
-          paddingLeft: (pageAt(pages[0] ?? 1) - 1) * cell + 'px',
-          '--cell': cell + 'px',
-        }"
-      >
+      <div class="rail-pages" :style="trackStyle">
         <div v-for="item in items" :key="item.index" class="rail-item">
           <Button
             appearance="plain"

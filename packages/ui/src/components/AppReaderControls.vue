@@ -5,6 +5,7 @@ import {
   X,
   Play,
   Pause,
+  ListOrdered,
   Images,
   Maximize,
   Minimize,
@@ -15,7 +16,7 @@ import {
   RotateCw,
 } from "@lucide/vue";
 import { useMediaQuery, useEventListener } from "@vueuse/core";
-import { computed, shallowRef, watch } from "vue";
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
 import type { useNavigation } from "../composables/useNavigation";
 import type { useReader } from "../composables/useReader";
 import { t } from "../i18n";
@@ -24,6 +25,7 @@ import { shortcutKey, usePreferencesStore } from "../stores/preferences";
 import Button from "./base/Button.vue";
 import Dialog from "./base/Dialog.vue";
 import PageJumpDialog from "./base/PageJumpDialog.vue";
+import ReaderChapterRail from "./ReaderChapterRail.vue";
 import ReaderMode from "./ReaderMode.vue";
 import ReaderProgress from "./ReaderProgress.vue";
 import ReaderRail from "./ReaderRail.vue";
@@ -68,7 +70,6 @@ const {
 const {
   readerChrome,
   chromeVisible,
-  chaptersOpen,
   readerProgressDragging,
   readerDisplayIndex,
   readerSeekFailure,
@@ -100,7 +101,57 @@ const gallery = computed(() => {
   }
   return undefined;
 });
-const rail = shallowRef(prefs.options.thumbnails);
+const chapterToggle = useTemplateRef("chapterToggle");
+const chapterRail = useTemplateRef("chapterRail");
+const chaptersOpen = shallowRef(false);
+const showThumbnails = shallowRef(prefs.options.thumbnails);
+const railVisible = computed(
+  () => chromeVisible.value && props.active && props.readerUi.visibility.value === "visible",
+);
+const thumbnailsOpen = computed(() => showThumbnails.value && !chaptersOpen.value);
+
+function closeChapters() {
+  chaptersOpen.value = false;
+  chapterToggle.value?.focus({ preventScroll: true });
+}
+
+async function toggleChapters(event: MouseEvent) {
+  if (chaptersOpen.value) {
+    closeChapters();
+    return;
+  }
+  chaptersOpen.value = true;
+  if (event.detail === 0) {
+    await nextTick();
+    chapterRail.value?.focusBook(readerChapter.value + 1);
+  }
+}
+
+function toggleThumbnails() {
+  showThumbnails.value = !thumbnailsOpen.value;
+  chaptersOpen.value = false;
+}
+
+async function chooseChapter(chapter: number) {
+  if (pending.value) {
+    return;
+  }
+  if (chapter === readerChapter.value || (await selectReaderChapter(chapter))) {
+    if (chaptersOpen.value) {
+      closeChapters();
+    }
+  }
+}
+
+function retryReaderNavigation() {
+  const request = readerSeekFailure.value;
+  if (request?.mode === "queue-chapter" && request.queue && chaptersOpen.value) {
+    void chooseChapter(request.queue.chapter);
+  } else {
+    retryNavigation();
+  }
+}
+
 const jump = shallowRef(false);
 const more = shallowRef(false);
 const compact = useMediaQuery("(max-width: 579px)");
@@ -140,8 +191,11 @@ watch(readerSeekFailure, (error) => {
     readerChrome.value = true;
   }
 });
+watch([chromeVisible, readingQueue], () => {
+  chaptersOpen.value = false;
+});
 watch([chromeVisible, readerChapter], () => {
-  rail.value = prefs.options.thumbnails;
+  showThumbnails.value = prefs.options.thumbnails;
 });
 watch([reader, () => props.active, hasMoreActions], ([page, active, hasActions]) => {
   if (!page || !active) {
@@ -157,6 +211,17 @@ function reload() {
   }
 }
 useEventListener(window, "keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    !event.defaultPrevented &&
+    chaptersOpen.value &&
+    railVisible.value &&
+    !props.viewport?.querySelector("dialog[open]")
+  ) {
+    event.preventDefault();
+    closeChapters();
+    return;
+  }
   const key = shortcutKey(event);
   if (!key || !reader.value || !props.active || !prefs.options.shortcuts || event.defaultPrevented) {
     return;
@@ -205,9 +270,8 @@ useEventListener(window, "keydown", (event) => {
   <ReaderProgress
     v-if="reader"
     v-show="chromeVisible"
-    v-model:chapters-open="chaptersOpen"
+    :class="{ 'has-reading-queue': readingQueue?.length }"
     v-model:dragging="readerProgressDragging"
-    :chapters="readingQueue"
     :active-chapter="readerChapter"
     :current-page="readerDisplayIndex"
     :page-range="pageRange"
@@ -218,15 +282,22 @@ useEventListener(window, "keydown", (event) => {
     :pending="Boolean(pending)"
     :seeking-reader="seekingReader"
     :error="readerSeekFailure?.message"
-    :open-chapter="selectReaderChapter"
     :thumbnails="readerUi.thumbnails"
-    @retry="retryNavigation"
+    @retry="retryReaderNavigation"
     @preview="previewReaderPage"
     @cancel-preview="clearReaderPreview"
     @jump="openJump"
   >
+    <ReaderChapterRail
+      v-if="chaptersOpen && railVisible && readingQueue"
+      ref="chapterRail"
+      :chapters="readingQueue"
+      :active-chapter="readerChapter"
+      :pending="Boolean(pending)"
+      @choose="chooseChapter"
+    />
     <ReaderRail
-      v-if="rail && chromeVisible && active && gallery && readerUi.visibility.value === 'visible'"
+      v-else-if="thumbnailsOpen && railVisible && gallery"
       :key="gallery.href"
       :gallery="gallery"
       :chapter="readerChapter"
@@ -237,12 +308,23 @@ useEventListener(window, "keydown", (event) => {
     />
     <div class="reader-tools" role="group" :aria-label="t('reader.toolbar.title')">
       <Button
+        v-if="readingQueue?.length"
+        ref="chapterToggle"
+        appearance="icon"
+        :icon="ListOrdered"
+        :label="chaptersOpen ? t('reader.chapters.collapse') : t('reader.chapters.expand')"
+        :aria-expanded="chaptersOpen"
+        aria-controls="better-eh-reader-chapters"
+        @click="toggleChapters"
+        tooltip
+      />
+      <Button
         v-if="gallery"
         appearance="icon"
         :icon="Images"
         :label="t('reader.toolbar.thumbnails')"
-        :aria-expanded="rail"
-        @click="rail = !rail"
+        :aria-expanded="thumbnailsOpen"
+        @click="toggleThumbnails"
         tooltip
       />
       <ReaderMode :compact="compact" />

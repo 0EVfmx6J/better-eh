@@ -21,12 +21,16 @@ const modes = computed(() => [
 const availableModes = computed(() =>
   prefs.desktopNavigation ? modes.value : modes.value.filter((mode) => mode.value !== "spread"),
 );
+const current = computed(() => availableModes.value.find((mode) => mode.value === prefs.readerMode));
 </script>
 
 <template>
-  <Select v-if="compact" :aria-label="t('reader.mode.title')" v-model="prefs.readerMode">
-    <option v-for="mode in availableModes" :key="mode.value" :value="mode.value">{{ mode.label }}</option>
-  </Select>
+  <span v-if="compact" class="reader-mode-picker">
+    <Select :aria-label="t('reader.mode.title')" v-model="prefs.readerMode">
+      <option v-for="mode in availableModes" :key="mode.value" :value="mode.value">{{ mode.label }}</option>
+    </Select>
+    <component v-if="current" :is="current.icon" :size="17" aria-hidden="true" />
+  </span>
   <ViewSwitch
     v-else
     v-model="prefs.readerMode"

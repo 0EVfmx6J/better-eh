@@ -51,14 +51,12 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
     seekingReader,
     readerIndex,
     readerChapter,
-    readingQueue,
     currentUrl,
     navigate,
     cancelReaderSeek,
     openReaderChapter,
   } = navigation;
   const readerChrome = shallowRef(false);
-  const chaptersOpen = shallowRef(false);
   const readerProgressDragging = shallowRef(false);
   watch(
     readerProgressDragging,
@@ -83,9 +81,6 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
       if (!seekingReader.value) {
         clearReaderPreview();
       }
-    });
-    watch(readingQueue, () => {
-      chaptersOpen.value = false;
     });
     watch(
       () => page.value.kind,
@@ -142,9 +137,6 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
 
   function toggleReaderChrome(): void {
     readerChrome.value = !readerChrome.value;
-    if (!readerChrome.value) {
-      chaptersOpen.value = false;
-    }
   }
 
   async function selectReaderChapter(chapter: number): Promise<boolean> {
@@ -169,7 +161,6 @@ function useReaderControls({ desktopNavigation, navigation }: ReaderOptions) {
   return {
     readerChrome,
     chromeVisible,
-    chaptersOpen,
     readerProgressDragging,
     readerPreview,
     readerDisplayIndex,

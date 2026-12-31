@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp } from "@lucide/vue";
 import { useEventListener, useResizeObserver } from "@vueuse/core";
-import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
-import type { ReadingGallery } from "@better-eh/core";
+import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from "vue";
 import type { useReaderPreviews } from "../composables/useReaderPreviews";
 import { t } from "../i18n";
 import Button from "./base/Button.vue";
@@ -10,10 +8,6 @@ import RetryMessage from "./base/RetryMessage.vue";
 import ThumbnailTile from "./ThumbnailTile.vue";
 
 const props = defineProps<{
-  /**
-   * 阅读队列中的画廊，顺序就是章节播放顺序。
-   */
-  chapters?: readonly ReadingGallery[];
   /**
    * 进度条当前显示的章节索引。
    */
@@ -55,10 +49,6 @@ const props = defineProps<{
    */
   error?: string;
   /**
-   * 切换到指定章节，并返回是否成功。
-   */
-  openChapter: (chapter: number) => Promise<boolean>;
-  /**
    * 按章节和页码加载图片预览所需的缩略图。
    */
   thumbnails: ReturnType<typeof useReaderPreviews>;
@@ -81,7 +71,6 @@ const emit = defineEmits<{
    */
   cancelPreview: [];
 }>();
-const chaptersOpen = defineModel<boolean>("chaptersOpen", { required: true });
 const dragging = defineModel<boolean>("dragging", { required: true });
 const dock = useTemplateRef("dock");
 // 缩略图和章节的高度会变化，让加载提示与消息始终避开阅读面板。
@@ -92,8 +81,6 @@ useResizeObserver(dock, ([entry]) => {
   }
 });
 onScopeDispose(() => dock.value?.closest<HTMLElement>(".eh-app")?.style.removeProperty("--reader-overlay-height"));
-const chapterToggle = useTemplateRef("chapterToggle");
-const chapterList = useTemplateRef("chapterList");
 const pointer = shallowRef<number>();
 const disabled = computed(() => props.totalPages < 2 || (props.pending && !props.seekingReader));
 const previewPage = computed(() =>
@@ -125,7 +112,6 @@ function startDrag(event: PointerEvent): void {
   if (disabled.value || !event.isPrimary || event.button !== 0) {
     return;
   }
-  chaptersOpen.value = false;
   failedPage.value = undefined;
   pointer.value = event.pointerId;
   dragging.value = true;
@@ -163,65 +149,13 @@ watch(
   },
 );
 onScopeDispose(stopDrag);
-
-async function toggleChapterList(): Promise<void> {
-  chaptersOpen.value = !chaptersOpen.value;
-  await nextTick();
-  if (chaptersOpen.value) {
-    const list = chapterList.value;
-    const active = list?.querySelector<HTMLElement>("[aria-current='true']");
-    if (active) {
-      list?.scrollTo({ top: active.offsetTop, behavior: "instant" });
-    }
-  } else {
-    chapterToggle.value?.focus({ preventScroll: true });
-  }
-}
-
-async function selectReaderChapter(chapter: number): Promise<void> {
-  if ((await props.openChapter(chapter)) && chaptersOpen.value) {
-    await toggleChapterList();
-  }
-}
 </script>
 
 <template>
   <div ref="dock" id="better-eh-reader-progress" class="reader-progress">
     <RetryMessage v-if="error" :text="error" class="reader-progress-error" @retry="emit('retry')" />
-    <section
-      v-if="chapters"
-      v-show="chaptersOpen"
-      id="better-eh-reader-chapters"
-      class="reader-chapters"
-      aria-labelledby="better-eh-reader-chapters-title"
-      @keydown.esc.stop="toggleChapterList"
-    >
-      <header class="reader-chapters-header">
-        <h2 id="better-eh-reader-chapters-title">{{ t("reader.chapters.title") }}</h2>
-        <Button
-          appearance="icon"
-          :label="t('reader.chapters.collapse')"
-          aria-controls="better-eh-reader-chapters"
-          @click="toggleChapterList"
-          :icon="ChevronDown"
-        />
-      </header>
-      <ol ref="chapterList" class="reader-chapter-list">
-        <li v-for="(chapter, index) in chapters" :key="chapter.href">
-          <Button
-            appearance="plain"
-            :aria-current="index === activeChapter ? 'true' : undefined"
-            :disabled="pending"
-            @click="selectReaderChapter(index)"
-          >
-            <span class="reader-chapter-number">{{ index + 1 }}</span>
-            <span>{{ chapter.title }}</span>
-          </Button>
-        </li>
-      </ol>
-    </section>
     <div class="reader-dock">
-      <slot v-if="!chaptersOpen && !dragging" />
+      <slot v-if="!dragging" />
       <div class="reader-progress-bar">
         <div
           class="relative flex min-w-0 flex-1"
@@ -269,16 +203,6 @@ async function selectReaderChapter(chapter: number): Promise<void> {
           @click="emit('jump')"
           >{{ t("common.page.ratio", { page: pageRange || currentPage, total: totalPages || "—" }) }}</Button
         >
-        <Button
-          appearance="icon"
-          v-if="chapters"
-          ref="chapterToggle"
-          :label="chaptersOpen ? t('reader.chapters.collapse') : t('reader.chapters.expand')"
-          :aria-expanded="chaptersOpen"
-          aria-controls="better-eh-reader-chapters"
-          @click="toggleChapterList"
-          :icon="chaptersOpen ? ChevronDown : ChevronUp"
-        />
       </div>
     </div>
   </div>
