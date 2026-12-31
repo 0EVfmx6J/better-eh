@@ -520,6 +520,7 @@
   "sync.scope.title": "同步內容",
   "sync.scope.enable": "啟用同步",
   "sync.scope.switches": "個別同步和快取開關",
+  "sync.scope.tagPicks": "選詞偏好",
   "sync.scope.imageCache": "圖片快取",
   "sync.scope.pageCache": "頁面快取",
   "sync.save.unsaved": "{fields}尚未儲存",

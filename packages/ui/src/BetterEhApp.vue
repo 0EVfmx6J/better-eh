@@ -28,6 +28,7 @@ import { usePreferencesStore } from "./stores/preferences";
 import { useReadingLibraryStore } from "./stores/reading-library";
 import { useSavedSearchesStore } from "./stores/saved-searches";
 import { useSearchHistoryStore } from "./stores/search-history";
+import { useSearchOptionsStore } from "./stores/search-options";
 import { galleryViewportKey } from "./utils/gallery-scroll";
 import { galleryImageLoaderKey } from "./utils/galleryImageLoaderKey";
 import { isPrimaryClick } from "./utils/is-primary-click";
@@ -110,6 +111,8 @@ readingLibrary.initialize(props.storage.readingLibrary, navigation.loadGalleryCo
 const { bookmarksBusy } = storeToRefs(readingLibrary);
 const { readLibrary } = readingLibrary;
 useSearchHistoryStore().initialize(props.storage.searchHistory);
+const searchOptions = useSearchOptionsStore();
+searchOptions.initialize(props.storage.syncTagPicks);
 const savedSearches = useSavedSearchesStore();
 savedSearches.initialize(props.storage.savedSearches);
 onMounted(() => document.addEventListener("visibilitychange", refreshLibraryWhenVisible));
@@ -199,6 +202,7 @@ const libraryRefreshing = computed(
 function refreshLibraryWhenVisible(): void {
   if (document.visibilityState === "visible" && props.viewActive?.value !== false) {
     void readLibrary();
+    searchOptions.refresh();
     void savedSearches.refresh();
   }
 }

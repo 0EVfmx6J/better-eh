@@ -460,6 +460,7 @@
   "sync.scope.title": "同步内容",
   "sync.scope.enable": "启用同步",
   "sync.scope.switches": "单项同步和缓存开关",
+  "sync.scope.tagPicks": "选词偏好",
   "sync.scope.imageCache": "图片缓存",
   "sync.scope.pageCache": "页面缓存",
   "sync.save.unsaved": "{fields}尚未保存",

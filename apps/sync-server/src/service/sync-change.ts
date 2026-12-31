@@ -21,6 +21,8 @@ export function identifyChange(change: SyncChange) {
   switch (change.type) {
     case "put-search":
       return target("search", change.term, { searchedAt: change.searchedAt, sourceDevice: change.sourceDevice });
+    case "put-tag-picks":
+      return target("tag-picks", "picks", change.entry);
     case "put-saved-searches":
       return target("saved-searches", "groups", change.entry);
     case "clear-search":

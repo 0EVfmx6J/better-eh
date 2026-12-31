@@ -11,6 +11,10 @@ export interface SyncFeatures {
    */
   savedSearches: boolean;
   /**
+   * 按站点同步选词偏好。
+   */
+  tagPicks: boolean;
+  /**
    * 同步浏览历史。
    */
   readingHistory: boolean;

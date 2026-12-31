@@ -9,6 +9,7 @@ const storageKey = "better-eh-sync-pairing";
 const defaults: SyncFeatures = {
   searchHistory: true,
   savedSearches: true,
+  tagPicks: false,
   readingHistory: true,
   readingProgress: true,
   readLater: true,

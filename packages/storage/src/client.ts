@@ -57,12 +57,14 @@ export function createSyncClient(
   const sourceDevice: SyncDevice = mobile ? "mobile" : "desktop";
   const records = {
     search: new Map<string, SyncRecord>(),
+    "tag-picks": new Map<string, SyncRecord>(),
     "saved-searches": new Map<string, SyncRecord>(),
     history: new Map<string, SyncRecord>(),
     progress: new Map<string, SyncRecord>(),
     later: new Map<string, SyncRecord>(),
   };
   const listeners = new Set<(changes: SyncRecord[]) => void>();
+  let supportsTagPicks = false;
   let supportsSavedSearches = false;
   let cursor = 0;
   let queue = Promise.resolve();
@@ -84,6 +86,7 @@ export function createSyncClient(
   }
 
   async function finishRead(response: SyncResponse, keepReceived = false): Promise<void> {
+    supportsTagPicks = response.supportsTagPicks === true;
     supportsSavedSearches = response.supportsSavedSearches === true;
     const updates = [...response.records];
     try {
@@ -186,6 +189,7 @@ export function createSyncClient(
 
   const enabled = {
     search: scope.searchHistory,
+    "tag-picks": scope.tagPicks,
     "saved-searches": scope.savedSearches,
     history: scope.readingHistory,
     progress: scope.readingProgress,
@@ -193,6 +197,9 @@ export function createSyncClient(
   };
   return {
     records,
+    get supportsTagPicks() {
+      return supportsTagPicks;
+    },
     get supportsSavedSearches() {
       return supportsSavedSearches;
     },

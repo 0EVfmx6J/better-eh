@@ -40,9 +40,22 @@ const savedSearches = z
   .array(z.object({ name: z.string().trim().min(1).max(40), query: z.string().trim().min(1) }))
   .refine((groups) => new Set(groups.map((item) => item.name)).size === groups.length);
 
+const picks = z
+  .array(
+    z.object({
+      prefix: z.string().min(1).max(120),
+      key: z.string().min(1).max(512),
+      time: timestamp,
+      count: z.number().positive(),
+    }),
+  )
+  .max(256)
+  .refine((items) => new Set(items.map((item) => JSON.stringify([item.prefix, item.key]))).size === items.length);
+
 const changes = z.discriminatedUnion("type", [
   put.extend({ type: z.literal("put-search"), term, searchedAt: timestamp, sourceDevice }),
   change.extend({ type: z.literal("clear-search") }),
+  change.extend({ type: z.literal("put-tag-picks"), entry: z.object({ clearedAt: timestamp, picks }) }),
   change.extend({ type: z.literal("put-saved-searches"), entry: z.object({ groups: savedSearches }) }),
   put.extend({ type: z.literal("put-history"), entry: historyEntry }),
   change.extend({ type: z.literal("delete-history"), href: webUrl, keepProgress: z.boolean().optional() }),
@@ -84,6 +97,7 @@ export const syncRequestSchema = z
     scope: z
       .object({
         searchHistory: z.boolean(),
+        tagPicks: z.boolean().optional(),
         savedSearches: z.boolean().optional(),
         readingHistory: z.boolean(),
         readingProgress: z.boolean(),
@@ -92,6 +106,10 @@ export const syncRequestSchema = z
       .optional(),
   })
   .superRefine(({ site, cursor, changes, scope }, context) => {
+    const preferences = changes.filter((item) => item.type === "put-tag-picks");
+    if (preferences.length > 1 || (preferences.length && !scope?.tagPicks)) {
+      context.addIssue({ code: "custom", path: ["changes"], message: "Expected one enabled tag preference list" });
+    }
     const lists = changes.filter((change) => change.type === "put-saved-searches");
     if (lists.length > 1 || (lists.length && !scope?.savedSearches)) {
       context.addIssue({ code: "custom", path: ["changes"], message: "Expected one enabled saved search list" });

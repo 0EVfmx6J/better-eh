@@ -520,6 +520,7 @@
   "sync.scope.title": "同期する項目",
   "sync.scope.enable": "同期を有効にする",
   "sync.scope.switches": "同期とキャッシュの設定",
+  "sync.scope.tagPicks": "タグ候補の選択履歴",
   "sync.scope.imageCache": "画像キャッシュ",
   "sync.scope.pageCache": "ページキャッシュ",
   "sync.save.unsaved": "未保存の変更：{fields}",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bookmark, Cable, Cloud, CloudOff, FileText, History, Image, MapPin, Search, Star } from "@lucide/vue";
+import { Bookmark, Cable, Cloud, CloudOff, FileText, History, Image, MapPin, Search, Star, Tags } from "@lucide/vue";
 import { computed, onMounted, ref, toRef, useId, useTemplateRef } from "vue";
 import Button from "../components/base/Button.vue";
 import Message from "../components/base/Message.vue";
@@ -44,6 +44,7 @@ const switches = computed(
   () =>
     [
       { key: "searchHistory", label: t("search.history.title"), icon: Search },
+      { key: "tagPicks", label: t("sync.scope.tagPicks"), icon: Tags },
       { key: "savedSearches", label: t("search.saved.title"), icon: Star },
       { key: "readingHistory", label: t("library.section.history"), icon: History },
       { key: "readingProgress", label: t("reader.progress.title"), icon: MapPin },

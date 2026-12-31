@@ -12,9 +12,11 @@ import { createSharedPageCache } from "./page-cache/sync";
 import { createReadingLibrary } from "./reading-library";
 import { createSavedSearches } from "./saved-searches";
 import { createSearchHistory } from "./search-history";
+import { createTagSync } from "./tag-picks";
 
 const disabled = {
   searchHistory: false,
+  tagPicks: false,
   savedSearches: false,
   readingHistory: false,
   readingProgress: false,
@@ -65,6 +67,7 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
   const features = connection?.features ?? disabled;
   const scope = {
     searchHistory: features.searchHistory,
+    tagPicks: features.tagPicks,
     savedSearches: features.savedSearches,
     readingHistory: features.readingHistory,
     readingProgress: features.readingProgress,
@@ -92,6 +95,7 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
   const reading = images && books && loaders && createReadingCache(books, loaders, images.rules, sync);
   const storage: Storage = {
     searchHistory: createSearchHistory(browser, features.searchHistory ? client : undefined),
+    syncTagPicks: features.tagPicks && client ? createTagSync(client, browser) : undefined,
     savedSearches: createSavedSearches(browser, features.savedSearches ? client : undefined, connection),
     readingLibrary: createReadingLibrary(browser, scope, client),
     loadGalleryImage: reading?.loadGalleryImage,

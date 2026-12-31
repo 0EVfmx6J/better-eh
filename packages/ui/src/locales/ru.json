@@ -520,6 +520,7 @@
   "sync.scope.title": "Что синхронизировать",
   "sync.scope.enable": "Включить синхронизацию",
   "sync.scope.switches": "Синхронизация и кэш по типам данных",
+  "sync.scope.tagPicks": "Предпочтения подсказок тегов",
   "sync.scope.imageCache": "Кэш изображений",
   "sync.scope.pageCache": "Кэш страниц",
   "sync.save.unsaved": "Не сохранено: {fields}",

@@ -172,7 +172,7 @@ function displayKey(key: string) {
           <SettingRow :label="t('settings.browsing.preferTags')" v-model="options.learn" />
           <div v-if="search.picks.length" class="setting-row muted">
             {{ t("settings.browsing.picksCount", { count: search.picks.length })
-            }}<Button appearance="compact" :text="t('settings.browsing.forgetPicks')" @click="search.picks = []" />
+            }}<Button appearance="compact" :text="t('settings.browsing.forgetPicks')" @click="search.clear" />
           </div>
           <SettingRow
             v-if="advanced"

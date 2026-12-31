@@ -520,6 +520,7 @@
   "sync.scope.title": "What to sync",
   "sync.scope.enable": "Enable sync",
   "sync.scope.switches": "Sync and cache options",
+  "sync.scope.tagPicks": "Tag suggestion preferences",
   "sync.scope.imageCache": "Image cache",
   "sync.scope.pageCache": "Page cache",
   "sync.save.unsaved": "Unsaved changes: {fields}",

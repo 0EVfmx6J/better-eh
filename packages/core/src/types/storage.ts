@@ -1,3 +1,4 @@
+import type { TagPreferences } from "../tag-picks";
 import type { InitialPage, PageLoader } from "./navigation";
 import type { GalleryImageLoader, ReaderImageLoader } from "./reader-image-loader";
 import type { ReadingLibraryRepository } from "./reading-library";
@@ -17,6 +18,14 @@ export interface Storage {
    * 按站点保存和同步常用搜索。
    */
   readonly savedSearches: SavedSearchRepository;
+  /**
+   * 获取、合并并回写本机的选词偏好。
+   *
+   * @param read 读取当前设备的偏好。
+   * @param apply 保存合并后的偏好。
+   * @return 本次同步完成的通知。
+   */
+  readonly syncTagPicks?: (read: () => TagPreferences, apply: (value: TagPreferences) => void) => Promise<void>;
   /**
    * 负责浏览历史、阅读进度和稍后阅读。
    */

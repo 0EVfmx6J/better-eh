@@ -1,28 +1,11 @@
 import { useLocalStorage } from "@vueuse/core";
 import { defineStore } from "pinia";
-import type { SearchFilters, TagCompletion } from "@better-eh/core";
+import type { SearchFilters, TagCompletion, Storage } from "@better-eh/core";
+import type { TagPick, TagPreferences } from "@better-eh/core/tag-picks";
 import { usePreferencesStore } from "./preferences";
 
-interface Choice {
-  /**
-   * 输入时的前缀和命名空间。
-   */
-  prefix: string;
-  /**
-   * 实际选择的标签。
-   */
-  key: string;
-  /**
-   * 上次选中时间。
-   */
-  time: number;
-  /**
-   * 随时间递减的次数。
-   */
-  count: number;
-}
 const month = 30 * 86400000;
-function weight(choice: Choice, now: number) {
+function weight(choice: TagPick, now: number) {
   return choice.count * Math.pow(0.5, Math.max(0, now - choice.time) / month);
 }
 function prefix(text: string, caret: number) {
@@ -37,17 +20,39 @@ function prefix(text: string, caret: number) {
 export const useSearchOptionsStore = defineStore("search-options", () => {
   const prefs = usePreferencesStore();
   const filters = useLocalStorage<SearchFilters>("better-eh-filters", {});
-  const picks = useLocalStorage<Choice[]>("better-eh-picks", [], { deep: false });
+  const picks = useLocalStorage<TagPick[]>("better-eh-picks", [], { deep: false, flush: "sync" });
+  const clearedAt = useLocalStorage("better-eh-picks-cleared", 0, { flush: "sync" });
+  let sync: Storage["syncTagPicks"];
+  function apply(value: TagPreferences) {
+    clearedAt.value = value.clearedAt;
+    if (JSON.stringify(picks.value) !== JSON.stringify(value.picks)) {
+      picks.value = value.picks;
+    }
+  }
+  function refresh() {
+    // 离线时保留本机学习结果，回到前台再合并。
+    void sync?.(() => ({ clearedAt: clearedAt.value, picks: picks.value }), apply).catch(() => undefined);
+  }
+  function initialize(repository: Storage["syncTagPicks"]) {
+    sync = repository;
+    refresh();
+  }
+  function clear() {
+    clearedAt.value = Math.max(Date.now(), clearedAt.value, ...picks.value.map((item) => item.time));
+    picks.value = [];
+    refresh();
+  }
   function choose(text: string, caret: number, key: string) {
     const input = prefix(text, caret);
     if (!prefs.options.learn || !input || input.length > 120) {
       return;
     }
-    const time = Date.now();
+    const time = Math.max(Date.now(), clearedAt.value + 1);
     const valid = picks.value.filter((item) => time - item.time < 3 * month);
     const choice = valid.find((item) => item.prefix === input && item.key === key);
     const count = choice ? weight(choice, time) + 1 : 1;
     picks.value = [{ prefix: input, time, key, count }, ...valid.filter((item) => item !== choice)].slice(0, 256);
+    refresh();
   }
   function rank(text: string, caret: number, items: TagCompletion[]) {
     if (!prefs.options.learn || !picks.value.length) {
@@ -64,5 +69,5 @@ export const useSearchOptionsStore = defineStore("search-options", () => {
       (a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (scores.get(b.key) ?? 0) - (scores.get(a.key) ?? 0),
     );
   }
-  return { filters, picks, choose, rank };
+  return { filters, picks, choose, rank, initialize, clear, refresh };
 });

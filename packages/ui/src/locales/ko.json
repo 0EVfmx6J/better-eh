@@ -520,6 +520,7 @@
   "sync.scope.title": "동기화 항목",
   "sync.scope.enable": "동기화 사용",
   "sync.scope.switches": "동기화 및 캐시 옵션",
+  "sync.scope.tagPicks": "태그 선택 선호도",
   "sync.scope.imageCache": "이미지 캐시",
   "sync.scope.pageCache": "페이지 캐시",
   "sync.save.unsaved": "저장하지 않은 변경 사항: {fields}",

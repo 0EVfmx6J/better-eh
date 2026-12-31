@@ -490,3 +490,25 @@ test("服务重启复用首次部署的配对码，新请求仍可读取原库",
     await second.app.close();
   }
 });
+
+test("选词偏好仅在显式开启后按站点同步，清除后拒绝旧版本回写", async (t) => {
+  const { app, desktop, phone, sync } = await session();
+  t.after(() => app.close());
+  const scope = { ...historyOnly, readingHistory: false, tagPicks: true };
+  const item = { prefix: "cat", key: "tag:cat", time: Date.now(), count: 1 };
+  const save = (baseRevision: number, picks: (typeof item)[], clearedAt = 0): SyncChange => ({
+    type: "put-tag-picks",
+    id: randomUUID(),
+    baseRevision,
+    entry: { clearedAt, picks },
+  });
+  const first = await sync(desktop, 0, [save(0, [item])], site, scope);
+  assert.equal(first.supportsTagPicks, true);
+  assert.deepEqual((await sync(phone, 0, [], site, scope)).records[0]?.entry, { clearedAt: 0, picks: [item] });
+  assert.deepEqual((await sync(phone)).records, []);
+  assert.deepEqual((await sync(phone, 0, [], "exhentai.org", scope)).records, []);
+  const cleared = await sync(phone, first.cursor, [save(first.cursor, [], item.time)], site, scope);
+  const stale = await sync(desktop, first.cursor, [save(first.cursor, [item])], site, scope);
+  assert.equal(stale.outcomes[0]?.status, "conflict");
+  assert.deepEqual(stale.records, cleared.records);
+});

@@ -54,7 +54,7 @@ export class SyncService {
         const unseenDelete = deletion > change.baseRevision && deletion <= latest;
         const status =
           (change.initial && previousRevision > 0) ||
-          (collection === "saved-searches" && stale) ||
+          ((collection === "saved-searches" || collection === "tag-picks") && stale) ||
           (key !== "" && (unseenDelete || (!entry && stale)))
             ? "conflict"
             : "applied";
@@ -78,7 +78,7 @@ export class SyncService {
           if (!previous || previous.entry !== merged.entry || (!key && collection === "search")) {
             entries.save({ collection, key, entry: merged.entry, revision: ++revision }, merged.progressAt, !entry);
           }
-          if (entry && collection !== "later" && collection !== "saved-searches") {
+          if (entry && collection !== "later" && collection !== "saved-searches" && collection !== "tag-picks") {
             checkCapacity.add(collection);
           }
         }
@@ -108,6 +108,7 @@ export class SyncService {
         hasMore,
         records,
         outcomes,
+        supportsTagPicks: scope?.tagPicks || undefined,
         supportsSavedSearches: scope?.savedSearches || undefined,
       };
     });

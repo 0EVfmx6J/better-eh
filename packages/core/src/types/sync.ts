@@ -1,3 +1,4 @@
+import type { TagPreferences } from "../tag-picks";
 import type { ReadingHistoryEntry, ReadLaterEntry, ReadingProgress } from "./reading-library";
 import type { SavedSearch } from "./saved-searches";
 import type { SyncDevice } from "./sync-device";
@@ -16,6 +17,20 @@ interface SavedSearchList {
  * 同步接口接受的单条数据操作。
  */
 export type SyncMutation =
+  | {
+      /**
+       * 保存本站的选词偏好。
+       */
+      type: "put-tag-picks";
+      /**
+       * 合并所用的远程版本。
+       */
+      baseRevision: number;
+      /**
+       * 清除时间与选词记录。
+       */
+      entry: TagPreferences;
+    }
   | {
       /**
        * 保存一次搜索。
@@ -152,7 +167,7 @@ export type SyncChange = SyncMutation & {
 /**
  * 同步数据在站点内所属的集合。
  */
-export type SyncCollection = "search" | "saved-searches" | "history" | "progress" | "later";
+export type SyncCollection = "search" | "tag-picks" | "saved-searches" | "history" | "progress" | "later";
 
 /**
  * 同步请求需要读取的个人记录范围。
@@ -166,6 +181,10 @@ export interface SyncScope {
    * 旧客户端没有此项，只向显式启用的设备发送常用搜索。
    */
   savedSearches?: boolean;
+  /**
+   * 仅显式开启时同步选词偏好。
+   */
+  tagPicks?: boolean;
   /**
    * 读取浏览历史。
    */
@@ -208,7 +227,14 @@ interface SearchEntry {
 /**
  * 同步记录的内容，空值表示删除或清空。
  */
-export type SyncEntry = SearchEntry | SavedSearchList | ReadingHistoryEntry | ReadLaterEntry | SyncProgressEntry | null;
+export type SyncEntry =
+  | TagPreferences
+  | SearchEntry
+  | SavedSearchList
+  | ReadingHistoryEntry
+  | ReadLaterEntry
+  | SyncProgressEntry
+  | null;
 
 /**
  * 在当前站点内可以按版本重放的一条记录。
@@ -256,6 +282,10 @@ export interface SyncResponse {
    * 支持常用搜索的服务端在客户端请求此集合时返回确认。
    */
   supportsSavedSearches?: boolean;
+  /**
+   * 服务器支持选词偏好同步。
+   */
+  supportsTagPicks?: boolean;
   /**
    * 应用本页变更后可保存的游标。
    */
