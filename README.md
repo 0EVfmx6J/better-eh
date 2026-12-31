@@ -1,33 +1,55 @@
 # Better EH
 
-给 E-Hentai、ExHentai 和 nHentai 用的浏览和阅读脚本。
+Better EH 是一款适用于 E-Hentai、ExHentai 和 nHentai 的浏览器脚本。你可以用中文搜标签，把感兴趣的画廊加入「稍后阅读」，下次打开时从上次读到的那一页继续。
 
-## 功能
+## 安装
 
-- 画廊列表可以切换网格和列表，往下滑会自动加载下一页。
-- 搜索框支持中文标签联想，点详情页的标签也能加到搜索框。
-- 可以批量加入稍后阅读，或批量删除浏览历史和稍后阅读里的记录。阅读进度按站点保存在当前浏览器里。
-- 单页和双页阅读支持左右或上下翻页，可在「Better EH 设置」里选择翻页方式。左右翻页时，双页页序、缩略图和进度条会跟随「下一页位置」调整。「稍后阅读」点「全部阅读」可以按顺序连着看。
-- 支持浅色和深色主题。
+### 电脑
 
-## 安装和使用
+1. 在浏览器里安装 [Tampermonkey](https://www.tampermonkey.net/index.php?locale=zh)。如果用 Chrome，右键点击 Tampermonkey 图标，进入「管理扩展程序」，开启「允许用户脚本」。
+2. 点击[安装 Better EH](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js)，在弹出的页面中确认安装。
+3. 刷新画廊网站，看到左上角的 **Better EH** 就可以开始了。
 
-任选一个版本安装即可。
+如果想查看脚本代码，也可以选择[可读版](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js)。两个版本只需安装一个。
 
-- [压缩版 better-eh.min.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js) 内嵌第三方库和全部界面词表，适合单文件安装。
-- [可读版 better-eh.user.js](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.user.js) 保留代码排版。安装或升级时，脚本管理器通过 `@require` 从同一版 GitHub Release 下载运行库，无需手动安装第二个文件。
+### iPhone 和 iPad
 
-桌面用 Tampermonkey。装好扩展后，打开上面的链接并点安装。若运行库下载失败或版本不匹配，页面会保留原站界面。可以重新安装可读版，或改用压缩版。
+1. 安装 [Userscripts](https://apps.apple.com/app/userscripts/id1463298887)，打开 App，确认脚本文件夹的位置。
+2. 在 Safari 中启用 Userscripts 扩展，允许它访问你要使用的站点。
+3. [下载 Better EH 单文件版](https://github.com/0EVfmx6J/better-eh/releases/latest/download/better-eh.min.user.js)，用「文件」App 把下载的文件移到刚才的脚本文件夹。
+4. 回到 Safari，刷新画廊网站。如果界面没有变化，打开 Userscripts 扩展菜单，检查 Better EH 是否已启用。
 
-iPhone 或 iPad 用 Userscripts，建议选压缩版。在 Safari 启用扩展并允许它访问站点，再把下载的脚本放进 Userscripts 的脚本目录。
+## 使用演示
 
-装好后刷新站点页面即可。手机上阅读时，轻点画面中间可以显示或收起菜单和进度条，拖动进度条可以跳页。
+### 在网格和列表之间切换
 
-用「打开原站」可以切回原站页面。点原站右上角的拉环，就能回到 Better EH。
+想看大封面时选网格，想快速浏览标题时选列表。点击搜索结果右上角的布局图标就能切换。往下滑会自动加载下一页。
 
-## 自托管同步服务
+![在 ExHentai 搜索结果中，从网格切换到列表，再切回网格](docs/images/ex-list.gif)
 
-在 Better EH 的站点导航打开「同步设置」，可用单人自托管服务在多台设备间加密同步常用搜索、搜索历史、浏览历史、阅读进度和稍后阅读。[启动和配置说明](apps/sync-server/README.md)
+### 从详情页找同类画廊
+
+点击标签，选「立即搜索此标签」就能查看同类作品。想保留原来的搜索条件，可以像下图一样选「包含」，把标签加到搜索框。选「排除」则会跳过带这个标签的画廊。
+
+![在 ExHentai 详情页点击「画集」标签，选择「包含」加入搜索框](docs/images/ex-detail.gif)
+
+### 在阅读器里跳页
+
+在详情页点「进入阅读」，或直接点想看的那一页的缩略图。阅读时，电脑上点右上角的菜单按钮，手机上轻点画面中间。展开底部的缩略图导航，点一下就能跳到对应页。
+
+![在 ExHentai 阅读器中展开缩略图导航，从第 1 页跳到第 4 页](docs/images/ex-reader.gif)
+
+## 使用技巧
+
+- **想连着看几本？** 点「多选」，勾选画廊后点「稍后阅读」。在「稍后阅读」里点「全部阅读」，就能按顺序连着看。
+- **习惯从右往左翻？** 在「Better EH 设置」里把翻页方式设为「左右翻页」，下一页位置选「左侧」。阅读菜单里可以切换连续和单页模式，宽屏还支持双页。
+- **想提前加载图片？** 在列表或详情页点「整本缓存」，也可以在详情页点「选页缓存」，只保存想看的几页。
+- **想换个主题？** 点右上角的月亮或太阳图标，在深色和浅色之间切换。
+- **想切回原站？** 点右上角的「打开原站」。想回来时，点原站右上角的拉环。
+
+## 跨设备续读
+
+默认情况下，阅读进度按站点保存在当前浏览器。需要在电脑和手机之间同步阅读进度、稍后阅读和搜索记录时，可以[搭建自己的同步服务](apps/sync-server/README.md)，再在两台设备的「同步设置」里填入相同的服务地址和配对码。
 
 ## 许可证
 
