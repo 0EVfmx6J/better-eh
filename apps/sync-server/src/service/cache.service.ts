@@ -77,6 +77,13 @@ async function* cacheFiles(root: string, folder = ""): AsyncGenerator<string> {
 
 type BookItem = z.infer<typeof bookCheckSchema>["items"][number];
 
+function galleryKey(href: string) {
+  const address = cacheRules.address(href);
+  if (address && !address.page && !address.fullComments && address.batch === 1) {
+    return `${address.site}/gallery/${address.galleryId}`;
+  }
+}
+
 @Injectable()
 // 串行处理图片与页面缓存，以写入顺序管理共用容量。
 export class CacheService implements OnModuleInit {
@@ -294,14 +301,13 @@ export class CacheService implements OnModuleInit {
 
   inventory(href: string, scope: BookScope) {
     return this.enqueue(async () => {
-      const address = cacheRules.address(href);
-      if (!address || address.page || address.fullComments || address.batch !== 1) {
+      const gallery = galleryKey(href);
+      if (!gallery) {
         return { status: 400 };
       }
       if (!this.config.directory) {
         return { status: 404 };
       }
-      const gallery = `${address.site}/gallery/${address.galleryId}`;
       const inventory = await bookInventory(
         {
           index: this.index,
@@ -313,6 +319,53 @@ export class CacheService implements OnModuleInit {
         scope,
       );
       return { status: 200, inventory, revision: this.revision };
+    });
+  }
+
+  private async coverKey(gallery: string) {
+    const bytes = await this.verifiedBytes(gallery + "/gallery.json");
+    const entry = bytes && decodeCachedPage(bytes);
+    if (entry?.page.kind === "gallery" && entry.page.cover) {
+      const key = await cacheRules.imageKey(entry.page.cover).catch(() => undefined);
+      if (key) {
+        return gallery.split("/")[0] + "/cover/" + key;
+      }
+    }
+  }
+
+  clearBook(href: string, scope: BookScope, revision: string) {
+    return this.enqueue(async () => {
+      const gallery = galleryKey(href);
+      const { directory } = this.config;
+      if (!gallery || !directory) {
+        return { status: gallery ? 404 : 400 };
+      }
+      if (revision !== this.revision) {
+        return { status: 409 };
+      }
+      const keys = [...this.index.keys(gallery)].filter((key) =>
+        scope === "all" ? true : key.endsWith(".json") === (scope === "pages"),
+      );
+      if (scope !== "pages") {
+        const covers = new Set([this.index.cover(gallery), await this.coverKey(gallery)]);
+        for (const cover of covers) {
+          if (cover && !this.index.hasOtherOwner(cover, gallery)) {
+            keys.unshift(cover);
+          }
+        }
+      }
+      this.revision = randomUUID();
+      for (const key of keys) {
+        const entry = this.entries.get(key);
+        if (entry) {
+          await removeCacheFile(directory, entry.name);
+          this.forget(key, entry);
+        }
+      }
+      if (scope !== "pages") {
+        this.index.detachCover(gallery);
+      }
+      return { status: 200, cleared: true };
     });
   }
 
@@ -408,6 +461,13 @@ export class CacheService implements OnModuleInit {
       this.totalBytes += bytes.length - (previous?.size ?? 0);
       this.lastWrite = Math.max(this.lastWrite, writtenAt);
       this.index.write(key, bytes);
+      if (key.endsWith("/gallery.json")) {
+        const gallery = key.slice(0, -"/gallery.json".length);
+        const cover = await this.coverKey(gallery);
+        if (cover && this.index.file(cover)) {
+          this.index.setCover(gallery, cover);
+        }
+      }
       if (previous && previous.name !== name) {
         await removeFile(join(directory, previous.name));
       }

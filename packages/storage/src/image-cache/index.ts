@@ -56,7 +56,7 @@ export function createImageCacheLoaders(
   ): void {
     local.write(key, image);
     if (sync && resource) {
-      queue(key, image.size, () => sync.write(resource, image, url, replace));
+      queue.enqueue(key, image.size, () => sync.write(resource, image, url, replace));
     }
   }
 
@@ -138,6 +138,12 @@ export function createImageCacheLoaders(
   return {
     loadReaderImage: shareReaderImages(loadReaderImage),
     loadGalleryImage: shareGalleryImageLoads(loadGalleryImage),
+    async reloadGalleryImage(image: string, signal: AbortSignal, galleryPageHref?: string) {
+      const { key, resource, source } = await galleryResource(image, galleryPageHref);
+      return download({ image: source.href, recovering: true }, key, signal, resource);
+    },
+    clear: local.clear,
+    settle: queue.settle,
     readerResource,
     galleryResource,
   };

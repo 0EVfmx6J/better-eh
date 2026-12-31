@@ -276,6 +276,26 @@ export function createBookSync(
     return serverProgress("inventory" in result ? result.inventory : undefined, progress, scope);
   }
 
+  async function clear(galleryHref: string, signal: AbortSignal) {
+    const target = { galleryHref, scope };
+    try {
+      const snapshot = await check({ ...target, action: "inventory" }, 30_000, signal);
+      const data = checkStatus(snapshot?.data);
+      if (!("revision" in data) || typeof data.revision !== "string") {
+        throw new Error(t("cache.server.badVerification"));
+      }
+      const result = await check({ ...target, action: "clear", revision: data.revision }, 60_000, signal);
+      const reply = checkStatus(result?.data);
+      if (!("cleared" in reply) || reply.cleared !== true) {
+        throw new Error(t("cache.server.noAck"));
+      }
+      confirmed.delete(galleryHref);
+    } catch {
+      signal.throwIfAborted();
+      throw new Error(t("cache.server.clearFailed"));
+    }
+  }
+
   async function inspect(progress: BookProgress, signal: AbortSignal) {
     const server = await query(progress, signal);
     signal.throwIfAborted();
@@ -464,5 +484,5 @@ export function createBookSync(
     }
     report(server);
   }
-  return { scope, connection, inspect, reconcile, forget: (href: string) => confirmed.delete(href) };
+  return { scope, connection, inspect, reconcile, clear, forget: (href: string) => confirmed.delete(href) };
 }

@@ -16,11 +16,11 @@ interface CacheWrite {
 /**
  * 限制待写缓存的容量和并发，同一资源的写入按顺序执行。
  *
- * @return 接收资源键、体积和写入任务的调度函数。
+ * @return 写入调度和等待指定资源写完的操作。
  */
 export function createCacheWrites() {
   const pending = new Map<string, CacheWrite>();
-  const active = new Set<string>();
+  const active = new Map<string, Promise<void>>();
   let bytes = 0;
 
   function drain(): void {
@@ -32,8 +32,7 @@ export function createCacheWrites() {
         continue;
       }
       pending.delete(key);
-      active.add(key);
-      void Promise.resolve()
+      const result = Promise.resolve()
         .then(task.write)
         .catch(() => undefined)
         .finally(() => {
@@ -41,10 +40,11 @@ export function createCacheWrites() {
           bytes -= task.bytes;
           drain();
         });
+      active.set(key, result);
     }
   }
 
-  return (key: string, size: number, write: () => Promise<void>): void => {
+  function enqueue(key: string, size: number, write: () => Promise<void>): void {
     const previous = pending.get(key);
     if (previous) {
       bytes -= previous.bytes;
@@ -56,5 +56,14 @@ export function createCacheWrites() {
     bytes += size;
     pending.set(key, { bytes: size, write });
     drain();
-  };
+  }
+
+  async function settle(matches: (key: string) => boolean) {
+    // 清理前等同一画廊的旧回填结束，避免清除后又收到旧内容。
+    while ([...pending.keys(), ...active.keys()].some(matches)) {
+      await Promise.race(active.values());
+    }
+  }
+
+  return { enqueue, settle };
 }

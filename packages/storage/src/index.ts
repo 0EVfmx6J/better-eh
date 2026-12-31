@@ -112,6 +112,7 @@ export function createStorage(browser: Window, connection?: SyncConnection, imag
             reading,
             adapter.galleryThumbnailPageUrl,
             sync,
+            pageSync?.settle,
           ),
           async load(href, signal, refresh, priority) {
             const entry = await loader.load(href, signal, refresh, priority);

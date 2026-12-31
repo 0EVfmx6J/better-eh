@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { cacheCovers, cacheFiles } from "../model/schema.ts";
 import type { SyncDatabase } from "../types/database.ts";
 
@@ -74,5 +74,19 @@ export class CacheIndex {
 
   cover(gallery: string) {
     return this.db.select().from(cacheCovers).where(eq(cacheCovers.gallery, gallery)).get()?.key;
+  }
+
+  detachCover(gallery: string) {
+    this.db.delete(cacheCovers).where(eq(cacheCovers.gallery, gallery)).run();
+  }
+
+  hasOtherOwner(key: string, gallery: string) {
+    return Boolean(
+      this.db
+        .select()
+        .from(cacheCovers)
+        .where(and(eq(cacheCovers.key, key), ne(cacheCovers.gallery, gallery)))
+        .get(),
+    );
   }
 }

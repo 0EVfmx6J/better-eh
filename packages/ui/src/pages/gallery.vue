@@ -11,6 +11,7 @@ import GalleryComments from "../components/GalleryComments.vue";
 import GalleryCover from "../components/GalleryCover.vue";
 import GalleryFavoriteButton from "../components/GalleryFavoriteButton.vue";
 import GalleryThumbnails from "../components/GalleryThumbnails.vue";
+import RebuildBookButton from "../components/RebuildBookButton.vue";
 import { provideGalleryResizePosition } from "../composables/provideGalleryResizePosition";
 import { usePageContent } from "../composables/usePageContent";
 import { t } from "../i18n";
@@ -179,7 +180,9 @@ const galleryTagGroups = computed(() => {
           :text="t('gallery.reading.reset')"
           @click="resetProgress()"
         />
-        <BookCacheProgress :href="page.href" />
+        <BookCacheProgress :href="page.href">
+          <RebuildBookButton v-if="readingGallery" :key="readingGallery.href" :gallery="readingGallery" />
+        </BookCacheProgress>
       </div>
     </div>
     <dl v-if="galleryTagGroups.length" class="detail-tag-groups" :aria-label="t('gallery.tags.title')">

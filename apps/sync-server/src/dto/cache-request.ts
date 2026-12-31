@@ -51,5 +51,14 @@ export const bookInventorySchema = z.strictObject({
   scope: z.enum(["all", "pages", "images"]),
 });
 
+/**
+ * 清理只能针对刚查询过的缓存版本，防止延迟到达的旧操作清掉新内容。
+ */
+const clearBookSchema = bookInventorySchema.extend({ action: z.literal("clear"), revision: z.uuid() });
+
 // 保留现有客户端的逐项摘要核对协议。
-export const bookRequestSchema = z.discriminatedUnion("action", [bookCheckSchema, bookInventorySchema]);
+export const bookRequestSchema = z.discriminatedUnion("action", [
+  bookCheckSchema,
+  bookInventorySchema,
+  clearBookSchema,
+]);

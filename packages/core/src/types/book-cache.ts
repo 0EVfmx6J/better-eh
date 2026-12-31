@@ -234,6 +234,7 @@ export interface BookCache {
    * @param signal 用户暂停任务的信号。
    * @param report 接收本机和服务器进度，限流后补传时同时告知下载中断原因。
    * @param selection 指定的页码，省略时才按整本清单补齐。
+   * @param rebuild 重新缓存整本时先清除已启用的远端缓存以及本机缓存。
    * @return 处理完可下载的资源后完成，跳过的页码通过进度回调返回。
    */
   save(
@@ -241,6 +242,7 @@ export interface BookCache {
     signal: AbortSignal,
     report: (progress: BookProgress, server?: ServerBookProgress, activePage?: number, interruption?: string) => void,
     selection?: readonly number[],
+    rebuild?: boolean,
   ): Promise<void>;
   /**
    * 删除指定画廊的整本缓存。

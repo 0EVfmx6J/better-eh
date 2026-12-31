@@ -99,6 +99,7 @@ export const defaultMessages = {
   "cache.server.verifyError": "服务器缓存校验失败。",
   "cache.server.invalidInventory": "服务器返回的画廊资源清单无效。",
   "cache.server.noAck": "未收到服务器确认，请检查连接和同步服务版本。",
+  "cache.server.clearFailed": "未确认服务器缓存已清除，本机缓存已保留。请检查连接并更新同步服务后重试。",
   "cache.server.limit": "文件超出服务器缓存容量或单文件限制。",
   "cache.server.rejected": "服务器未接受缓存请求（{code}）。",
   "cache.server.badVerification": "服务器未返回有效的校验结果。",

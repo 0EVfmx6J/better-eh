@@ -1,5 +1,13 @@
 import { SiteAccessError, thumbnailBatch } from "@better-eh/core";
-import type { BookCache, BookProgress, CachedPage, PageLoader, SiteAdapter, Thumbnail } from "@better-eh/core";
+import type {
+  BookCache,
+  BookProgress,
+  CachedPage,
+  PageLoader,
+  ReadingGallery,
+  SiteAdapter,
+  Thumbnail,
+} from "@better-eh/core";
 import type { CacheRules } from "@better-eh/core/cache";
 import { t } from "@better-eh/core/messages";
 import type { createImageCacheLoaders } from "../image-cache";
@@ -95,6 +103,7 @@ function createTask(
   resuming: boolean,
   signal: AbortSignal,
   publish: Report,
+  rebuild: boolean,
 ) {
   let current = progress;
   let activePage: number | undefined;
@@ -136,14 +145,14 @@ function createTask(
   }
 
   async function detailEntry(href: string, batch: number, selected?: ReadonlySet<number>) {
-    const saved = await db.getPage(gallery.href, href);
+    const saved = rebuild ? undefined : await db.getPage(gallery.href, href);
     const refresh =
       saved?.page.kind === "gallery" &&
       saved.page.thumbnails.some((thumb) => !thumb.image && (!selected || selected.has(thumb.index)));
     if (saved && !refresh) {
       return { entry: saved, refresh, saved: true };
     }
-    const load = async () => pageSnapshot(await loader.load(href, signal, refresh || retryDetail, 4));
+    const load = async () => pageSnapshot(await loader.load(href, signal, rebuild || refresh || retryDetail, 4));
     // 选页跨批次时，某一批请求失败只影响该批的目标页。
     const fetched = selected && (batch > 1 || saved) ? await loadResource(signal, load) : await load();
     retryDetail = false;
@@ -205,9 +214,8 @@ function createTask(
       if ((asset.counter === "cover" && batch !== 1) || (await db.hasImage(gallery.href, asset.key))) {
         continue;
       }
-      const image = await loadImage(signal, () =>
-        images.loadGalleryImage(asset.source, signal, asset.resource.pageHref),
-      );
+      const load = rebuild ? images.reloadGalleryImage : images.loadGalleryImage;
+      const image = await loadImage(signal, () => load(asset.source, signal, asset.resource.pageHref));
       if (image) {
         await saveImage(asset, image);
       } else if (asset.indexes) {
@@ -246,7 +254,7 @@ function createTask(
   }
 
   async function saveReader(thumb: Thumbnail) {
-    const reader = await readReader(thumb, false);
+    const reader = await readReader(thumb, rebuild);
     if (!reader) {
       return false;
     }
@@ -255,7 +263,9 @@ function createTask(
     if (asset && (await db.hasImage(gallery.href, asset.key))) {
       return true;
     }
-    let image = await loadImage(signal, () => images.loadReaderImage(frame, signal, undefined, () => 4));
+    let image = await loadImage(signal, () =>
+      images.loadReaderImage(rebuild ? { ...frame, recovering: true } : frame, signal, undefined, () => 4),
+    );
     if (!image && saved) {
       // 断点续传时旧的临时图址可能已失效，重新解析这一页再尝试一次。
       const fresh = await readReader(thumb, true);
@@ -349,6 +359,7 @@ function createTask(
  * @param reading 浏览过程中收集的资源和校验任务。
  * @param batchUrl 站点定位指定缩略图批次的地址规则。
  * @param sync 启用共享缓存后核对并补传本机资源的操作。
+ * @param settlePages 等待本画廊的页面后台回填完成。
  * @return 支持中断后继续的整本缓存操作。
  */
 export function createBookCache(
@@ -359,7 +370,30 @@ export function createBookCache(
   reading: ReturnType<typeof createReadingCache>,
   batchUrl: SiteAdapter["galleryThumbnailPageUrl"],
   sync?: BookSync,
+  settlePages?: (matches: (key: string) => boolean) => Promise<void>,
 ): BookCache {
+  async function prepareRebuild(gallery: ReadingGallery, signal: AbortSignal) {
+    const address = rules.address(gallery.href);
+    if (!address || address.site !== location.hostname || address.page || address.fullComments || address.batch !== 1) {
+      throw new Error(t("cache.storage.invalidUrl"));
+    }
+    const { site, galleryId } = address;
+    const prefix = `${site}/gallery/${galleryId}/`;
+    const cover = gallery.cover && (await images.galleryResource(gallery.cover)).key;
+    const matches = (key: string) => key.startsWith(prefix) || key.startsWith(`${site}/${galleryId}/`) || key === cover;
+    await Promise.all([settlePages?.(matches), images.settle(matches)]);
+    signal.throwIfAborted();
+    await sync?.clear(gallery.href, signal);
+    signal.throwIfAborted();
+    images.clear(matches);
+    for (const kind of ["gallery", "reader"] as const) {
+      loader.cache.update(kind, (entry) => {
+        const page = rules.address(entry.url);
+        return page?.site === site && page.galleryId === galleryId ? undefined : entry;
+      });
+    }
+  }
+
   async function exclusive(href: string, task: () => Promise<void>) {
     if (!navigator.locks) {
       return task();
@@ -385,9 +419,9 @@ export function createBookCache(
         await reading.clear(href);
         await db.remove(href);
       }),
-    save: (gallery, signal, report, selection) =>
+    save: (gallery, signal, report, selection, rebuild = false) =>
       exclusive(gallery.href, async () => {
-        await reading.pause(gallery.href);
+        await reading.pause(gallery.href, rebuild);
         let current: BookProgress | undefined;
         let fullCheckStarted = false;
         let interruption: SiteAccessError | undefined;
@@ -397,7 +431,10 @@ export function createBookCache(
           if (selected?.size === 0) {
             return;
           }
-          const { progress, resuming } = await db.start(gallery, Boolean(selected));
+          if (rebuild) {
+            await prepareRebuild(gallery, signal);
+          }
+          const { progress, resuming } = await db.start(gallery, Boolean(selected), rebuild);
           report(progress);
           current = progress;
           if (!progress.complete) {
@@ -405,7 +442,7 @@ export function createBookCache(
               current = value;
               report(value, server, activePage);
             };
-            const task = createTask(db, loader, images, rules, progress, resuming, signal, publish);
+            const task = createTask(db, loader, images, rules, progress, resuming, signal, publish, rebuild);
             try {
               current = selected ? await task.saveSelected(selected, batchUrl) : await task.saveAll();
             } catch (error) {

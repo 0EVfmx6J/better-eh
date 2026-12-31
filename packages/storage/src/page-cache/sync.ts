@@ -12,10 +12,10 @@ import { createCacheWrites } from "../cache-writes";
  * @param rules 与同步服务共用的资源地址规则。
  * @return 读取及更新详情和阅读页快照的方法。
  */
-export function createSharedPageCache(endpoint: string, pairingCode: string, rules: CacheRules): SharedPageCache {
+export function createSharedPageCache(endpoint: string, pairingCode: string, rules: CacheRules) {
   const exchange = createCacheTransport(new URL("page-cache", endpoint), pairingCode, pageCacheContentType);
   const queue = createCacheWrites();
-  return {
+  const cache: SharedPageCache = {
     async read(url, signal) {
       const reply = await exchange({ action: "get", pageHref: url.href }, 2000, signal);
       return reply?.bytes && decodeCachedPage(reply.bytes);
@@ -25,11 +25,12 @@ export function createSharedPageCache(endpoint: string, pairingCode: string, rul
       if (address) {
         const bytes = new TextEncoder().encode(JSON.stringify(entry));
         if (bytes.length <= maxCachedPageBytes) {
-          queue(pageCacheNames(address).name, bytes.length, async () => {
+          queue.enqueue(pageCacheNames(address).name, bytes.length, async () => {
             await exchange({ action: "put", pageHref: url.href }, 5000, undefined, bytes);
           });
         }
       }
     },
   };
+  return { ...cache, settle: queue.settle };
 }

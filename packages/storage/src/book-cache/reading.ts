@@ -75,6 +75,7 @@ export function createReadingCache(
   sync?: ReturnType<typeof createBookSync>,
 ) {
   const books = new Map<string, ReadingBook>();
+  const rebuilding = new Set<string>();
   const listeners = new Set<Listener>();
 
   function getBook(id: string, href: string) {
@@ -200,7 +201,7 @@ export function createReadingCache(
     }
     const { page, url } = snapshot;
     const id = rules.address(url)?.galleryId;
-    if (!id) {
+    if (!id || rebuilding.has(id)) {
       return;
     }
     const source = page.kind === "gallery" ? page.href : (page.gallery ?? books.get(id)?.href);
@@ -258,8 +259,8 @@ export function createReadingCache(
     return {
       ...loaded,
       cache() {
-        loaded.cache?.();
-        if (!signal.aborted && books.get(id) === book) {
+        if (!signal.aborted && books.get(id) === book && !rebuilding.has(id)) {
+          loaded.cache?.();
           track(book, url, loaded, replace);
         }
       },
@@ -275,7 +276,7 @@ export function createReadingCache(
     const address = rules.address(href);
     const book = address && books.get(address.galleryId);
     const index = address?.page;
-    if (!book || !index) {
+    if (!book || !index || rebuilding.has(address.galleryId)) {
       return;
     }
     enqueue(book, async () => {
@@ -286,8 +287,12 @@ export function createReadingCache(
     });
   }
 
-  async function pause(href: string) {
-    const book = getBook(rules.address(href)?.galleryId ?? "", href);
+  async function pause(href: string, rebuild = false) {
+    const id = rules.address(href)?.galleryId ?? "";
+    const book = getBook(id, href);
+    if (rebuild) {
+      rebuilding.add(id);
+    }
     book.paused = true;
     window.clearTimeout(book.timer);
     book.timer = undefined;
@@ -296,7 +301,14 @@ export function createReadingCache(
   }
 
   function resume(href: string, progress: BookProgress | undefined, fullCheckStarted: boolean) {
-    const book = books.get(rules.address(href)?.galleryId ?? "");
+    const id = rules.address(href)?.galleryId ?? "";
+    if (rebuilding.delete(id) && progress) {
+      // 旧页面上还在解码的图片不能写入重新建立的记录。
+      books.delete(id);
+      getBook(id, href).progress = progress;
+      return;
+    }
+    const book = books.get(id);
     if (book) {
       book.paused = false;
       if (progress && (!book.progress || book.progress.revision <= progress.revision)) {

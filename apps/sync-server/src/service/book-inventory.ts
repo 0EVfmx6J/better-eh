@@ -140,6 +140,9 @@ async function collectImages(
   const cover = coverKey ?? files.index.cover(gallery);
   result.hasCover = Boolean(cover);
   result.cover = Boolean(cover && (await files.image(cover)));
+  if (cover && result.cover) {
+    files.index.setCover(gallery, cover);
+  }
   result.thumbnails = sorted(thumbnails, result.pages);
   result.images = sorted(images, result.pages);
 }

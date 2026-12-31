@@ -136,6 +136,8 @@ const imageSize = computed(() => {
       <Message v-if="skipped" class="mt-2 wrap-anywhere text-muted" :text="skipped" />
       <Message v-if="refreshError" class="muted mt-1 text-xs wrap-anywhere" :text="refreshError" />
       <Message type="error" v-if="task.error" class="mt-2 wrap-anywhere text-muted" :text="task.error" />
+      <slot />
     </details>
   </div>
+  <slot v-else />
 </template>

@@ -10,6 +10,14 @@ export function createLocalImageCache() {
   let bytes = 0;
   return {
     read: (key: string) => images.get(key),
+    clear(matches: (key: string) => boolean) {
+      for (const [key, image] of images) {
+        if (matches(key)) {
+          images.delete(key);
+          bytes -= image.size;
+        }
+      }
+    },
     write(key: string, image: Blob): void {
       const previous = images.get(key);
       if (previous === image || image.size > capacity) {

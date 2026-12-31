@@ -19,12 +19,17 @@ export class PageCacheController {
     const request = await this.encryption.openRequest(body, pageCacheContentType);
     const decoded = bookRequestSchema.safeParse(request.bytes === undefined ? request.payload : undefined);
     const data = decoded.data;
-    const result = !data
-      ? { status: 400 }
-      : data.action === "inventory"
+    if (!data) {
+      return request.respond({ status: 400 });
+    }
+    if (data.action === "clear") {
+      return request.respond(await this.cache.clearBook(data.galleryHref, data.scope, data.revision));
+    }
+    return request.respond(
+      data.action === "inventory"
         ? await this.cache.inventory(data.galleryHref, data.scope)
-        : await this.cache.checkBook(data.items);
-    return request.respond(result);
+        : await this.cache.checkBook(data.items),
+    );
   }
 
   @Post("page-cache")

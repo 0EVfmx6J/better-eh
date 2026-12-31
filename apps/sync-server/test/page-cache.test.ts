@@ -298,3 +298,57 @@ test("仅同步图片时持久化经校验的拼图覆盖页和封面归属，�
   const wrong = { resource: { ...cover, galleryHref: "https://nhentai.net/g/123/" }, digest: digest(png) };
   assert.equal((await checkBook(app, [wrong])).status, 400);
 });
+
+test("清除整本要求有效版本，保留其他站点和共享封面，重启后仍生效", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "better-eh-clear-"));
+  const db = join(directory, "sync.sqlite");
+  let app = await createServer(db);
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const cache = app.get(CacheService);
+  const cover = { kind: "cover", site, imageKey: "w-cover-png" } as const;
+  const other = galleryHref.replace("123", "456");
+  const ex = {
+    kind: "reader",
+    site: "exhentai.org",
+    pageHref: reader.replace(site, "exhentai.org"),
+    imageKey: "frame",
+  } as const;
+  assert.equal(await cache.put(cover, png), 200);
+  assert.equal(await cache.put(ex, png), 200);
+  const page = {
+    kind: "gallery",
+    href: galleryHref,
+    title: "测试",
+    tags: [],
+    thumbnails: [],
+    pages: 1,
+    cover: "https://ehgt.org/w/cover.png",
+  };
+  assert.equal(await cache.putPage(galleryHref, Buffer.from(JSON.stringify({ url: galleryHref, page }))), 200);
+  await checkBook(app, [{ resource: { ...cover, galleryHref: other }, digest: digest(png) }]);
+  const clear = async (scope: string, href = galleryHref) => {
+    const info = await bookRequest(app, { action: "inventory", scope, galleryHref: href });
+    assert.ok("revision" in info);
+    return { action: "clear", scope, galleryHref: href, revision: info.revision };
+  };
+  const stale = await clear("all");
+  await addReaders(app, [1]);
+  assert.equal((await bookRequest(app, stale)).status, 409);
+  assert.equal((await bookRequest(app, { ...stale, galleryHref: reader })).status, 400);
+  const images = await clear("images");
+  assert.deepEqual(await bookRequest(app, images), { status: 200, cleared: true });
+  assert.equal((await bookRequest(app, images)).status, 409);
+  assert.ok(await cache.getPage(reader));
+  assert.ok(await cache.get(cover));
+  assert.equal(await cache.get({ kind: "reader", site, pageHref: reader }), undefined);
+  assert.equal((await bookRequest(app, await clear("pages"))).status, 200);
+  assert.equal((await bookRequest(app, await clear("all", other))).status, 200);
+  await app.close();
+  app = await createServer(db);
+  assert.equal(await app.get(CacheService).getPage(reader), undefined);
+  assert.equal(await app.get(CacheService).get(cover), undefined);
+  assert.ok(await app.get(CacheService).get(ex));
+});

@@ -71,6 +71,15 @@ export function useThumbnailCache(gallery: () => Pick<GalleryPage, "href" | "thu
 
   useEventListener(window, "focus", () => refresh.value++);
   watch(
+    () => cache.lastRebuild,
+    (book) => {
+      if (book && book.href === task.value?.gallery.href) {
+        local.value = undefined;
+        refresh.value++;
+      }
+    },
+  );
+  watch(
     [() => gallery().href, () => gallery().thumbnails, refresh],
     async ([href, thumbnails], previous, onCleanup) => {
       if (href !== previous[0]) {

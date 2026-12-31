@@ -32,7 +32,20 @@ export const useBookCacheStore = defineStore("book-cache", () => {
   const serverScope = shallowRef<BookScope>();
   const readError = shallowRef("");
   const removing = shallowRef("");
-  const queue = new Map<string, ReadingGallery>();
+  const lastRebuild = shallowRef<ReadingGallery>();
+  const queue = new Map<
+    string,
+    {
+      /**
+       * 已规范化地址的画廊。
+       */
+      gallery: ReadingGallery;
+      /**
+       * 轮到本任务时才清除旧缓存。
+       */
+      rebuild: boolean;
+    }
+  >();
   let repository: BookCache | undefined;
   let canonical: SiteAdapter["canonicalGalleryUrl"];
   let active: AbortController | undefined;
@@ -187,19 +200,18 @@ export const useBookCacheStore = defineStore("book-cache", () => {
   }
 
   async function drain() {
-    if (!repository || disposed || active) {
+    const queued = queue.values().next().value;
+    if (!repository || disposed || active || !queued) {
       return;
     }
-    const gallery = queue.values().next().value;
-    if (!gallery) {
-      return;
-    }
+    const { gallery, rebuild } = queued;
     const href = gallery.href;
     queue.delete(href);
     const controller = new AbortController();
     active = controller;
     const selection = tasks.get(href)?.selection;
     let progress = tasks.get(href)?.progress;
+    let clearing = rebuild;
     let server: ServerBookProgress | undefined;
     const update = (status: BookTask["status"], error?: string, activePage?: number) => {
       const pending = tasks.get(href)?.selection;
@@ -220,11 +232,16 @@ export const useBookCacheStore = defineStore("book-cache", () => {
         gallery,
         controller.signal,
         (saved, remote, activePage, interruption) => {
+          if (clearing) {
+            clearing = false;
+            lastRebuild.value = gallery;
+          }
           server = remote;
           progress = saved;
           update("saving", interruption, activePage);
         },
         selection,
+        rebuild,
       );
       controller.signal.throwIfAborted();
       if (selection) {
@@ -251,7 +268,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     }
   }
 
-  function enqueue(gallery: ReadingGallery, selection?: readonly number[]) {
+  function enqueue(gallery: ReadingGallery, selection?: readonly number[], rebuild = false) {
     const href = key(gallery.href);
     const task = tasks.get(href);
     if (!repository || removing.value === href || selection?.length === 0) {
@@ -267,7 +284,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     }
     const item = { href, title: gallery.title, pages: gallery.pages, cover: gallery.cover };
     tasks.set(href, { gallery: item, progress: task?.progress, server: task?.server, status: "queued", selection });
-    queue.set(href, item);
+    queue.set(href, { gallery: item, rebuild });
     void drain();
     return true;
   }
@@ -293,6 +310,10 @@ export const useBookCacheStore = defineStore("book-cache", () => {
       }
     }
     return count;
+  }
+
+  function rebuild(gallery: ReadingGallery) {
+    return enqueue(gallery, undefined, true);
   }
 
   function savePages(gallery: ReadingGallery, indexes: readonly number[]) {
@@ -338,6 +359,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     serverScope,
     readError,
     removing,
+    lastRebuild,
     initialize,
     refresh,
     inspect,
@@ -347,6 +369,7 @@ export const useBookCacheStore = defineStore("book-cache", () => {
     readerFailed,
     bookTargets,
     saveBooks,
+    rebuild,
     savePages,
     toggle,
     remove,

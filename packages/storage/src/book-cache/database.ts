@@ -268,10 +268,15 @@ export function createBookDatabase(rules: CacheRules) {
     }
   }
 
-  async function start(gallery: ReadingGallery, selected: boolean) {
+  async function start(gallery: ReadingGallery, selected: boolean, rebuild = false) {
     return write(async (tx) => {
       const saved = await tx.objectStore("books").get(gallery.href);
-      const book = saved ? restore(saved) : newBook(gallery);
+      const book = saved && !rebuild ? restore(saved) : newBook(gallery);
+      if (rebuild) {
+        await clearResources(tx, gallery.href);
+        // 保持版本单调递增，阻止清理前的服务器校验结果写回新记录。
+        book.revision = (saved?.revision ?? 0) + 1;
+      }
       const resuming = !selected && book.manual;
       // 单页补齐不改变上次整本任务的暂停状态。
       if (!selected) {
@@ -466,11 +471,15 @@ export function createBookDatabase(rules: CacheRules) {
     }));
   }
 
-  async function remove(href: string) {
+  async function clearResources(tx: Write, href: string) {
     const range = IDBKeyRange.bound([href], [href, []]);
+    await tx.objectStore("images").delete(range);
+    await tx.objectStore("pages").delete(range);
+  }
+
+  async function remove(href: string) {
     await write(async (tx) => {
-      await tx.objectStore("images").delete(range);
-      await tx.objectStore("pages").delete(range);
+      await clearResources(tx, href);
       await tx.objectStore("books").delete(href);
     });
   }
